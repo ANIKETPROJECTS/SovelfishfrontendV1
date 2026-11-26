@@ -138,17 +138,6 @@ export function Footer() {
           <p className="text-xs font-semibold text-white sm:text-sm">
             © {new Date().getFullYear()} Fresh Stock Xchange. All rights reserved.
           </p>
-          <p className="text-xs font-semibold text-white sm:text-sm">
-            Designed and Developed by{" "}
-            <a
-              href="https://www.airavatatechnologies.com/"
-              target="_blank"
-              rel="noreferrer"
-              className="font-bold text-white transition-colors hover:text-white"
-            >
-              AIRAVATA TECHNOLOGIES
-            </a>
-          </p>
         </div>
       </div>
     </footer>
