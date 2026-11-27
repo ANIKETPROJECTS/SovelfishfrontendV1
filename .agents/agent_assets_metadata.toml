@@ -77,3 +77,17 @@ mtime_ms = 1794920241636
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:e3a8a48d-6bfe-4909-becc-d34973915ca0/4930b344-996b-4d1c-8a15-c65eba3f4b7e/f35a9b63-6e8e-485c-b0b0-c615257ead74"
 storage_version_token = "1794920484130124"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "28XxWNoB9b23IS99eSHzb"
+uri = "file://newFTWformat.md"
+type = "text"
+title = "MongoDB order format"
+description = "The document format and the location of the optional customer order note."
+logical_id = "5d049f3c-7e5b-4ca4-8574-dada6eaa32fa"
+content_hash = "sha256:5bb8c01a07378a1cc2393c67e9cb5aa0b2e152cb8a60da039a58c1857ef35219"
+size = 3158
+mtime_ms = 1795774313524
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:e3a8a48d-6bfe-4909-becc-d34973915ca0/5d049f3c-7e5b-4ca4-8574-dada6eaa32fa/cd7d632d-84b3-41fb-9975-1978103ae219"
+storage_version_token = "1795776117731315"
+content_type = "text/markdown"
