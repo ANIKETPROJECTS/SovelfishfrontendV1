@@ -3762,7 +3762,7 @@ export async function registerRoutes(
         cityAreaCharge: Number(input.cityAreaCharge ?? 0),
         deliveryAddressDetail: addrDetail,
         pickupLocation: "",
-        notes: input.notes ?? "",
+        notes: input.notes?.trim() || null,
         status: "pending",
         source: "online",
         subHubId: resolvedSubHubId ?? null,

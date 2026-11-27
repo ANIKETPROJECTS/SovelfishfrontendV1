@@ -263,6 +263,8 @@ export type OrderRequest = {
   nextDayOrder?: boolean;
 };
 
+export const ORDER_NOTE_MAX_LENGTH = 500;
+
 export type DeliveryAddressDetail = {
   _id?: string | null;
   name?: string | null;
@@ -447,7 +449,7 @@ export const insertOrderRequestSchema = z.object({
   slotCharge: z.number().nullable().optional(),
   deliveryCharge: z.number().nullable().optional(),
   total: z.number().nullable().optional(),
-  notes: z.string().nullable().optional(),
+  notes: z.string().trim().max(ORDER_NOTE_MAX_LENGTH).nullable().optional(),
   source: z.string().nullable().optional(),
   hubDbName: z.string().nullable().optional(),
   deliveryType: z.string().nullable().optional(),

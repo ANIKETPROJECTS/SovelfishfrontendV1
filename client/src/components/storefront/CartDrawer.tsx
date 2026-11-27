@@ -51,7 +51,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import type { CustomerAddress, Coupon } from "@shared/schema";
+import { ORDER_NOTE_MAX_LENGTH, type CustomerAddress, type Coupon } from "@shared/schema";
 import { getValidAddressCoordinates } from "@shared/addressCoordinates";
 import { findCityAreaOption } from "@shared/cityAreaPricing";
 import {
@@ -289,6 +289,7 @@ export function CartDrawer() {
   const { data: liveProducts = [] } = useProducts();
 
   const [isSuccess, setIsSuccess] = useState(false);
+  const [orderNote, setOrderNote] = useState("");
   const [successDeliveryDate, setSuccessDeliveryDate] = useState<string | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [isRazorpayOpen, setIsRazorpayOpen] = useState(false);
@@ -1119,7 +1120,7 @@ export function CartDrawer() {
         instructions: selected.instructions,
         ...(selectedCoordinates ?? {}),
       },
-      notes: selected.instructions || "",
+      notes: orderNote.trim() || null,
       items: orderItems,
       subtotal,
       discount: discountAmount,
@@ -1876,11 +1877,14 @@ export function CartDrawer() {
   // Safety net: always clear the cart when the success screen is shown,
   // regardless of whether the mutation onSuccess callback fires.
   useEffect(() => {
+    if (items.length === 0) {
+      setOrderNote("");
+    }
     if (isSuccess) {
       clearCart();
       setUseWallet(false);
     }
-  }, [isSuccess]);
+  }, [isSuccess, items.length]);
 
   const handleClose = (open: boolean) => {
     if (!open && isSuccess) setTimeout(() => setIsSuccess(false), 300);
@@ -2514,6 +2518,46 @@ export function CartDrawer() {
                         </Button>
                       )}
                     </div>
+
+                    <section
+                      className="mx-4 mt-4 rounded-2xl border border-[#e6c7a9] bg-white p-4 shadow-[0_3px_10px_rgba(82,39,15,.05)]"
+                      aria-labelledby="cart-order-note-heading"
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <img
+                          src={notesIconImg}
+                          alt=""
+                          aria-hidden="true"
+                          className="mt-0.5 h-5 w-5 shrink-0 object-contain"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <Label
+                            id="cart-order-note-heading"
+                            htmlFor="cart-order-note"
+                            className="text-sm font-bold text-[#542813]"
+                          >
+                            Add a note for the store <span className="font-normal text-[#80634e]">(optional)</span>
+                          </Label>
+                          <p className="mt-1 text-xs text-[#80634e]">
+                            Share a special request for this order.
+                          </p>
+                        </div>
+                      </div>
+                      <Textarea
+                        id="cart-order-note"
+                        value={orderNote}
+                        onChange={(event) => setOrderNote(event.target.value)}
+                        maxLength={ORDER_NOTE_MAX_LENGTH}
+                        rows={3}
+                        placeholder="For example: Please pack the items separately."
+                        aria-describedby="cart-order-note-count"
+                        className="mt-3 min-h-20 resize-y rounded-xl border-[#e6c7a9] bg-[#fffaf5] text-sm text-[#542813] placeholder:text-[#a58a76] focus-visible:ring-[#c8651b]"
+                        data-testid="textarea-order-note"
+                      />
+                      <p id="cart-order-note-count" className="mt-1 text-right text-[11px] text-[#80634e]">
+                        {orderNote.length}/{ORDER_NOTE_MAX_LENGTH}
+                      </p>
+                    </section>
 
                     {/* Bill Details */}
                     <div className="mx-4 mt-4 border border-[#e6c7a9] bg-white rounded-2xl p-4 space-y-2.5 shadow-[0_3px_10px_rgba(82,39,15,.05)]">
