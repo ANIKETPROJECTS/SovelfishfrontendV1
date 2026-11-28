@@ -35,3 +35,16 @@ test("order notes are limited to the shared maximum length", () => {
     notes: "x".repeat(ORDER_NOTE_MAX_LENGTH + 1),
   }));
 });
+
+test("voice note attachment is optional and accepts only a UUID reference", () => {
+  const voiceNoteId = "f0bafba2-14ef-4f31-a73e-9bba716b0c98";
+  assert.equal(insertOrderRequestSchema.parse(minimumOrder).voiceNoteId, undefined);
+  assert.equal(
+    insertOrderRequestSchema.parse({ ...minimumOrder, voiceNoteId }).voiceNoteId,
+    voiceNoteId,
+  );
+  assert.throws(() => insertOrderRequestSchema.parse({
+    ...minimumOrder,
+    voiceNoteId: "../../private-audio",
+  }));
+});

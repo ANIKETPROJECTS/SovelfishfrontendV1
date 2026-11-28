@@ -22,6 +22,22 @@ The optional customer-entered note is saved as a **top-level** field:
 - When no note is entered, the field is stored as `null` (older documents may contain an empty string or have no field).
 - Saved-address instructions are separate: read `order.deliveryAddressDetail.instructions`. They are not the customer's order note.
 
+## Optional voice note
+
+A customer can attach one voice recording of up to 60 seconds. MongoDB stores a reference, not the audio bytes:
+
+```js
+{
+  voiceNoteId: "f0bafba2-14ef-4f31-a73e-9bba716b0c98"
+}
+```
+
+- Read the attachment reference at `order.voiceNoteId`; it is `null` or absent when no recording was added.
+- The audio file is stored on the application server under `uploads/order-voice-notes/` using the UUID and its audio extension. The maximum accepted upload is 4 MB.
+- Authorized Admin orders can play it from `/api/order-voice-notes/{voiceNoteId}`. The endpoint is staff-authenticated and only serves IDs referenced by an order.
+- Unattached recordings are removed after 24 hours. Once attached to an order, the recording is retained with the order.
+- Keep `uploads/order-voice-notes/` on durable storage and include it in the production backup plan; it is intentionally excluded from Git and deployment bundles.
+
 ## Document shape
 
 The following is a representative customer-created order. Values are examples; optional fields can be `null`, empty, or absent depending on the checkout and payment path.
@@ -77,6 +93,7 @@ The following is a representative customer-created order. Values are examples; o
   },
   pickupLocation: "",
   notes: "Please pack the items separately.",
+  voiceNoteId: "f0bafba2-14ef-4f31-a73e-9bba716b0c98",
 
   status: "pending",
   source: "online",
@@ -111,4 +128,4 @@ The following is a representative customer-created order. Values are examples; o
 
 ## Admin panel integration
 
-For a customer note, read the root-level `notes` field. Do not read it from an item or from `deliveryAddressDetail`; that nested `instructions` value belongs to the saved delivery address. The order note is included in the order-creation payload and is retained on provisional UPI orders when payment recovery is needed.
+For a customer text note, read the root-level `notes` field. For an attached voice recording, read the root-level `voiceNoteId` and use the authenticated audio endpoint. Do not confuse `notes` with `deliveryAddressDetail.instructions`; those are separate fields. Both note types are retained on provisional UPI orders when payment recovery is needed.

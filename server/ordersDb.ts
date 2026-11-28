@@ -56,6 +56,7 @@ const orderSchema = new mongoose.Schema(
     deliveryAddressDetail: { type: deliveryAddressDetailSchema, default: null },
     pickupLocation: { type: String, default: "" },
     notes: { type: String, default: "" },
+    voiceNoteId: { type: String, default: null },
     status: { type: String, default: "pending" },
     isDeleted: { type: Boolean },
     source: { type: String, default: "online" },

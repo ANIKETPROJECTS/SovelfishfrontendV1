@@ -12,3 +12,4 @@ vite.config.ts.*
 !attached_assets/**
 attached_assets/Pasted-*.txt
 /generated-artifacts/
+/uploads/order-voice-notes/

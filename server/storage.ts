@@ -90,6 +90,7 @@ function toOrder(doc: any): OrderRequest {
     items: doc.items,
     status: doc.status,
     notes: doc.notes ?? null,
+    voiceNoteId: doc.voiceNoteId ?? null,
     createdAt: doc.createdAt,
     deliveryType: doc.deliveryType ?? null,
     orderType: doc.orderType ?? null,

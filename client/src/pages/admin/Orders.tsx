@@ -76,6 +76,7 @@ export default function Orders() {
               <TableHead>Date</TableHead>
               <TableHead>Customer</TableHead>
               <TableHead>Delivery Area</TableHead>
+              <TableHead>Voice note</TableHead>
               <TableHead>Items</TableHead>
               <TableHead>Total</TableHead>
               <TableHead className="text-right">Status</TableHead>
@@ -137,6 +138,19 @@ export default function Orders() {
                     {order.notes && <div className="text-xs text-muted-foreground mt-0.5 truncate max-w-[150px]">Note: {order.notes}</div>}
                   </TableCell>
                   <TableCell>
+                    {order.voiceNoteId ? (
+                      <audio
+                        controls
+                        preload="none"
+                        src={`/api/order-voice-notes/${encodeURIComponent(order.voiceNoteId)}`}
+                        className="h-9 w-48 max-w-full"
+                        aria-label={`Voice note for order ${order.orderId ?? order.id}`}
+                      />
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
                     <div className="text-sm max-w-[200px]">
                       {items.map((item, index) => {
                         const unitPrice = Number(item.price ?? 0);
@@ -194,7 +208,7 @@ export default function Orders() {
             })}
             {sortedOrders.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                   No orders yet.
                 </TableCell>
               </TableRow>

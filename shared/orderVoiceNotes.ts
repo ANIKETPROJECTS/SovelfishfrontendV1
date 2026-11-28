@@ -1,0 +1,2 @@
+export const ORDER_VOICE_NOTE_MAX_SECONDS = 60;
+export const ORDER_VOICE_NOTE_MAX_BYTES = 4 * 1024 * 1024;

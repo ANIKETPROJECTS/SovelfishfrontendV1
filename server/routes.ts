@@ -16,6 +16,13 @@ import {
   getPhonePePendingCheckoutModel,
 } from "./ordersDb";
 import { setImage, getImage, deleteImage } from "./imageStore";
+import {
+  getOrderVoiceNote,
+  markOrderVoiceNoteAttached,
+  normalizeVoiceNoteMimeType,
+  saveOrderVoiceNote,
+} from "./orderVoiceNoteStore";
+import { ORDER_VOICE_NOTE_MAX_BYTES } from "../shared/orderVoiceNotes";
 import { insertCarouselSlideSchema, insertCategorySchema, insertSectionSchema, insertComboSchema, insertCustomerAddressSchema, updateCustomerAddressSchema, updateCustomerSchema, insertInventoryBatchSchema } from "@shared/schema";
 import { getValidAddressCoordinates } from "@shared/addressCoordinates";
 import {
@@ -3129,10 +3136,64 @@ export async function registerRoutes(
     }
   });
 
+  // Customer audio uploads are size-capped and stored outside the order document.
+  app.post("/api/order-voice-notes", async (req: any, res) => {
+    const mimeType = normalizeVoiceNoteMimeType(req.headers["content-type"]);
+    if (!mimeType) {
+      return res.status(415).json({ message: "This browser’s audio format is not supported." });
+    }
+
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    let tooLarge = false;
+    req.on("data", (chunk: Buffer) => {
+      if (tooLarge) return;
+      totalBytes += chunk.length;
+      if (totalBytes > ORDER_VOICE_NOTE_MAX_BYTES) {
+        tooLarge = true;
+        chunks.length = 0;
+        res.status(413).json({ message: "The voice recording must be 4 MB or smaller." });
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", async () => {
+      if (tooLarge) return;
+      try {
+        const saved = await saveOrderVoiceNote(Buffer.concat(chunks), mimeType);
+        res.status(201).json({ voiceNoteId: saved.id });
+      } catch (error: any) {
+        res.status(400).json({ message: error?.message || "Could not save the voice recording." });
+      }
+    });
+    req.on("error", () => {
+      if (!res.headersSent) res.status(500).json({ message: "Voice recording upload failed." });
+    });
+  });
+
+  app.get("/api/order-voice-notes/:id", requireAuth, async (req, res) => {
+    const id = String(req.params.id ?? "");
+    const isAttachedToOrder = await getOrderModel().exists({ voiceNoteId: id });
+    if (!isAttachedToOrder) return res.status(404).end();
+    const voiceNote = await getOrderVoiceNote(id);
+    if (!voiceNote) return res.status(404).end();
+
+    res.setHeader("Content-Type", voiceNote.mimeType);
+    res.setHeader("Content-Disposition", "inline");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.sendFile(voiceNote.filePath, (error) => {
+      if (error && !res.headersSent) res.status(500).end();
+    });
+  });
+
   // Orders routes
   app.post(api.orders.create.path, async (req, res) => {
     try {
       const parsedInput = api.orders.create.input.parse(req.body);
+      if (parsedInput.voiceNoteId && !(await getOrderVoiceNote(parsedInput.voiceNoteId))) {
+        return res.status(400).json({ message: "The voice note could not be found. Please record it again." });
+      }
       const localAddress = req.socket.remoteAddress ?? "";
       const isLocalRequest =
         localAddress === "127.0.0.1" ||
@@ -3763,6 +3824,7 @@ export async function registerRoutes(
         deliveryAddressDetail: addrDetail,
         pickupLocation: "",
         notes: input.notes?.trim() || null,
+        voiceNoteId: input.voiceNoteId ?? null,
         status: "pending",
         source: "online",
         subHubId: resolvedSubHubId ?? null,
@@ -3831,6 +3893,14 @@ export async function registerRoutes(
             inventoryReviewRequired,
           },
         });
+      }
+
+      if (input.voiceNoteId) {
+        try {
+          await markOrderVoiceNoteAttached(input.voiceNoteId);
+        } catch (error) {
+          console.error("[orders.create] Could not mark voice note as attached:", error);
+        }
       }
 
       // A provisional Razorpay order is intentionally visible in MongoDB, but it

@@ -236,6 +236,7 @@ export type OrderRequest = {
   status: string;
   isDeleted?: boolean;
   notes: string | null;
+  voiceNoteId?: string | null;
   createdAt: Date;
   deliveryType?: string | null;
   orderType?: "normal" | "preorder" | null;
@@ -264,6 +265,7 @@ export type OrderRequest = {
 };
 
 export const ORDER_NOTE_MAX_LENGTH = 500;
+export { ORDER_VOICE_NOTE_MAX_BYTES, ORDER_VOICE_NOTE_MAX_SECONDS } from "./orderVoiceNotes";
 
 export type DeliveryAddressDetail = {
   _id?: string | null;
@@ -300,6 +302,7 @@ export type InsertOrderRequest = {
   deliveryCharge?: number | null;
   total?: number | null;
   notes?: string | null;
+  voiceNoteId?: string | null;
   source?: string | null;
   hubDbName?: string | null;
   deliveryType?: string | null;
@@ -450,6 +453,7 @@ export const insertOrderRequestSchema = z.object({
   deliveryCharge: z.number().nullable().optional(),
   total: z.number().nullable().optional(),
   notes: z.string().trim().max(ORDER_NOTE_MAX_LENGTH).nullable().optional(),
+  voiceNoteId: z.string().uuid().nullable().optional(),
   source: z.string().nullable().optional(),
   hubDbName: z.string().nullable().optional(),
   deliveryType: z.string().nullable().optional(),

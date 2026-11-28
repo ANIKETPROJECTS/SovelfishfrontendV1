@@ -17,6 +17,7 @@ import { FreshStockXchangeLogo } from "@/components/storefront/FreshStockXchange
 import { CustomerAddressFields } from "@/components/storefront/CustomerAddressFields";
 import { SearchableCityAreaSelect } from "@/components/storefront/SearchableCityAreaSelect";
 import { CuttingMethodSelector } from "@/components/storefront/CuttingMethodSelector";
+import { OrderVoiceNoteRecorder } from "@/components/storefront/OrderVoiceNoteRecorder";
 import { isValidCuttingMethodSelection } from "@shared/cuttingMethods";
 import { formatProductMetadataValue } from "@/lib/productVariants";
 import iconWalletImg from "@assets/wallet_1776953301704.png";
@@ -290,6 +291,8 @@ export function CartDrawer() {
 
   const [isSuccess, setIsSuccess] = useState(false);
   const [orderNote, setOrderNote] = useState("");
+  const [orderVoiceNoteId, setOrderVoiceNoteId] = useState<string | null>(null);
+  const [isVoiceNoteBusy, setIsVoiceNoteBusy] = useState(false);
   const [successDeliveryDate, setSuccessDeliveryDate] = useState<string | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [isRazorpayOpen, setIsRazorpayOpen] = useState(false);
@@ -1121,6 +1124,7 @@ export function CartDrawer() {
         ...(selectedCoordinates ?? {}),
       },
       notes: orderNote.trim() || null,
+      voiceNoteId: orderVoiceNoteId,
       items: orderItems,
       subtotal,
       discount: discountAmount,
@@ -1149,6 +1153,14 @@ export function CartDrawer() {
   };
 
   const placeOrder = async () => {
+    if (isVoiceNoteBusy) {
+      toast({
+        title: "Voice note still being saved",
+        description: "Please wait for the recording to finish uploading before placing your order.",
+        variant: "destructive",
+      });
+      return;
+    }
     if (items.some((item) => item.isPreviewOnly)) {
       toast({
         title: "Order unavailable for these items",
@@ -1879,6 +1891,8 @@ export function CartDrawer() {
   useEffect(() => {
     if (items.length === 0) {
       setOrderNote("");
+      setOrderVoiceNoteId(null);
+      setIsVoiceNoteBusy(false);
     }
     if (isSuccess) {
       clearCart();
@@ -2558,6 +2572,10 @@ export function CartDrawer() {
                         {orderNote.length}/{ORDER_NOTE_MAX_LENGTH}
                       </p>
                     </section>
+                    <OrderVoiceNoteRecorder
+                      onVoiceNoteIdChange={setOrderVoiceNoteId}
+                      onBusyChange={setIsVoiceNoteBusy}
+                    />
 
                     {/* Bill Details */}
                     <div className="mx-4 mt-4 border border-[#e6c7a9] bg-white rounded-2xl p-4 space-y-2.5 shadow-[0_3px_10px_rgba(82,39,15,.05)]">
@@ -2798,6 +2816,7 @@ export function CartDrawer() {
                         disabled={
                           isPending ||
                           isProcessingPayment ||
+                          isVoiceNoteBusy ||
                           !customer ||
                           savedAddresses.length === 0 ||
                           !isHubReady ||
@@ -2811,6 +2830,8 @@ export function CartDrawer() {
                       >
                         {!isHubReady
                           ? <><Loader2 className="w-4 h-4 animate-spin" />Loading delivery details...</>
+                          : isVoiceNoteBusy
+                            ? "Finish voice note first"
                           : isPending || isProcessingPayment
                          ? <><Loader2 className="w-4 h-4 animate-spin" />{paymentMethod === "online" && isProcessingPayment && finalTotal > 0 ? "Opening payment..." : "Placing..."}</>
                           : <>{paymentMethod === "online" && finalTotal > 0 ? "Pay Now" : "Place Order"} <ChevronRight className="w-4 h-4" /></>
