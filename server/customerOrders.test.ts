@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { isCustomerOrderVisible } from "../shared/customerOrderVisibility";
-import { buildCustomerOrdersQuery } from "./customerOrderQuery";
+import { buildCustomerOrdersQuery, buildCustomerVoiceNoteOrderQuery } from "./customerOrderQuery";
 
 test("customer order visibility hides only orders explicitly marked deleted", () => {
   const orders = [
@@ -28,4 +28,15 @@ test("customer order query falls back to the login phone and includes legacy rec
     phone: "5550100",
     isDeleted: { $ne: true },
   });
+});
+
+test("customer voice-note playback is scoped to their visible orders", () => {
+  assert.deepEqual(
+    buildCustomerVoiceNoteOrderQuery("5550100", "customer-123", "voice-note-id"),
+    {
+      $or: [{ phone: "5550100" }, { customerId: "customer-123" }],
+      isDeleted: { $ne: true },
+      voiceNoteId: "voice-note-id",
+    },
+  );
 });

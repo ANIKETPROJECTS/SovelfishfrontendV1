@@ -8,3 +8,14 @@ export function buildCustomerOrdersQuery(phone: string, customerId?: string | nu
     isDeleted: { $ne: true },
   };
 }
+
+export function buildCustomerVoiceNoteOrderQuery(
+  phone: string,
+  customerId: string | null | undefined,
+  voiceNoteId: string,
+) {
+  return {
+    ...buildCustomerOrdersQuery(phone, customerId),
+    voiceNoteId,
+  };
+}

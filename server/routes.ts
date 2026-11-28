@@ -16,6 +16,7 @@ import {
   getPhonePePendingCheckoutModel,
 } from "./ordersDb";
 import { setImage, getImage, deleteImage } from "./imageStore";
+import { buildCustomerVoiceNoteOrderQuery } from "./customerOrderQuery";
 import {
   getOrderVoiceNote,
   markOrderVoiceNoteAttached,
@@ -3171,9 +3172,25 @@ export async function registerRoutes(
     });
   });
 
-  app.get("/api/order-voice-notes/:id", requireAuth, async (req, res) => {
+  app.get("/api/order-voice-notes/:id", async (req: any, res) => {
     const id = String(req.params.id ?? "");
-    const isAttachedToOrder = await getOrderModel().exists({ voiceNoteId: id });
+    const isAdmin = req.isAuthenticated();
+    const customerPhone = String(req.session?.customerPhone ?? "").trim();
+    if (!isAdmin && !customerPhone) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
+    let orderQuery: Record<string, any> = { voiceNoteId: id };
+    if (!isAdmin) {
+      const customer = await CustomerDbModel.findOne({ phone: customerPhone }).select("_id").lean() as any;
+      orderQuery = buildCustomerVoiceNoteOrderQuery(
+        customerPhone,
+        customer?._id?.toString() ?? null,
+        id,
+      );
+    }
+
+    const isAttachedToOrder = await getOrderModel().exists(orderQuery);
     if (!isAttachedToOrder) return res.status(404).end();
     const voiceNote = await getOrderVoiceNote(id);
     if (!voiceNote) return res.status(404).end();
