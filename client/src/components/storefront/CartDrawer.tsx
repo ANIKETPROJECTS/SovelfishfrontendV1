@@ -2553,7 +2553,7 @@ export function CartDrawer() {
                             Add a note for the store <span className="font-normal text-[#80634e]">(optional)</span>
                           </Label>
                           <p className="mt-1 text-xs text-[#80634e]">
-                            Share a special request for this order.
+                            Share a special request by text or voice.
                           </p>
                         </div>
                       </div>
@@ -2571,11 +2571,11 @@ export function CartDrawer() {
                       <p id="cart-order-note-count" className="mt-1 text-right text-[11px] text-[#80634e]">
                         {orderNote.length}/{ORDER_NOTE_MAX_LENGTH}
                       </p>
+                      <OrderVoiceNoteRecorder
+                        onVoiceNoteIdChange={setOrderVoiceNoteId}
+                        onBusyChange={setIsVoiceNoteBusy}
+                      />
                     </section>
-                    <OrderVoiceNoteRecorder
-                      onVoiceNoteIdChange={setOrderVoiceNoteId}
-                      onBusyChange={setIsVoiceNoteBusy}
-                    />
 
                     {/* Bill Details */}
                     <div className="mx-4 mt-4 border border-[#e6c7a9] bg-white rounded-2xl p-4 space-y-2.5 shadow-[0_3px_10px_rgba(82,39,15,.05)]">

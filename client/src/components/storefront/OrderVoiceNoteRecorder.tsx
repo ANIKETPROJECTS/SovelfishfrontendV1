@@ -183,15 +183,11 @@ export function OrderVoiceNoteRecorder({
   }, [onBusyChange]);
 
   return (
-    <section className="mx-4 mt-3 rounded-2xl border border-[#e6c7a9] bg-white p-4 shadow-[0_3px_10px_rgba(82,39,15,.05)]">
-      <div className="flex items-start gap-2.5">
-        <Mic aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[#7b3a14]" />
-        <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-bold text-[#542813]">
-            Voice note <span className="font-normal text-[#80634e]">(optional)</span>
-          </h3>
-          <p className="mt-1 text-xs text-[#80634e]">Record up to 1 minute for the store.</p>
-        </div>
+    <div className="mt-3 border-t border-[#f0ddcc] pt-3">
+      <div className="mb-2 flex items-center gap-2">
+        <Mic aria-hidden="true" className="h-4 w-4 shrink-0 text-[#7b3a14]" />
+        <p className="text-xs font-semibold text-[#542813]">Voice note</p>
+        <span className="text-[11px] text-[#80634e]">Optional · up to 1 minute</span>
       </div>
 
       {state === "idle" && (
@@ -199,14 +195,14 @@ export function OrderVoiceNoteRecorder({
           type="button"
           variant="outline"
           onClick={startRecording}
-          className="mt-3 h-9 rounded-full border-[#d9b18e] text-[#7b3a14] hover:bg-[#fff7ed]"
+          className="h-9 rounded-full border-[#d9b18e] text-[#7b3a14] hover:bg-[#fff7ed]"
         >
           <Mic className="mr-2 h-4 w-4" />
           Record voice note
         </Button>
       )}
       {state === "recording" && (
-        <div className="mt-3 flex items-center gap-3">
+        <div className="flex items-center gap-3">
           <span className="text-sm font-semibold tabular-nums text-[#7b3a14]" aria-live="polite">
             Recording {String(elapsedSeconds).padStart(2, "0")} / {ORDER_VOICE_NOTE_MAX_SECONDS} sec
           </span>
@@ -223,13 +219,13 @@ export function OrderVoiceNoteRecorder({
         </div>
       )}
       {state === "uploading" && (
-        <div className="mt-3 flex items-center gap-2 text-sm text-[#7b3a14]" role="status">
+        <div className="flex items-center gap-2 text-sm text-[#7b3a14]" role="status">
           <Loader2 className="h-4 w-4 animate-spin" />
           Saving voice note…
         </div>
       )}
       {state === "ready" && previewUrl && (
-        <div className="mt-3 space-y-2">
+        <div className="space-y-2">
           <audio controls src={previewUrl} className="h-10 w-full" aria-label="Preview voice note" />
           <Button
             type="button"
@@ -244,6 +240,6 @@ export function OrderVoiceNoteRecorder({
         </div>
       )}
       {error && <p className="mt-2 text-xs text-red-700" role="alert">{error}</p>}
-    </section>
+    </div>
   );
 }
