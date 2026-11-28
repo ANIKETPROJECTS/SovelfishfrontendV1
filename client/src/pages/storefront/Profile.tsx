@@ -567,6 +567,23 @@ function OrderCard({ order, productImageMap }: { order: OrderRequest; productIma
         <img src={headerLocationImg} alt="" className="w-3.5 h-3.5 object-contain mt-0.5 shrink-0" />
         <p className="text-xs text-muted-foreground leading-relaxed">{order.address}, {order.deliveryArea}</p>
       </div>
+      {order.voiceNoteId && (
+        <div
+          className="mx-4 mt-2 mb-3 rounded-xl border border-[#7B3A14]/20 bg-[#FFF7ED] px-3 py-2"
+          data-testid={`order-voice-note-${order.id}`}
+        >
+          <p className="mb-1 text-xs font-semibold text-[#7B3A14]">Voice note</p>
+          <audio
+            controls
+            preload="none"
+            className="h-9 w-full"
+            src={`/api/order-voice-notes/${encodeURIComponent(order.voiceNoteId)}`}
+            aria-label={`Voice note for order ${getDisplayOrderId(order)}`}
+          >
+            Your browser does not support audio playback.
+          </audio>
+        </div>
+      )}
       {scheduledDeliveryDate && (
         <div
           className="mx-4 mt-2 mb-3 flex items-center justify-between gap-3 rounded-xl border border-[#7B3A14]/20 bg-[#FFF7ED] px-3 py-2"
