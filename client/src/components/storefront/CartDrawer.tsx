@@ -2461,7 +2461,7 @@ export function CartDrawer() {
                           <div className="flex items-center justify-between mb-1">
                             <p className="text-sm font-medium text-foreground">
                               {isGuestCheckout
-                                ? editingAddress ? "Edit delivery details" : "Guest delivery details"
+                                ? editingAddress ? "Edit delivery details" : "Delivery details"
                                 : editingAddress ? "Edit Address" : "New Address"}
                             </p>
                             <Button
@@ -2474,11 +2474,6 @@ export function CartDrawer() {
                               <X className="w-3.5 h-3.5" />
                             </Button>
                           </div>
-                          {isGuestCheckout && (
-                            <p className="rounded-xl border border-[#e6c7a9] bg-[#fffaf5] px-3 py-2 text-xs text-[#80634e]">
-                              Enter your delivery contact and address. These details are used for this order only; no account is signed in.
-                            </p>
-                          )}
                           <CustomerAddressFields
                             form={addForm}
                             onChange={setAddForm}
@@ -2883,9 +2878,6 @@ export function CartDrawer() {
                     </div>
                     {!customer && !TEMPORARY_GUEST_CHECKOUT_ENABLED && (
                       <p className="text-xs text-center text-muted-foreground mt-2">Please log in to place an order</p>
-                    )}
-                    {isGuestCheckout && savedAddresses.length === 0 && (
-                      <p className="text-xs text-center text-white/85 mt-2">Enter delivery details above to place a guest order</p>
                     )}
                     {customer && savedAddresses.length === 0 && (
                       <p className="text-xs text-center text-muted-foreground mt-2">Please add a delivery address to proceed</p>
