@@ -1,5 +1,5 @@
 import { Switch, Route, Redirect, useLocation } from "wouter";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { HelmetProvider } from "react-helmet-async";
@@ -27,6 +27,7 @@ import Orders from "@/pages/admin/Orders";
 import SectionsAdmin from "@/pages/admin/Sections";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
+import { useCustomer } from "@/context/CustomerContext";
 
 function ScrollToTop() {
   const [location] = useLocation();
@@ -36,13 +37,24 @@ function ScrollToTop() {
   return null;
 }
 
+function CustomerAccountRoute({ children }: { children: ReactNode }) {
+  const { customer, isLoading } = useCustomer();
+  if (!TEMPORARY_GUEST_CHECKOUT_ENABLED) return <>{children}</>;
+  if (isLoading) return null;
+  return customer ? <>{children}</> : <Redirect to="/" />;
+}
+
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
       <Route
         path="/profile"
-        component={TEMPORARY_GUEST_CHECKOUT_ENABLED ? () => <Redirect to="/" /> : Profile}
+        component={() => (
+          <CustomerAccountRoute>
+            <Profile />
+          </CustomerAccountRoute>
+        )}
       />
       <Route path="/category/:categoryName" component={CategoryPage} />
       <Route path="/preorder" component={PreorderPage} />
@@ -53,7 +65,11 @@ function Router() {
       <Route path="/combo/:id" component={ComboDetail} />
       <Route
         path="/add-address"
-        component={TEMPORARY_GUEST_CHECKOUT_ENABLED ? () => <Redirect to="/" /> : AddAddress}
+        component={() => (
+          <CustomerAccountRoute>
+            <AddAddress />
+          </CustomerAccountRoute>
+        )}
       />
       <Route path="/terms" component={() => <PolicyPage policy="terms" />} />
       <Route path="/privacy" component={() => <PolicyPage policy="privacy" />} />

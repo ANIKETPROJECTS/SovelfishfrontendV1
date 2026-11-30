@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import { FreshStockXchangeLogo } from "@/components/storefront/FreshStockXchangeLogo";
 import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
+import { useCustomer } from "@/context/CustomerContext";
 
 import phoneIcon from "@assets/telephone_1778180674008.png";
 import mailIcon from "@assets/email_1778180701088.png";
@@ -48,6 +49,7 @@ function LazyMap() {
 }
 
 export function Footer() {
+  const { customer } = useCustomer();
   return (
     <footer className="footer-wood-bg mt-10 overflow-hidden border-t-4 border-white text-white">
       <div className="mx-auto max-w-7xl px-5 pb-6 pt-8 sm:px-8 sm:pb-8 sm:pt-10">
@@ -76,7 +78,7 @@ export function Footer() {
             </h3>
             <ul className="space-y-2">
               {[
-                ...(!TEMPORARY_GUEST_CHECKOUT_ENABLED
+                ...(!TEMPORARY_GUEST_CHECKOUT_ENABLED || customer
                   ? [
                       { label: "My Orders", to: "/profile" },
                       { label: "My Profile", to: "/profile" },

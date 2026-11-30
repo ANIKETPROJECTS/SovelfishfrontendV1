@@ -184,7 +184,7 @@ export function Header({
             <img src={menuIconImg} alt="Categories" className={`header-theme-icon object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-7 sm:w-7" : "h-6 w-6 sm:h-7 sm:w-7 max-[380px]:h-5 max-[380px]:w-5"}`} />
           </Button>
 
-          {!TEMPORARY_GUEST_CHECKOUT_ENABLED && (
+          {(!TEMPORARY_GUEST_CHECKOUT_ENABLED || customer) && (
             <Button
               variant="ghost"
               size="icon"
