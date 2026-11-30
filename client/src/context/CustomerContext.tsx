@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Customer } from "@shared/schema";
 import { OtpModal } from "@/components/storefront/OtpModal";
+import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 
 interface CustomerContextValue {
   customer: Customer | null;
@@ -43,13 +44,15 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
   }, [queryClient]);
 
   const openLoginModal = useCallback(() => {
-    setLoginModalOpen(true);
+    if (!TEMPORARY_GUEST_CHECKOUT_ENABLED) setLoginModalOpen(true);
   }, []);
 
   return (
     <CustomerContext.Provider value={{ customer, isLoading, refetch, logout, openLoginModal }}>
       {children}
-      <OtpModal open={loginModalOpen} onClose={() => setLoginModalOpen(false)} />
+      {!TEMPORARY_GUEST_CHECKOUT_ENABLED && (
+        <OtpModal open={loginModalOpen} onClose={() => setLoginModalOpen(false)} />
+      )}
     </CustomerContext.Provider>
   );
 }

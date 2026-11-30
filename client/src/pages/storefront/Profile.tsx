@@ -43,6 +43,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useCustomer } from "@/context/CustomerContext";
+import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 import { useCityArea } from "@/context/CityAreaContext";
 import { OtpModal } from "@/components/storefront/OtpModal";
 import { CartDrawer } from "@/components/storefront/CartDrawer";
@@ -1148,18 +1149,36 @@ export default function Profile() {
             <User className="w-11 h-11 text-white" />
           </div>
           <div className="text-center">
-            <h1 className="text-3xl font-bold text-foreground mb-2">Sign in to continue</h1>
-            <p className="text-muted-foreground text-base">Login with your mobile number to view your profile and orders.</p>
+            <h1 className="text-3xl font-bold text-foreground mb-2">
+              {TEMPORARY_GUEST_CHECKOUT_ENABLED ? "Account sign-in is temporarily paused" : "Sign in to continue"}
+            </h1>
+            <p className="text-muted-foreground text-base">
+              {TEMPORARY_GUEST_CHECKOUT_ENABLED
+                ? "You can still place an order as a guest. Sign-in and saved order history require WhatsApp verification."
+                : "Login with your mobile number to view your profile and orders."}
+            </p>
           </div>
-          <Button
-            onClick={() => setOtpModalOpen(true)}
-            className="rounded-full bg-primary text-white px-8 py-3 font-semibold"
-            data-testid="button-login"
-          >
-            Login / Sign up
-          </Button>
+          {TEMPORARY_GUEST_CHECKOUT_ENABLED ? (
+            <Button
+              onClick={() => navigate("/")}
+              className="rounded-full bg-primary text-white px-8 py-3 font-semibold"
+              data-testid="button-continue-shopping"
+            >
+              Continue shopping
+            </Button>
+          ) : (
+            <Button
+              onClick={() => setOtpModalOpen(true)}
+              className="rounded-full bg-primary text-white px-8 py-3 font-semibold"
+              data-testid="button-login"
+            >
+              Login / Sign up
+            </Button>
+          )}
         </main>
-        <OtpModal open={otpModalOpen} onClose={() => setOtpModalOpen(false)} />
+        {!TEMPORARY_GUEST_CHECKOUT_ENABLED && (
+          <OtpModal open={otpModalOpen} onClose={() => setOtpModalOpen(false)} />
+        )}
       </div>
     );
   }

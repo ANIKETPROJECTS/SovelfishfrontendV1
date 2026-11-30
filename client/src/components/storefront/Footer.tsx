@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import { FreshStockXchangeLogo } from "@/components/storefront/FreshStockXchangeLogo";
+import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 
 import phoneIcon from "@assets/telephone_1778180674008.png";
 import mailIcon from "@assets/email_1778180701088.png";
@@ -75,8 +76,12 @@ export function Footer() {
             </h3>
             <ul className="space-y-2">
               {[
-                { label: "My Orders", to: "/profile" },
-                { label: "My Profile", to: "/profile" },
+                ...(!TEMPORARY_GUEST_CHECKOUT_ENABLED
+                  ? [
+                      { label: "My Orders", to: "/profile" },
+                      { label: "My Profile", to: "/profile" },
+                    ]
+                  : []),
                 { label: "Terms & Conditions", to: "/terms" },
                 { label: "Privacy Policy", to: "/privacy" },
                 { label: "Refund Policy", to: "/refund-policy" },

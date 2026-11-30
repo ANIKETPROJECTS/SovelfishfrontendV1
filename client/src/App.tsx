@@ -1,4 +1,4 @@
-import { Switch, Route, useLocation } from "wouter";
+import { Switch, Route, Redirect, useLocation } from "wouter";
 import { useEffect } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -26,6 +26,7 @@ import Products from "@/pages/admin/Products";
 import Orders from "@/pages/admin/Orders";
 import SectionsAdmin from "@/pages/admin/Sections";
 import AdminLayout from "@/components/admin/AdminLayout";
+import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 
 function ScrollToTop() {
   const [location] = useLocation();
@@ -39,7 +40,10 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/profile" component={Profile} />
+      <Route
+        path="/profile"
+        component={TEMPORARY_GUEST_CHECKOUT_ENABLED ? () => <Redirect to="/" /> : Profile}
+      />
       <Route path="/category/:categoryName" component={CategoryPage} />
       <Route path="/preorder" component={PreorderPage} />
       <Route path="/product/:id" component={ProductDetail} />
@@ -47,7 +51,10 @@ function Router() {
       <Route path="/recipe/:category/:index" component={RecipeDetail} />
       <Route path="/combos" component={CombosPage} />
       <Route path="/combo/:id" component={ComboDetail} />
-      <Route path="/add-address" component={AddAddress} />
+      <Route
+        path="/add-address"
+        component={TEMPORARY_GUEST_CHECKOUT_ENABLED ? () => <Redirect to="/" /> : AddAddress}
+      />
       <Route path="/terms" component={() => <PolicyPage policy="terms" />} />
       <Route path="/privacy" component={() => <PolicyPage policy="privacy" />} />
       <Route path="/refund-policy" component={() => <PolicyPage policy="refund" />} />

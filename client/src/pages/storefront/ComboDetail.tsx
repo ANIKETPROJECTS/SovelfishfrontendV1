@@ -3,6 +3,7 @@ import { SeoHead } from "@/components/SeoHead";
 import { useCart } from "@/context/CartContext";
 import { useCityArea } from "@/context/CityAreaContext";
 import { useCustomer } from "@/context/CustomerContext";
+import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 import { useCoupons } from "@/hooks/use-coupons";
 import { Header } from "@/components/storefront/Header";
 import { Footer } from "@/components/storefront/Footer";
@@ -508,7 +509,7 @@ export default function ComboDetail() {
 
   const handleAddToCart = () => {
     if (!combo || !comboCartItem) return;
-    if (!customer) { openLoginModal(); return; }
+    if (!customer && !TEMPORARY_GUEST_CHECKOUT_ENABLED) { openLoginModal(); return; }
     const quantityToAdd = Math.min(qty, maxComboQty);
     if (quantityToAdd <= 0) return;
     const comboImagesForCart = includedProducts

@@ -18,6 +18,7 @@ import { CustomerAddressFields } from "@/components/storefront/CustomerAddressFi
 import { SearchableCityAreaSelect } from "@/components/storefront/SearchableCityAreaSelect";
 import { CuttingMethodSelector } from "@/components/storefront/CuttingMethodSelector";
 import { OrderVoiceNoteRecorder } from "@/components/storefront/OrderVoiceNoteRecorder";
+import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 import { isValidCuttingMethodSelection } from "@shared/cuttingMethods";
 import { formatProductMetadataValue } from "@/lib/productVariants";
 import iconWalletImg from "@assets/wallet_1776953301704.png";
@@ -274,7 +275,8 @@ function areStockWarningsEqual(
 export function CartDrawer() {
   const { isCartOpen, setIsCartOpen, items, updateQuantity, updateInstruction, updateCuttingMethods, updatePreorderDeliveryDate, nextDayDeliverySelected, setNextDayDeliverySelected, removeFromCart, totalPrice, clearCart, appliedCoupon, setAppliedCoupon, discountAmount, computeMaxQty } = useCart();
   const { mutate: createOrder, isPending } = useCreateOrder();
-  const { customer } = useCustomer();
+  const { customer, isLoading: isCustomerLoading } = useCustomer();
+  const isGuestCheckout = TEMPORARY_GUEST_CHECKOUT_ENABLED && !customer;
   const { selectedSubHub, isHubReady } = useHub();
   const {
     cityAreas,
@@ -349,6 +351,7 @@ export function CartDrawer() {
   const onlineGateway = "phonepe" as const;
   const [phonePeEnabled, setPhonePeEnabled] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [guestAddress, setGuestAddress] = useState<CustomerAddress | null>(null);
   const [expandedInstructions, setExpandedInstructions] = useState<Record<number, boolean>>({});
   const [useWallet, setUseWallet] = useState(false);
   useEffect(() => {
@@ -567,7 +570,13 @@ export function CartDrawer() {
   };
 
   // Hide exhausted coupons, coupons not targeted at this customer, and coupons hidden from website
-  const visibleCartCoupons = cartCoupons.filter(c => c.visibleOnWebsite !== false && !isCouponExhausted(c) && isCouponVisibleToCustomer(c));
+  const visibleCartCoupons = cartCoupons.filter(
+    (coupon) =>
+      coupon.visibleOnWebsite !== false &&
+      !isCouponExhausted(coupon) &&
+      isCouponVisibleToCustomer(coupon) &&
+      (customer || (!coupon.isFirstTimeOnly && coupon.code !== "WELCOME100")),
+  );
 
   const validateCouponViaApi = async (code: string): Promise<{ valid: boolean; message: string }> => {
     const res = await fetch("/api/coupon/apply", {
@@ -758,6 +767,11 @@ export function CartDrawer() {
   const [locSearching, setLocSearching] = useState(false);
   const [locSearchFailed, setLocSearchFailed] = useState(false);
   const [showLocDropdown, setShowLocDropdown] = useState(false);
+  useEffect(() => {
+    if (!isCustomerLoading && isGuestCheckout && !guestAddress) {
+      setShowAddForm(true);
+    }
+  }, [isCustomerLoading, isGuestCheckout, guestAddress]);
   const locTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const locInputRef = useRef<HTMLInputElement>(null);
   const locPlacesSessionTokenRef = useRef<any>(null);
@@ -839,7 +853,9 @@ export function CartDrawer() {
     setLocSearchFailed(false);
   }, []);
 
-  const savedAddresses: CustomerAddress[] = customer?.addresses ?? [];
+  const savedAddresses: CustomerAddress[] = customer?.addresses ?? (
+    isGuestCheckout && guestAddress ? [guestAddress] : []
+  );
 
   const activeAddressId = selectedAddressId ?? (savedAddresses[0]?.id || null);
   const activeSavedAddress = savedAddresses.find((address) => address.id === activeAddressId);
@@ -992,6 +1008,22 @@ export function CartDrawer() {
     const addressPayload = normalizeCustomerAddressDraft(addForm, cityAreas);
     if (!addressPayload) return;
 
+    if (isGuestCheckout) {
+      const addressForThisOrder = {
+        ...addressPayload,
+        id: editingAddress?.id ?? "guest-checkout",
+      };
+      setGuestAddress(addressForThisOrder);
+      setSelectedAddressId(addressForThisOrder.id);
+      setSelectedCityArea(addressPayload.cityArea ?? addressPayload.area);
+      toast({
+        title: "Delivery details ready",
+        description: "This address will be used for this order and won’t be saved to an account.",
+      });
+      closeAddressForm();
+      return;
+    }
+
     setIsSavingAddress(true);
     try {
       const res = await fetch(
@@ -1109,7 +1141,7 @@ export function CartDrawer() {
       cityAreaCharge: selectedCityArea?.charge ?? 0,
       address: fullAddress,
       deliveryAddressDetail: {
-        _id: selected.id,
+        _id: customer ? selected.id : null,
         name: selected.name,
         phone: selected.phone,
         building: selected.building,
@@ -1933,7 +1965,7 @@ export function CartDrawer() {
                     setIsCartOpen(false);
                     setTimeout(() => {
                       setIsSuccess(false);
-                      navigate("/profile?tab=orders");
+                      navigate(customer ? "/profile?tab=orders" : "/");
                     }, 300);
                   }}
                 />
@@ -1958,13 +1990,13 @@ export function CartDrawer() {
                   setIsCartOpen(false);
                   setTimeout(() => {
                     setIsSuccess(false);
-                    navigate("/profile?tab=orders");
+                    navigate(customer ? "/profile?tab=orders" : "/");
                   }, 300);
                 }}
                 size="lg"
                 className="relative z-10 w-full max-w-[220px] !rounded-full font-semibold bg-orange-500 text-white hover:bg-orange-600 shadow-lg shadow-orange-500/20"
               >
-                View My Orders
+                {customer ? "View My Orders" : "Continue shopping"}
               </Button>
             </div>
           ) : (
@@ -2385,15 +2417,20 @@ export function CartDrawer() {
                           />
                           Shipping Address
                         </h3>
-                        {customer && !showAddForm ? (
+                        {(customer || isGuestCheckout) && !showAddForm ? (
                           <Button
                             size="sm"
-                            onClick={openAddForm}
+                            onClick={() => {
+                              if (customer) openAddForm();
+                              else if (guestAddress) openEditAddressForm(guestAddress);
+                              else openAddForm();
+                            }}
                             className="rounded-full h-8 px-3 text-xs text-white gap-1 hover:opacity-90"
                             style={{ backgroundColor: "#C8651B" }}
                             data-testid="button-add-address"
                           >
-                            <Plus className="w-3 h-3" /> Add Address
+                            <Plus className="w-3 h-3" />
+                            {customer ? "Add Address" : guestAddress ? "Edit Details" : "Add Delivery Details"}
                           </Button>
                         ) : null}
                       </div>
@@ -2419,11 +2456,13 @@ export function CartDrawer() {
                         )}
 
                       {/* Inline Add Address form */}
-                      {customer && showAddForm && (
+                      {(customer || isGuestCheckout) && showAddForm && (
                         <div className="space-y-3 mb-4 pb-4 border-b border-[#ead9c8]">
                           <div className="flex items-center justify-between mb-1">
                             <p className="text-sm font-medium text-foreground">
-                              {editingAddress ? "Edit Address" : "New Address"}
+                              {isGuestCheckout
+                                ? editingAddress ? "Edit delivery details" : "Guest delivery details"
+                                : editingAddress ? "Edit Address" : "New Address"}
                             </p>
                             <Button
                               variant="ghost"
@@ -2435,6 +2474,11 @@ export function CartDrawer() {
                               <X className="w-3.5 h-3.5" />
                             </Button>
                           </div>
+                          {isGuestCheckout && (
+                            <p className="rounded-xl border border-[#e6c7a9] bg-[#fffaf5] px-3 py-2 text-xs text-[#80634e]">
+                              Enter your delivery contact and address. These details are used for this order only; no account is signed in.
+                            </p>
+                          )}
                           <CustomerAddressFields
                             form={addForm}
                             onChange={setAddForm}
@@ -2462,13 +2506,13 @@ export function CartDrawer() {
                             >
                               {isSavingAddress
                                 ? <><Loader2 className="w-4 h-4 animate-spin mr-2 inline" />Saving...</>
-                                : editingAddress ? "Update Address" : "Save Address"}
+                                : isGuestCheckout ? "Use for this order" : editingAddress ? "Update Address" : "Save Address"}
                             </Button>
                           </div>
                         </div>
                       )}
 
-                      {!customer ? (
+                      {!customer && !isGuestCheckout ? (
                         <button
                           onClick={() => { setIsCartOpen(false); navigate("/"); }}
                           className="w-full border-2 border-dashed border-[#e6c7a9] rounded-2xl bg-white p-4 text-center text-[#80634e] hover:border-[#c8651b] hover:text-[#7b3a14] transition-colors"
@@ -2477,12 +2521,12 @@ export function CartDrawer() {
                           <p className="text-sm font-medium">Please log in to use saved addresses</p>
                           <p className="text-xs mt-1 opacity-70">Tap to sign in with your phone</p>
                         </button>
-                      ) : savedAddresses.length === 0 ? (
+                      ) : savedAddresses.length === 0 && !showAddForm ? (
                         <button onClick={openAddForm} className="w-full border-2 border-dashed border-[#e6c7a9] rounded-2xl bg-white p-4 flex flex-col items-center text-center text-[#80634e] hover:border-[#c8651b] hover:text-[#7b3a14] transition-colors" data-testid="button-add-first-address">
                           <Lottie animationData={emptyAddressAnim} loop className="w-16 h-16" />
-                          <p className="text-sm font-medium">+ Add delivery address</p>
+                          <p className="text-sm font-medium">+ Add delivery details</p>
                         </button>
-                      ) : (
+                      ) : savedAddresses.length > 0 ? (
                         <div className="space-y-2">
                           {savedAddresses.map((addr, addrIdx) => (
                             <button
@@ -2517,8 +2561,8 @@ export function CartDrawer() {
                             </button>
                           ))}
                         </div>
-                      )}
-                      {!showAddForm && activeSavedAddress && (
+                      ) : null}
+                      {!showAddForm && activeSavedAddress && (customer || isGuestCheckout) && (
                         <Button
                           type="button"
                           variant="outline"
@@ -2817,7 +2861,6 @@ export function CartDrawer() {
                           isPending ||
                           isProcessingPayment ||
                           isVoiceNoteBusy ||
-                          !customer ||
                           savedAddresses.length === 0 ||
                           !isHubReady ||
                           !selectedCityArea ||
@@ -2838,8 +2881,11 @@ export function CartDrawer() {
                         }
                       </Button>
                     </div>
-                    {!customer && (
+                    {!customer && !TEMPORARY_GUEST_CHECKOUT_ENABLED && (
                       <p className="text-xs text-center text-muted-foreground mt-2">Please log in to place an order</p>
+                    )}
+                    {isGuestCheckout && savedAddresses.length === 0 && (
+                      <p className="text-xs text-center text-white/85 mt-2">Enter delivery details above to place a guest order</p>
                     )}
                     {customer && savedAddresses.length === 0 && (
                       <p className="text-xs text-center text-muted-foreground mt-2">Please add a delivery address to proceed</p>

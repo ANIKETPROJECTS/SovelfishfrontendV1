@@ -8,6 +8,7 @@ import { useCityArea } from "@/context/CityAreaContext";
 import { getCartLineId, normalizeCuttingMethods } from "@shared/cuttingMethods";
 import { isPreorderDateAvailableForAll } from "@shared/preorderAvailability";
 import { addDaysToDateKey, getIndiaDateKey } from "@shared/nextDayDelivery";
+import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 
 export interface ComboInclude {
   productId: string;
@@ -214,8 +215,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const { isLocationSelected, isHubReady, selectedSubHub, openPicker } = useHub();
   const { selectedCityArea } = useCityArea();
   const { data: liveProducts, isSuccess: liveProductsLoaded } = useProducts();
-  const cartStorageKey = customer?.id && isLocationSelected && selectedSubHub?.id
-    ? `ftw-cart-v1:${customer.id}:${selectedSubHub.id}`
+  const cartIdentity = customer?.id ?? (
+    TEMPORARY_GUEST_CHECKOUT_ENABLED ? "guest" : null
+  );
+  const cartStorageKey = cartIdentity && isLocationSelected && selectedSubHub?.id
+    ? `ftw-cart-v1:${cartIdentity}:${selectedSubHub.id}`
     : null;
 
   useEffect(() => {
@@ -309,7 +313,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       toast({ title: "Loading your cart", description: "Please try again in a moment." });
       return;
     }
-    if (!isPreviewOnly && !customer) {
+    if (!isPreviewOnly && !customer && !TEMPORARY_GUEST_CHECKOUT_ENABLED) {
       openLoginModal();
       return;
     }

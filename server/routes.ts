@@ -17,6 +17,7 @@ import {
 } from "./ordersDb";
 import { setImage, getImage, deleteImage } from "./imageStore";
 import { buildCustomerVoiceNoteOrderQuery } from "./customerOrderQuery";
+import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "../shared/temporaryGuestCheckout";
 import {
   getOrderVoiceNote,
   markOrderVoiceNoteAttached,
@@ -684,6 +685,9 @@ export async function registerRoutes(
     }
     if (Number(coupon.minOrderAmount ?? 0) > subtotal) {
       throw Object.assign(new Error(`Minimum order of ₹${coupon.minOrderAmount} is required for this coupon.`), { statusCode: 400 });
+    }
+    if (!customerPhone && (coupon.isFirstTimeOnly || code === "WELCOME100")) {
+      throw Object.assign(new Error("This coupon requires a verified customer account."), { statusCode: 400 });
     }
     if (customerPhone) {
       const customer = await CustomerDbModel.findOne(
@@ -1507,7 +1511,27 @@ export async function registerRoutes(
       if (!rawOrderPayload || typeof rawOrderPayload !== "object" || Array.isArray(rawOrderPayload)) {
         return res.status(400).json({ message: "An order payload is required to start payment." });
       }
+      const sessionCustomerPhone =
+        String(req.session?.customerPhone ?? "").replace(/\D/g, "").slice(-10) || null;
+      if (!sessionCustomerPhone && !TEMPORARY_GUEST_CHECKOUT_ENABLED) {
+        return res.status(401).json({ message: "Please sign in before starting checkout." });
+      }
+      const sessionCustomer = sessionCustomerPhone
+        ? await CustomerDbModel.findOne({ phone: sessionCustomerPhone }).select("_id email").lean() as any
+        : null;
       let orderPayload = applyAutomaticNextDayDelivery(rawOrderPayload);
+      orderPayload = {
+        ...orderPayload,
+        customerId: sessionCustomer?._id?.toString() ?? null,
+        email: sessionCustomer?.email ?? null,
+        ...(!sessionCustomerPhone
+          ? { payments: (Array.isArray(orderPayload.payments) ? orderPayload.payments : []).filter((payment: any) => payment?.mode !== "wallet") }
+          : {}),
+      };
+      const deliveryPhone = String(orderPayload.phone ?? "").replace(/\D/g, "").slice(-10);
+      if (!/^[6-9]\d{9}$/.test(deliveryPhone)) {
+        return res.status(400).json({ message: "Enter a valid 10-digit delivery phone number." });
+      }
       let checkoutTotal = Number(orderPayload.total);
       const checkoutHub = orderPayload.hubDbName
         ? await getCheckoutHubModels(orderPayload.hubDbName)
@@ -1760,8 +1784,9 @@ export async function registerRoutes(
   app.post("/api/phonepe/create-payment", async (req, res) => {
     const client = getPhonePeClient();
     if (!client) return res.status(503).json({ message: "PhonePe payment is not configured." });
-    const sessionPhone = String(req.session.customerPhone ?? "").replace(/\D/g, "").slice(-10);
-    if (!sessionPhone) {
+    const sessionPhone =
+      String(req.session?.customerPhone ?? "").replace(/\D/g, "").slice(-10);
+    if (!sessionPhone && !TEMPORARY_GUEST_CHECKOUT_ENABLED) {
       return res.status(401).json({ message: "Please log in before starting PhonePe checkout." });
     }
 
@@ -1772,9 +1797,23 @@ export async function registerRoutes(
       }
       let orderPayload = applyAutomaticNextDayDelivery(parsedOrder.data as any);
       const orderPhone = String(orderPayload.phone ?? "").replace(/\D/g, "").slice(-10);
-      if (!orderPhone || orderPhone !== sessionPhone) {
+      if (!/^[6-9]\d{9}$/.test(orderPhone)) {
+        return res.status(400).json({ message: "Enter a valid 10-digit delivery phone number." });
+      }
+      if (sessionPhone && orderPhone !== sessionPhone) {
         return res.status(403).json({ message: "The checkout customer does not match the signed-in account." });
       }
+      const sessionCustomer = sessionPhone
+        ? await CustomerDbModel.findOne({ phone: sessionPhone }).select("_id email").lean() as any
+        : null;
+      orderPayload = {
+        ...orderPayload,
+        customerId: sessionCustomer?._id?.toString() ?? null,
+        email: sessionCustomer?.email ?? null,
+        ...(!sessionPhone
+          ? { payments: (Array.isArray(orderPayload.payments) ? orderPayload.payments : []).filter((payment: any) => payment?.mode !== "wallet") }
+          : {}),
+      };
       const amount = Number(req.body?.amount);
       if (!Number.isFinite(amount) || amount <= 0) {
         return res.status(400).json({ message: "Invalid payment amount." });
@@ -1900,6 +1939,9 @@ export async function registerRoutes(
         }
         if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
           return res.status(400).json({ message: "The applied coupon has expired." });
+        }
+        if (!sessionPhone && (coupon.isFirstTimeOnly || couponCode === "WELCOME100")) {
+          return res.status(400).json({ message: "This coupon requires a verified customer account." });
         }
         if (Number(coupon.minOrderAmount ?? 0) > subtotal) {
           return res.status(400).json({ message: `Minimum order of ₹${coupon.minOrderAmount} is required for this coupon.` });
@@ -3232,6 +3274,35 @@ export async function registerRoutes(
       let input = isInternalPaymentFinalizer
         ? parsedInput
         : applyAutomaticNextDayDelivery(parsedInput);
+      const sessionCustomerPhone =
+        String(req.session?.customerPhone ?? "").replace(/\D/g, "").slice(-10) || null;
+      if (!isInternalPaymentFinalizer) {
+        if (!sessionCustomerPhone && !TEMPORARY_GUEST_CHECKOUT_ENABLED) {
+          return res.status(401).json({ message: "Please sign in before placing an order." });
+        }
+        const account = sessionCustomerPhone
+          ? await CustomerDbModel.findOne({ phone: sessionCustomerPhone }).select("_id email").lean() as any
+          : null;
+        // Never trust a browser-supplied customerId. A guest order remains
+        // unlinked, while a signed-in order is linked to the session account.
+        input = {
+          ...input,
+          customerId: account?._id?.toString() ?? null,
+          email: account?.email ?? null,
+          ...(!sessionCustomerPhone
+            ? {
+                payments: [],
+                paymentStatus: "unpaid",
+                paidAmount: 0,
+                dueAmount: undefined,
+                paymentMode: input.paymentMode === "wallet" ? "cash" : input.paymentMode,
+              }
+            : {}),
+        };
+      }
+      if (!/^[6-9]\d{9}$/.test(String(input.phone ?? "").replace(/\D/g, "").slice(-10))) {
+        return res.status(400).json({ message: "Enter a valid 10-digit delivery phone number." });
+      }
       if (input.orderType === "preorder" && !input.hubDbName) {
         return res.status(400).json({ message: "Please select a delivery hub for this preorder." });
       }
@@ -3276,7 +3347,9 @@ export async function registerRoutes(
           input,
           hub,
           Number(input.subtotal),
-          String(input.phone ?? "").replace(/\D/g, "").slice(-10) || null,
+          isInternalPaymentFinalizer
+            ? String(input.phone ?? "").replace(/\D/g, "").slice(-10) || null
+            : sessionCustomerPhone,
         );
         const slotCharge = await getInstantSlotCharge(input, hub);
         const total = Number(input.subtotal) - coupon.discount + slotCharge;
@@ -3675,6 +3748,9 @@ export async function registerRoutes(
       // Delivery is free. Only the configured instant timeslot surcharge can remain
       // in slotCharge; pincode charges are never added to the order total.
       const total = subtotal - discount + slotCharge;
+      if (!isInternalPaymentFinalizer && !sessionCustomerPhone && total > 0) {
+        return res.status(400).json({ message: "Complete payment through checkout before placing this order." });
+      }
       if (verifiedPhonePePayment) {
         const walletPaid = (input.payments ?? [])
           .filter((payment: any) => payment.mode === "wallet")
@@ -3931,18 +4007,20 @@ export async function registerRoutes(
         return sum + ((item.price ?? 0) * (item.quantity ?? 1));
       }, 0);
 
-      await storage.pushOrderToCustomer(order.phone, {
-        orderId: generatedOrderId,
-        customerName: order.customerName,
-        phone: order.phone,
-        deliveryArea: order.deliveryArea,
-        address: order.address,
-        items: order.items,
-        status: order.status,
-        notes: order.notes ?? null,
-        total: (order as any).total ?? orderItemsTotal,
-        placedAt: order.createdAt,
-      }, input.customerId);
+      if (input.customerId) {
+        await storage.pushOrderToCustomer(order.phone, {
+          orderId: generatedOrderId,
+          customerName: order.customerName,
+          phone: order.phone,
+          deliveryArea: order.deliveryArea,
+          address: order.address,
+          items: order.items,
+          status: order.status,
+          notes: order.notes ?? null,
+          total: (order as any).total ?? orderItemsTotal,
+          placedAt: order.createdAt,
+        }, input.customerId);
+      }
 
       // Send order confirmation WhatsApp message (fire-and-forget)
       try {
@@ -3963,7 +4041,7 @@ export async function registerRoutes(
       }
 
       // Track coupon in activeCoupons after successful order creation
-      if (input.couponCode && input.hubDbName && resolvedCoupon) {
+      if (input.customerId && input.couponCode && input.hubDbName && resolvedCoupon) {
         try {
           await addActiveCoupon(
             order.phone,
@@ -4113,7 +4191,7 @@ export async function registerRoutes(
       const hub = await getReqHubModels(req);
       if (!hub) return res.status(400).json({ valid: false, message: "No hub selected" });
 
-      const { couponCode, cartTotal, userId } = req.body;
+      const { couponCode, cartTotal } = req.body;
       if (!couponCode || cartTotal === undefined) {
         return res.status(400).json({ valid: false, message: "Missing required fields" });
       }
@@ -4128,13 +4206,18 @@ export async function registerRoutes(
       if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
         return res.json({ valid: false, message: "This coupon has expired" });
       }
+      const sessionPhone =
+        String(req.session?.customerPhone ?? "").replace(/\D/g, "").slice(-10);
+      if (!sessionPhone && (coupon.isFirstTimeOnly || code === "WELCOME100")) {
+        return res.json({ valid: false, message: "This coupon requires a verified customer account." });
+      }
       if ((coupon.minOrderAmount ?? 0) > cartTotal) {
         return res.json({ valid: false, message: `Minimum order of ₹${coupon.minOrderAmount} required` });
       }
 
       // ── Step 2: Per-user coupon usage check (activeCoupons + usedCoupons) ──
-      if (userId) {
-        const phone = String(userId);
+      if (sessionPhone) {
+        const phone = sessionPhone;
         const couponId = String(coupon._id);
 
         const custDoc = await CustomerDbModel.findOne(
@@ -4622,6 +4705,9 @@ export async function registerRoutes(
   };
 
   app.post("/api/customer/request-otp", async (req, res) => {
+    if (TEMPORARY_GUEST_CHECKOUT_ENABLED) {
+      return res.status(410).json({ message: "Account sign-in is temporarily paused. Continue as a guest at checkout." });
+    }
     const { phone } = req.body;
     if (!phone || !/^\d{10}$/.test(String(phone).trim())) {
       return res.status(400).json({ message: "Valid 10-digit phone number required" });
@@ -4670,6 +4756,9 @@ export async function registerRoutes(
   });
 
   app.post("/api/customer/verify-otp", async (req, res) => {
+    if (TEMPORARY_GUEST_CHECKOUT_ENABLED) {
+      return res.status(410).json({ message: "Account sign-in is temporarily paused. Continue as a guest at checkout." });
+    }
     try {
       const { phone, otp } = req.body;
       if (!phone || !otp) return res.status(400).json({ message: "phone and otp required" });

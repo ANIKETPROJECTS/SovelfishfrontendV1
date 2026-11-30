@@ -8,6 +8,7 @@ import { MicOff } from "lucide-react";
 import { CategoryMenuDropdown } from "@/components/storefront/CategoryMenu";
 import { OtpModal } from "@/components/storefront/OtpModal";
 import { LocationPicker } from "@/components/storefront/LocationPicker";
+import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 
 import { FreshStockXchangeLogo } from "@/components/storefront/FreshStockXchangeLogo";
 import searchImg from "@assets/search-interface-symbol_1774706690468.png";
@@ -89,6 +90,8 @@ export function Header({
 
   const handleProfileClick = () => {
     if (customer) {
+      navigate("/profile");
+    } else if (TEMPORARY_GUEST_CHECKOUT_ENABLED) {
       navigate("/profile");
     } else {
       setOtpModalOpen(true);
@@ -181,16 +184,18 @@ export function Header({
             <img src={menuIconImg} alt="Categories" className={`header-theme-icon object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-7 sm:w-7" : "h-6 w-6 sm:h-7 sm:w-7 max-[380px]:h-5 max-[380px]:w-5"}`} />
           </Button>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            className={`text-white hover:bg-white/10 rounded-full relative ${compactMobileHeader ? "h-9 w-9 sm:h-11 sm:w-11" : "h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9"}`}
-            onClick={handleProfileClick}
-            aria-label={customer ? "My Profile" : "Login"}
-            data-testid="button-profile"
-          >
-            <img src={userImg} alt="Profile" className={`header-theme-icon object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-7 sm:w-7" : "h-6 w-6 sm:h-7 sm:w-7 max-[380px]:h-5 max-[380px]:w-5"}`} />
-          </Button>
+          {!TEMPORARY_GUEST_CHECKOUT_ENABLED && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className={`text-white hover:bg-white/10 rounded-full relative ${compactMobileHeader ? "h-9 w-9 sm:h-11 sm:w-11" : "h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9"}`}
+              onClick={handleProfileClick}
+              aria-label={customer ? "My Profile" : "Login"}
+              data-testid="button-profile"
+            >
+              <img src={userImg} alt="Profile" className={`header-theme-icon object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-7 sm:w-7" : "h-6 w-6 sm:h-7 sm:w-7 max-[380px]:h-5 max-[380px]:w-5"}`} />
+            </Button>
+          )}
 
           <Button
             onClick={() => setIsCartOpen(true)}
@@ -256,7 +261,9 @@ export function Header({
       )}
     </header>
 
-    <OtpModal open={otpModalOpen} onClose={() => setOtpModalOpen(false)} />
+    {!TEMPORARY_GUEST_CHECKOUT_ENABLED && (
+      <OtpModal open={otpModalOpen} onClose={() => setOtpModalOpen(false)} />
+    )}
     <LocationPicker />
     </>
   );

@@ -4,6 +4,7 @@ import { useProductCoupons } from "@/hooks/use-coupons";
 import { useCart } from "@/context/CartContext";
 import { useCityArea } from "@/context/CityAreaContext";
 import { useCustomer } from "@/context/CustomerContext";
+import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 import { Header } from "@/components/storefront/Header";
 import { Footer } from "@/components/storefront/Footer";
 import { CartDrawer } from "@/components/storefront/CartDrawer";
@@ -720,7 +721,7 @@ export default function ProductDetail() {
                   </div>
                   <Button
                     onClick={() => {
-                      if (!customer) { openLoginModal(); return; }
+                      if (!customer && !TEMPORARY_GUEST_CHECKOUT_ENABLED) { openLoginModal(); return; }
                       if (!cuttingMethodSelected) {
                         toast({
                           title: "Choose a cutting method",
