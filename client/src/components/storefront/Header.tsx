@@ -4,7 +4,7 @@ import { useCart } from "@/context/CartContext";
 import { useCustomer } from "@/context/CustomerContext";
 import { useHub } from "@/context/HubContext";
 import { Button } from "@/components/ui/button";
-import { MicOff, Home as HomeIcon, LayoutGrid, ShoppingCart, ClipboardList, UserRound } from "lucide-react";
+import { MicOff, ShoppingCart } from "lucide-react";
 import { CategoryMenuDropdown } from "@/components/storefront/CategoryMenu";
 import { OtpModal } from "@/components/storefront/OtpModal";
 import { LocationPicker } from "@/components/storefront/LocationPicker";
@@ -13,10 +13,33 @@ import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout
 import { FreshStockXchangeLogo } from "@/components/storefront/FreshStockXchangeLogo";
 import searchImg from "@assets/search-interface-symbol_1774706690468.png";
 import micImg from "@assets/mic_1778182669857.png";
+import homeNavIcon from "@assets/home_1796104349171.png";
+import categoriesNavIcon from "@assets/category_(1)_1796104377292.png";
+import ordersNavIcon from "@assets/order_1796104417787.png";
+import accountNavIcon from "@assets/user_(3)_1796105716151.png";
 
 const cartImg = "/icons/cart.png";
 const userImg = "/icons/user.png";
 const locationImg = "/icons/location.png";
+
+function BottomNavigationIcon({ src }: { src: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-block h-5 w-5 shrink-0 bg-current"
+      style={{
+        maskImage: `url("${src}")`,
+        WebkitMaskImage: `url("${src}")`,
+        maskRepeat: "no-repeat",
+        WebkitMaskRepeat: "no-repeat",
+        maskPosition: "center",
+        WebkitMaskPosition: "center",
+        maskSize: "contain",
+        WebkitMaskSize: "contain",
+      }}
+    />
+  );
+}
 
 export function Header({
   onSearch,
@@ -284,7 +307,7 @@ export function Header({
           className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/" ? "text-primary" : "text-slate-500"}`}
           data-testid="mobile-nav-home"
         >
-          <HomeIcon className="h-5 w-5" aria-hidden="true" />
+          <BottomNavigationIcon src={homeNavIcon} />
           Home
         </Link>
         <button
@@ -296,7 +319,7 @@ export function Header({
           className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "text-primary" : "text-slate-500"}`}
           data-testid="mobile-nav-categories"
         >
-          <LayoutGrid className="h-5 w-5" aria-hidden="true" />
+          <BottomNavigationIcon src={categoriesNavIcon} />
           Categories
         </button>
         <button
@@ -321,7 +344,7 @@ export function Header({
             className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "text-primary" : "text-slate-500"}`}
             data-testid="mobile-nav-orders"
           >
-            <ClipboardList className="h-5 w-5" aria-hidden="true" />
+            <BottomNavigationIcon src={ordersNavIcon} />
             Orders
           </Link>
         )}
@@ -333,7 +356,7 @@ export function Header({
             className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "text-primary" : "text-slate-500"}`}
             data-testid="mobile-nav-account"
           >
-            <UserRound className="h-5 w-5" aria-hidden="true" />
+            <BottomNavigationIcon src={accountNavIcon} />
             Account
           </button>
         )}
