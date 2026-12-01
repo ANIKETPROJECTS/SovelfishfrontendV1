@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useCart } from "@/context/CartContext";
 import { useCityArea } from "@/context/CityAreaContext";
 import { useLocation } from "wouter";
-import { ChevronLeft, Plus, Minus } from "lucide-react";
+import { ChevronLeft, Plus, Minus, Fish } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import type { Category, Section, Combo } from "@shared/schema";
 import noImageImg from "@/assets/coming-soon.png";
@@ -141,6 +141,16 @@ export default function Home() {
       )
     : [];
 
+  const storefrontCategoryNames = Array.from(new Set([
+    ...categories.filter((category) => category.isActive).map((category) => category.name),
+    ...(products ?? []).map((product) => product.category).filter(Boolean),
+  ]));
+
+  const getCategoryImage = (name: string) =>
+    categories.find((category) => category.name === name)?.imageUrl ||
+    products?.find((product) => product.category === name && product.imageUrl)?.imageUrl ||
+    null;
+
   const getSectionProducts = (sectionId: string) => {
     const filtered = products?.filter(p => {
       if (p.isArchived || p.batchExpired || !isNormalStorefrontProduct(p) || !isStorefrontProductVisible(p)) return false;
@@ -250,12 +260,12 @@ export default function Home() {
                   };
                   const comboMaxQty = computeMaxQty(comboCartItem ?? buildComboPayload());
                   return (
-                    <div key={combo.id} className="group relative bg-white flex flex-col transition-all duration-300 cursor-pointer overflow-hidden border border-border/20">
+              <div key={combo.id} className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 cursor-pointer hover:shadow-md">
                       <Link href={`/combo/${combo.id}`}>
                         <div className="relative aspect-[10/7] w-full bg-muted/30 overflow-hidden">
                                   <ComboImages images={comboImages} imageUrl={combo.imageUrl} />
                           <div className="absolute top-0 left-0 z-10">
-                       <div className="relative bg-white text-[#7B3A14] pl-3 pr-5 py-2 shadow-md rounded-tl-xl">
+                        <div className="relative bg-white text-[#1B324D] pl-3 pr-5 py-2 shadow-md rounded-tl-xl">
                               <div className="text-[11px] font-bold leading-tight uppercase tracking-wide">Combo</div>
                               <div className="text-[11px] font-bold leading-tight uppercase tracking-wide">Saver</div>
                              <div className="absolute top-0 right-0 h-full w-3" style={{ background: "#fff", clipPath: "polygon(0 0, 100% 50%, 0 100%)", transform: "translateX(100%)" }} />
@@ -321,12 +331,61 @@ export default function Home() {
         if (q) setView("category");
       }} onLogoClick={handleLogoClickHome} initialSearchValue={searchQuery} />
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-5">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-0 sm:py-0">
         {demoPreview ? (
           <DemoCatalogPreview />
         ) : (
           <>
-        <FreshCatchReels />
+        <section className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen bg-[#1B324D] text-white">
+          <div className="mx-auto max-w-7xl px-4 pb-6 pt-7 sm:px-6 sm:pb-8 sm:pt-9 lg:px-8">
+            <div className="flex items-end justify-between gap-4">
+              <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl">
+                Always freshly packed.<br className="sm:hidden" /> Never frozen.
+              </h1>
+              <span className="hidden rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90 sm:inline-flex">
+                Fresh seafood, delivered
+              </span>
+            </div>
+            <div className="mt-6 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-white sm:text-base">Shop by category</h2>
+              <span className="text-xs font-semibold text-white/70">{storefrontCategoryNames.length} categories</span>
+            </div>
+            <div className="scrollbar-hide -mx-4 mt-3 flex gap-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:gap-5 sm:px-0">
+              <button
+                type="button"
+                onClick={() => { setActiveCategory("All"); setSearchQuery(""); }}
+                className="flex w-[68px] shrink-0 flex-col items-center gap-1.5 text-center"
+                aria-label="Browse all categories"
+              >
+                <span className="grid h-12 w-12 place-items-center rounded-full border-2 border-primary bg-white text-primary shadow-sm sm:h-14 sm:w-14">
+                  <Fish className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" />
+                </span>
+                <span className="text-[11px] font-semibold text-white">All</span>
+              </button>
+              {storefrontCategoryNames.map((name) => {
+                const image = getCategoryImage(name);
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => handleCategoryClick(name)}
+                    className="flex w-[68px] shrink-0 flex-col items-center gap-1.5 text-center"
+                    aria-label={`Browse ${name}`}
+                  >
+                    <span className="grid h-12 w-12 place-items-center overflow-hidden rounded-full border border-white/50 bg-white shadow-sm sm:h-14 sm:w-14">
+                      {image ? (
+                        <img src={image} alt="" loading="lazy" className="h-full w-full object-cover" />
+                      ) : (
+                        <Fish className="h-6 w-6 text-[#1B324D]" aria-hidden="true" />
+                      )}
+                    </span>
+                    <span className="max-w-full truncate text-[11px] font-medium text-white/90">{name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
 
         {/* Preserve the existing preorder placement for hubs that have not
             configured a ranked preorder section yet. */}
@@ -376,7 +435,7 @@ export default function Home() {
                         const showPct = combo.discount && combo.discount > 0 ? combo.discount : computedPct;
                         return (
                           <div key={combo.id} className="min-w-0">
-                            <div className="group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl bg-[#7B3A14] transition-all duration-300">
+                             <div className="group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-md">
                               <Link href={`/combo/${combo.id}`}>
                                 <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted/30">
                           <ComboImages images={comboImages} imageUrl={combo.imageUrl} />
@@ -392,21 +451,21 @@ export default function Home() {
                                   </div>
                                 </div>
                               </Link>
-                              <div className="flex-1 flex flex-col bg-[#7B3A14] px-3 pt-2 pb-3 sm:px-3 sm:pt-3">
+                               <div className="flex-1 flex flex-col bg-white px-3 pt-2 pb-3 sm:px-3 sm:pt-3">
                                 <Link href={`/combo/${combo.id}`}>
-                                  <h3 className="font-sans text-lg font-bold leading-snug text-white mb-1 line-clamp-2 transition-colors hover:text-white/90 sm:text-xl">
+                                   <h3 className="font-sans text-lg font-bold leading-snug text-foreground mb-1 line-clamp-2 transition-colors hover:text-primary sm:text-xl">
                                     {combo.name}
                                   </h3>
                                 </Link>
-                                <p className="mb-2 line-clamp-2 text-sm font-semibold text-white/90">{combo.description}</p>
+                                 <p className="mb-2 line-clamp-2 text-sm text-muted-foreground">{combo.description}</p>
                                 <div className="flex items-center justify-between mt-auto pt-1">
                                   <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-xl font-bold text-white sm:text-2xl">₹{combo.discountedPrice + cityAreaCharge}</span>
+                                     <span className="text-xl font-bold text-foreground sm:text-2xl">₹{combo.discountedPrice + cityAreaCharge}</span>
                                     {combo.originalPrice > combo.discountedPrice && (
-                                      <span className="text-sm text-white/75 line-through">₹{combo.originalPrice + cityAreaCharge}</span>
+                                       <span className="text-sm text-muted-foreground line-through">₹{combo.originalPrice + cityAreaCharge}</span>
                                     )}
                                     {showPct > 0 && (
-                                      <span className="text-sm font-bold text-white" data-testid={`text-combo-discount-${combo.id}`}>{showPct}% off</span>
+                                       <span className="text-sm font-bold text-emerald-700" data-testid={`text-combo-discount-${combo.id}`}>{showPct}% off</span>
                                     )}
                                   </div>
                                   {(() => {
@@ -448,7 +507,7 @@ export default function Home() {
                                           onClick={(e) => { e.stopPropagation(); addToCart(buildComboPayload()); }}
                                           disabled={comboMaxQty <= 0}
                                           aria-label={`Buy ${combo.name}`}
-                                          className="h-10 min-w-[72px] rounded-full bg-white px-4 text-base font-bold leading-none text-[#7B3A14] shadow-sm flex items-center justify-center shrink-0 cursor-pointer transition-all duration-200 hover:bg-white/90 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:shadow-sm"
+                                           className="h-10 min-w-[72px] rounded-full bg-primary px-4 text-sm font-bold leading-none text-white shadow-sm flex items-center justify-center shrink-0 cursor-pointer transition-all duration-200 hover:brightness-105 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:shadow-sm"
                                           data-testid={`button-add-combo-${combo.id}`}
                                         >
                                           Buy
@@ -531,6 +590,7 @@ export default function Home() {
             </div>
           </section>
         )}
+        <FreshCatchReels />
           </>
         )}
       </main>

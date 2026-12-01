@@ -6,32 +6,36 @@
 
 @layer base {
   :root {
-    /* Fresh Stock Xchange wood-and-compass palette */
-    --brand-seafoam: #C8651B; /* legacy accent alias */
-    --brand-navy: #7B3A14; /* legacy text alias */
-    --brand-main: #C8651B;
-    --brand-highlight: #E8883A;
-    --brand-light: #F0A458;
-    --brand-shadow: #8B3A0F;
-    --brand-deep: #7B3A14;
-    --primary: 25.7 76.2% 44.5%; /* #C8651B – main wood tone */
+    /* Fresh Stock Xchange's clean navy, white, and coral storefront palette */
+    --brand-seafoam: #EF6351;
+    --brand-navy: #1B324D;
+    --brand-main: #EF6351;
+    --brand-highlight: #F47C6D;
+    --brand-light: #F8B5AA;
+    --brand-shadow: #D94D40;
+    --brand-deep: #1B324D;
+    --primary: 6 83% 63%; /* #EF6351 – coral action color */
     --primary-foreground: 0 0% 100%;
-    --secondary: 22.1 72% 28%; /* #7B3A14 – compass lettering */
+    --secondary: 213 48% 20%; /* #1B324D – deep brand navy */
     --secondary-foreground: 0 0% 100%;
-    --accent: 30 83.5% 64.3%; /* #F0A458 – light grain highlight */
-    --background: 0 0% 100%;
-    --foreground: 22.1 72% 28%;
+    --accent: 213 35% 94%;
+    --accent-foreground: 213 48% 20%;
+    --background: 216 30% 97%;
+    --foreground: 213 34% 19%;
+    --card: 0 0% 100%;
+    --card-foreground: 213 34% 19%;
+    --muted: 216 27% 95%;
+    --muted-foreground: 215 14% 47%;
 
-    --font-sans: 'Poppins', sans-serif;
-    --font-display: 'Poppins', sans-serif;
-    --accent-foreground: 22.1 72% 28%;
+    --font-sans: 'DM Sans', sans-serif;
+    --font-display: 'Outfit', sans-serif;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 29.1 45% 87%;
-    --input: 29.1 45% 87%;
-    --ring: 26.9 79.1% 56.9%;
+    --border: 215 21% 88%;
+    --input: 215 21% 88%;
+    --ring: 6 83% 63%;
 
     --radius: 1rem;
   }
@@ -71,11 +75,9 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
-  .header-theme-icon {
-    filter: brightness(0) invert(1);
-  }
+  .header-theme-icon { filter: none; }
   .header-search-icon {
-    filter: brightness(0) invert(1);
+    filter: none;
   }
   @keyframes badge-blink {
     0%, 100% { opacity: 1; }
@@ -191,43 +193,63 @@
   [style*="border-color: rgb(240, 92, 78)"] {
     border-color: var(--brand-seafoam) !important;
   }
+
+  /* Bring legacy storefront literals into the new navy-and-coral system. */
+  [class~="text-[#7B3A14]"],
+  [class~="text-[#7b3a14]"],
+  [class~="text-[#542813]"],
+  [class~="text-[#51240d]"],
+  [class~="text-[#704526]"],
+  [class~="text-[#6D4B37]"],
+  [class~="text-[#80634e]"],
+  [class~="text-[#8b6a53]"] {
+    color: var(--brand-navy) !important;
+  }
+  [class~="bg-[#7B3A14]"],
+  [class~="bg-[#7b3a14]"],
+  [class~="bg-[#51240d]"] {
+    background-color: var(--brand-navy) !important;
+  }
+  [class~="text-[#C8651B]"],
+  [class~="text-[#c8651b]"],
+  [class~="text-[#a84d12]"],
+  [class~="text-[#A84D12]"],
+  [class~="text-[#8B3A0F]"],
+  [class~="text-[#8b3a0f]"] {
+    color: var(--brand-main) !important;
+  }
+  [class~="bg-[#C8651B]"],
+  [class~="bg-[#c8651b]"],
+  [class~="bg-[#a84d12]"],
+  [class~="bg-[#A84D12]"] {
+    background-color: var(--brand-main) !important;
+  }
+  [class~="border-[#e6c7a9]"],
+  [class~="border-[#ead9c8]"],
+  [class~="border-[#f0dfcf]"],
+  [class~="border-[#d9c1ac]"] {
+    border-color: hsl(var(--border)) !important;
+  }
 }
 
 @layer components {
   .footer-wood-bg {
-    background-color: #5b2b10;
-    background-image:
-      linear-gradient(118deg, rgb(55 25 9 / 58%) 0%, rgb(92 38 11 / 50%) 52%, rgb(73 30 9 / 56%) 100%),
-      url("/brand/footer-wood.jpg");
-    background-position: center;
-    background-repeat: no-repeat;
-    background-size: cover;
+    background-color: #fff;
+    background-image: none;
   }
 
   .home-storefront-page {
     position: relative;
     isolation: isolate;
     overflow-x: clip;
-    background-color: transparent;
-    background-image: url("/brand/home-warm-wood.jpg");
-    background-position: center top;
-    background-repeat: repeat;
-    background-size: 1000px auto;
-  }
-
-  @media (min-width: 1024px) {
-    .home-storefront-page {
-      background-position: center top;
-      background-repeat: no-repeat;
-      background-size: cover;
-      background-attachment: fixed;
-    }
+    background-color: hsl(var(--background));
+    background-image: none;
   }
 
   .home-content-section {
     position: relative;
-    margin-inline: -2rem;
-    padding: 18px 2rem 10px;
+    margin-block: 0 1.75rem;
+    padding: 1.25rem 0 0;
     border: 0;
     background: transparent;
   }
@@ -236,40 +258,21 @@
     position: relative;
     display: block;
     width: fit-content;
-    margin-bottom: 14px;
+    margin-bottom: 0.875rem;
   }
 
   .home-section-heading::before {
-    position: absolute;
-    top: 50%;
-    left: calc(100% + 12px);
-    width: 36px;
-    height: 6px;
-    border-radius: 999px;
-    background: linear-gradient(90deg, var(--brand-light) 0%, var(--brand-main) 55%, var(--brand-deep) 100%);
-    content: "";
-    transform: translateY(-50%);
-  }
-
-  @media (min-width: 641px) and (max-width: 1023px) {
-    .home-content-section {
-      margin-inline: -1.5rem;
-      padding-inline: 1.5rem;
-    }
+    content: none;
   }
 
   @media (max-width: 640px) {
     .home-content-section {
-      margin-inline: -1rem;
-      padding: 14px 0.625rem 8px;
+      margin-inline: 0;
+      padding: 0.875rem 0 0;
     }
 
     .home-section-heading {
-      margin-bottom: 11px;
-    }
-
-    .home-section-heading::before {
-      width: 24px;
+      margin-bottom: 0.75rem;
     }
   }
 }

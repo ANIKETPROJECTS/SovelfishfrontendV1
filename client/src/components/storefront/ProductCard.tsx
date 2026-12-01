@@ -160,14 +160,16 @@ function SingleProductCard({
 
   return (
     <div
-      className={`group relative ${brandText ? `overflow-hidden rounded-2xl bg-[#7B3A14] ${compactBrandCard ? "h-auto max-w-[320px] self-start" : "h-full"}` : "bg-white"} flex w-full flex-col transition-all duration-300 ${
+      className={`group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm flex w-full flex-col transition-all duration-200 hover:shadow-md ${
+        brandText && compactBrandCard ? "h-auto max-w-[320px] self-start" : "h-full"
+      } ${
         onProductClick || !disableNavigation ? "cursor-pointer" : ""
       }`}
       onClick={onProductClick ?? (disableNavigation ? undefined : () => setLocation(getProductDetailPath()))}
     >
-      <div className={`relative w-full bg-muted/30 overflow-hidden ${brandText ? "aspect-[4/5]" : "aspect-square mb-3"}`}>
+      <div className={`relative w-full bg-slate-100 overflow-hidden ${brandText ? "aspect-square" : "aspect-square"}`}>
         {brandText && preorderContext && !product.imageUrl ? (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#f6e7d5] px-4 text-center text-[#7B3A14]">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-slate-100 px-4 text-center text-[#1B324D]">
             <span className="grid h-16 w-16 place-items-center rounded-full bg-white shadow-sm">
               <Fish className="h-9 w-9" aria-hidden="true" />
             </span>
@@ -198,14 +200,14 @@ function SingleProductCard({
               variant="outline"
               className={brandText
                 ? "h-auto rounded-full border-none bg-white px-2.5 py-1 text-xs font-bold text-[#7B3A14] shadow-sm"
-                : "bg-red-500/90 backdrop-blur text-white border-none shadow-sm py-0.5 text-[10px] h-5"}
+              : "bg-rose-600/90 backdrop-blur text-white border-none shadow-sm py-0.5 text-[10px] h-5"}
             >
               Sold Out
             </Badge>
           )}
         </div>
         {preorderContext && (
-          <span className="absolute right-2 top-2 rounded-full border border-white bg-white px-2.5 py-1 text-xs font-bold text-[#7B3A14] shadow-sm">
+          <span className="absolute right-2 top-2 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-[#1B324D] shadow-sm">
             Preorder
           </span>
         )}
@@ -220,49 +222,49 @@ function SingleProductCard({
         )}
       </div>
 
-      <div className={`flex ${brandText && !compactBrandCard ? "flex-1" : "flex-none"} flex-col ${brandText ? "bg-[#7B3A14] px-3 pt-2 pb-3 sm:px-3 sm:pt-3" : "px-1 pb-3"}`}>
-        <h3 className={`font-sans ${brandText ? "font-bold text-white text-lg sm:text-xl" : "font-medium text-base sm:text-lg text-foreground"} leading-snug mb-1 line-clamp-2`}>
+      <div className={`flex ${brandText && !compactBrandCard ? "flex-1" : "flex-none"} flex-col bg-white px-3 pb-3 pt-2.5 sm:px-3.5`}>
+        <h3 className="font-sans text-sm font-semibold leading-snug text-foreground mb-1 line-clamp-2 sm:text-base">
           {product.name}
         </h3>
 
         {preorderContext && (
-          <p className="mb-2 text-xs font-semibold leading-snug text-white/85 sm:text-sm" data-testid={`preorder-availability-${product.id}`}>
+          <p className="mb-2 text-xs font-medium leading-snug text-muted-foreground sm:text-sm" data-testid={`preorder-availability-${product.id}`}>
             {getPreorderAvailabilityLabel(product)}
           </p>
         )}
 
         {isSaleVariantCard && product.unit && (
-          <p className={`mb-2 text-sm leading-snug ${brandText ? "font-semibold text-white/90" : "text-muted-foreground"}`}>
+          <p className="mb-2 text-xs leading-snug text-muted-foreground sm:text-sm">
             {product.unit}
           </p>
         )}
 
         {!isSaleVariantCard && (
-          <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm ${brandText ? "text-white/90 font-semibold sm:text-base" : "text-muted-foreground font-normal"} mb-2`}>
+          <div className="mb-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-normal text-muted-foreground sm:text-sm">
             {product.grossWeight && (
               <>
-                <span className={`font-semibold ${brandText ? "text-white" : "text-foreground/80"} whitespace-nowrap`}>{formatProductWeight(product.grossWeight, "gross")}</span>
-                <span className={brandText ? "text-white/60" : "text-muted-foreground/50"}>|</span>
+                <span className="whitespace-nowrap font-medium text-foreground/80">{formatProductWeight(product.grossWeight, "gross")}</span>
+                <span className="text-muted-foreground/50">|</span>
               </>
             )}
             {product.netWeight && (
               <>
-                <span className={`font-semibold ${brandText ? "text-white" : "text-foreground/80"} whitespace-nowrap`}>{formatProductWeight(product.netWeight, "net")}</span>
-                {piecesText && <span className={brandText ? "text-white/60" : "text-muted-foreground/50"}>|</span>}
+                <span className="whitespace-nowrap font-medium text-foreground/80">{formatProductWeight(product.netWeight, "net")}</span>
+                {piecesText && <span className="text-muted-foreground/50">|</span>}
               </>
             )}
             {piecesText && (
-              <span className={`font-semibold ${brandText ? "text-white" : "text-foreground/80"} whitespace-nowrap`}>{piecesText}</span>
+              <span className="whitespace-nowrap font-medium text-foreground/80">{piecesText}</span>
             )}
           </div>
         )}
 
         <div className={`flex items-center justify-between ${brandText && !compactBrandCard ? "mt-auto pt-0.5" : brandText ? "mt-2 pt-0.5" : "mt-auto pt-1"}`}>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className={`font-bold ${brandText ? "text-xl sm:text-2xl text-white" : "text-lg sm:text-xl text-foreground"}`}>₹{formatStorePrice(displayPrice)}</span>
-            {!isSaleVariantCard && <span className={`text-xs ${brandText ? "font-medium text-white/85" : "text-muted-foreground"}`}>{product.unit}</span>}
-            {strikePrice && <span className={`text-sm ${brandText ? "text-white/75" : "text-muted-foreground"} line-through`}>₹{strikePrice}</span>}
-            {discountPct && <span className={`text-sm font-bold ${brandText ? "text-white" : "text-green-600"}`}>{discountPct}% off</span>}
+            <span className="text-base font-bold text-foreground sm:text-lg">₹{formatStorePrice(displayPrice)}</span>
+            {!isSaleVariantCard && <span className="text-[11px] text-muted-foreground">{product.unit}</span>}
+            {strikePrice && <span className="text-xs text-muted-foreground line-through">₹{strikePrice}</span>}
+            {discountPct && <span className="text-xs font-semibold text-emerald-700">{discountPct}% off</span>}
           </div>
 
           {isUnavailable ? (
@@ -271,7 +273,7 @@ function SingleProductCard({
               aria-label={`${cartProduct.name} is out of stock`}
               className={`rounded-full shadow-sm flex items-center justify-center shrink-0 ${
                 brandText
-                  ? "h-10 min-w-[72px] px-4 text-base font-bold bg-white text-[#7B3A14] disabled:opacity-100"
+                  ? "h-9 min-w-[68px] px-3 text-sm font-bold bg-slate-100 text-muted-foreground disabled:opacity-100"
                   : "w-9 h-9 p-0 text-white shadow-md bg-muted"
               }`}
               size={brandText ? "default" : "icon"}
@@ -286,7 +288,7 @@ function SingleProductCard({
               data-testid={`button-add-product-${cartProduct.id}`}
               className={`rounded-full leading-none shadow-sm flex items-center justify-center shrink-0 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:shadow-sm ${
                 brandText
-                  ? "h-10 min-w-[72px] px-4 text-base font-bold bg-white text-[#7B3A14] hover:bg-white/90"
+                  ? "h-9 min-w-[68px] px-3 text-sm font-bold bg-primary text-white hover:brightness-105"
                   : "h-9 min-w-[56px] px-3 text-sm font-semibold text-white bg-primary hover:brightness-110"
               }`}
             >

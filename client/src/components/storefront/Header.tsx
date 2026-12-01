@@ -100,25 +100,46 @@ export function Header({
 
   return (
     <>
-    <header className="footer-wood-bg sticky top-0 z-50 border-b-2 border-white text-white">
-      <div className={`max-w-7xl mx-auto ${compactMobileHeader ? "px-2 sm:px-6" : "px-4 max-[380px]:px-2 sm:px-6"} lg:px-8 h-16 sm:h-20 flex items-center justify-between ${compactMobileHeader ? "gap-1 max-[380px]:gap-0.5" : "gap-2 max-[380px]:gap-1"}`}>
+    <header className="footer-wood-bg sticky top-0 z-50 border-b border-slate-200 text-foreground shadow-sm">
+      <div className="border-b border-slate-100 bg-white">
+        <nav aria-label="Main navigation" className="mx-auto flex h-9 max-w-7xl items-center justify-center gap-5 overflow-x-auto px-4 text-xs font-semibold text-slate-600 sm:h-10 sm:gap-8 sm:text-sm">
+          <Link href="/" className="shrink-0 border-b-2 border-primary py-2 text-foreground">Home</Link>
+          <button
+            type="button"
+            onClick={() => setCategoryMenuOpen((open) => !open)}
+            aria-haspopup="dialog"
+            aria-expanded={categoryMenuOpen}
+            aria-controls="category-menu-panel"
+            className="shrink-0 border-b-2 border-transparent py-2 transition-colors hover:text-foreground"
+          >
+            Categories
+          </button>
+          {customer && (
+            <>
+              <Link href="/profile?tab=orders" className="shrink-0 border-b-2 border-transparent py-2 transition-colors hover:text-foreground">Orders</Link>
+              <Link href="/profile" className="shrink-0 border-b-2 border-transparent py-2 transition-colors hover:text-foreground">Account</Link>
+            </>
+          )}
+        </nav>
+      </div>
+      <div className={`max-w-7xl mx-auto ${compactMobileHeader ? "px-2 sm:px-6" : "px-4 max-[380px]:px-2 sm:px-6"} lg:px-8 h-14 sm:h-[72px] flex items-center justify-between ${compactMobileHeader ? "gap-1 max-[380px]:gap-0.5" : "gap-2 max-[380px]:gap-1"}`}>
         {/* Left: Logo */}
         <div className="flex items-center shrink-0">
           {onLogoClick ? (
             <button onClick={onLogoClick} className="flex items-center gap-1.5 max-[380px]:gap-1 group focus:outline-none">
-              <span className={`flex shrink-0 items-center justify-center rounded-full bg-white p-0.5 ${compactMobileHeader ? "h-10 w-10 sm:h-16 sm:w-16" : "h-12 w-12 sm:h-16 sm:w-16 max-[380px]:h-10 max-[380px]:w-10"}`}>
+              <span className={`flex shrink-0 items-center justify-center rounded-full bg-white ${compactMobileHeader ? "h-9 w-9 sm:h-12 sm:w-12" : "h-10 w-10 sm:h-12 sm:w-12 max-[380px]:h-9 max-[380px]:w-9"}`}>
                 <FreshStockXchangeLogo className="h-full w-full scale-[1.18]" />
               </span>
-              <span className={`whitespace-nowrap font-display font-bold leading-none text-white ${compactMobileHeader ? "text-[15px] tracking-tight sm:text-2xl md:text-3xl" : "text-lg tracking-normal sm:text-2xl md:text-3xl max-[380px]:text-[15px]"}`}>
+              <span className={`whitespace-nowrap font-display font-bold leading-none text-foreground ${compactMobileHeader ? "text-[15px] tracking-tight sm:text-xl md:text-2xl" : "text-base tracking-tight sm:text-xl md:text-2xl max-[380px]:text-[14px]"}`}>
                 Fresh Stock Xchange
               </span>
             </button>
           ) : (
             <Link href="/" className="flex items-center gap-1.5 max-[380px]:gap-1 group">
-              <span className={`flex shrink-0 items-center justify-center rounded-full bg-white p-0.5 ${compactMobileHeader ? "h-10 w-10 sm:h-16 sm:w-16" : "h-12 w-12 sm:h-16 sm:w-16 max-[380px]:h-10 max-[380px]:w-10"}`}>
+              <span className={`flex shrink-0 items-center justify-center rounded-full bg-white ${compactMobileHeader ? "h-9 w-9 sm:h-12 sm:w-12" : "h-10 w-10 sm:h-12 sm:w-12 max-[380px]:h-9 max-[380px]:w-9"}`}>
                 <FreshStockXchangeLogo className="h-full w-full scale-[1.18]" />
               </span>
-              <span className={`whitespace-nowrap font-display font-bold leading-none text-white ${compactMobileHeader ? "text-[15px] tracking-tight sm:text-2xl md:text-3xl" : "text-lg tracking-normal sm:text-2xl md:text-3xl max-[380px]:text-[15px]"}`}>
+              <span className={`whitespace-nowrap font-display font-bold leading-none text-foreground ${compactMobileHeader ? "text-[15px] tracking-tight sm:text-xl md:text-2xl" : "text-base tracking-tight sm:text-xl md:text-2xl max-[380px]:text-[14px]"}`}>
                 Fresh Stock Xchange
               </span>
             </Link>
@@ -128,26 +149,26 @@ export function Header({
         {/* Center: Search bar — desktop only */}
         {showSearchUI && (
           <form onSubmit={handleSubmit} className="flex-1 max-w-md relative hidden sm:block">
-            <img src={searchImg} alt="Search" className="header-theme-icon header-search-icon absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 object-contain z-10" />
+            <img src={searchImg} alt="Search" className="header-theme-icon header-search-icon absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 object-contain z-10 opacity-70" />
             <input
               type="search"
               value={searchValue}
               placeholder="Search fresh seafood & more"
               autoFocus={!!initialSearchValue}
               onChange={(e) => handleChange(e.target.value)}
-              className="w-full pl-12 pr-12 h-12 rounded-none bg-transparent border-0 border-b border-white focus:border-white focus:outline-none focus:ring-0 text-base text-white placeholder:text-white transition-colors"
+              className="w-full pl-11 pr-11 h-10 rounded-full bg-slate-100 border border-slate-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 text-sm text-foreground placeholder:text-slate-500 transition-colors"
               data-testid="input-search-desktop"
             />
             <button
               type="button"
               onClick={startVoiceSearch}
-              className={`absolute right-3 top-1/2 -translate-y-1/2 z-10 p-1 rounded-full transition-colors ${isListening ? "animate-pulse" : "hover:opacity-70"}`}
+               className={`absolute right-3 top-1/2 -translate-y-1/2 z-10 p-1 rounded-full transition-colors ${isListening ? "animate-pulse text-primary" : "text-slate-500 hover:text-foreground"}`}
               aria-label={isListening ? "Stop voice search" : "Start voice search"}
               data-testid="button-voice-search-desktop"
             >
               {isListening
-                ? <MicOff className="w-5 h-5 text-white" />
-                : <img src={micImg} alt="Voice search" className="header-theme-icon header-search-icon w-5 h-5 object-contain" />
+                 ? <MicOff className="w-5 h-5 text-primary" />
+                 : <img src={micImg} alt="Voice search" className="header-theme-icon header-search-icon w-5 h-5 object-contain opacity-70" />
               }
             </button>
           </form>
@@ -160,40 +181,25 @@ export function Header({
             <Button
               variant="ghost"
               size="icon"
-              className={`sm:hidden text-white hover:bg-white/10 rounded-full h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9 transition-colors ${mobileSearchOpen ? "bg-white/10" : ""}`}
+              className={`sm:hidden text-foreground hover:bg-slate-100 rounded-full h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9 transition-colors ${mobileSearchOpen ? "bg-slate-100" : ""}`}
               onClick={() => setMobileSearchOpen(v => !v)}
               aria-label={mobileSearchOpen ? "Close search" : "Open search"}
               data-testid="button-toggle-mobile-search"
             >
-              <img src={searchImg} alt="Search" className="header-theme-icon h-6 w-6 sm:h-7 sm:w-7 max-[380px]:h-5 max-[380px]:w-5 object-contain" />
+              <img src={searchImg} alt="Search" className="header-theme-icon h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5 object-contain opacity-80" />
             </Button>
           )}
-
-          {/* Category menu icon */}
-          <Button
-            variant="ghost"
-            size="icon"
-              className={`text-white hover:bg-white/10 rounded-full ${compactMobileHeader ? "h-9 w-9 sm:h-11 sm:w-11" : "h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9"} transition-colors ${categoryMenuOpen ? "bg-white/10" : ""}`}
-            onClick={() => setCategoryMenuOpen(v => !v)}
-            aria-label="Categories"
-            aria-haspopup="dialog"
-            aria-expanded={categoryMenuOpen}
-            aria-controls="category-menu-panel"
-            data-testid="button-categories"
-          >
-            <img src={menuIconImg} alt="Categories" className={`header-theme-icon object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-7 sm:w-7" : "h-6 w-6 sm:h-7 sm:w-7 max-[380px]:h-5 max-[380px]:w-5"}`} />
-          </Button>
 
           {(!TEMPORARY_GUEST_CHECKOUT_ENABLED || customer) && (
             <Button
               variant="ghost"
               size="icon"
-              className={`text-white hover:bg-white/10 rounded-full relative ${compactMobileHeader ? "h-9 w-9 sm:h-11 sm:w-11" : "h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9"}`}
+              className={`text-foreground hover:bg-slate-100 rounded-full relative ${compactMobileHeader ? "h-9 w-9 sm:h-11 sm:w-11" : "h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9"}`}
               onClick={handleProfileClick}
               aria-label={customer ? "My Profile" : "Login"}
               data-testid="button-profile"
             >
-              <img src={userImg} alt="Profile" className={`header-theme-icon object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-7 sm:w-7" : "h-6 w-6 sm:h-7 sm:w-7 max-[380px]:h-5 max-[380px]:w-5"}`} />
+              <img src={userImg} alt="Profile" className={`header-theme-icon object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-6 sm:w-6" : "h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5"}`} />
             </Button>
           )}
 
@@ -201,12 +207,12 @@ export function Header({
             onClick={() => setIsCartOpen(true)}
             variant="ghost"
             size="icon"
-            className={`relative text-white hover:bg-white/10 rounded-full ${compactMobileHeader ? "h-9 w-9 sm:h-11 sm:w-11" : "h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9"}`}
+            className={`relative text-foreground hover:bg-slate-100 rounded-full ${compactMobileHeader ? "h-9 w-9 sm:h-11 sm:w-11" : "h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9"}`}
             data-testid="button-cart"
           >
-            <img src={cartImg} alt="Cart" className={`header-theme-icon object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-7 sm:w-7" : "h-6 w-6 sm:h-7 sm:w-7 max-[380px]:h-5 max-[380px]:w-5"}`} />
+              <img src={cartImg} alt="Cart" className={`header-theme-icon object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-6 sm:w-6" : "h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5"}`} />
             {totalItems > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 h-5 w-5 sm:h-6 sm:w-6 border border-white bg-transparent text-white text-xs font-bold flex items-center justify-center rounded-full animate-in zoom-in">
+              <span className="absolute -top-0.5 -right-0.5 h-5 w-5 border border-white bg-primary text-white text-[11px] font-bold flex items-center justify-center rounded-full animate-in zoom-in">
                 {totalItems}
               </span>
             )}
@@ -215,11 +221,15 @@ export function Header({
           {/* Location */}
           <button
             onClick={openPicker}
-            className={`flex items-center border-l border-white hover:opacity-70 transition-opacity ${compactMobileHeader ? "ml-0 pl-1.5 sm:ml-0.5 sm:pl-2" : "ml-0.5 pl-2 max-[380px]:pl-1.5"}`}
+            className={`flex items-center gap-1.5 border-l border-slate-200 text-left hover:text-primary transition-colors ${compactMobileHeader ? "ml-0 pl-1.5 sm:ml-0.5 sm:pl-2" : "ml-0.5 pl-2 max-[380px]:pl-1.5"}`}
             data-testid="button-location-picker"
             aria-label="Check delivery area"
           >
-            <img src={locationImg} alt="Location" className={`header-theme-icon flex-shrink-0 object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-7 sm:w-7" : "h-6 w-6 sm:h-7 sm:w-7 max-[380px]:h-5 max-[380px]:w-5"}`} />
+            <img src={locationImg} alt="" className={`header-theme-icon flex-shrink-0 object-contain opacity-80 ${compactMobileHeader ? "h-5 w-5 sm:h-6 sm:w-6" : "h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5"}`} />
+            <span className="hidden max-w-32 truncate text-xs font-semibold leading-tight sm:block">
+              <span className="block text-[10px] font-medium text-muted-foreground">Deliver to</span>
+              {locationLabel}
+            </span>
           </button>
         </div>
       </div>
