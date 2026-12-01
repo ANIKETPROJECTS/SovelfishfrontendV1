@@ -5,14 +5,14 @@
 }
 
 .market-board-v2 {
-  --market-navy: var(--brand-navy, #7B3A14);
-  --market-green: var(--brand-seafoam, #C8651B);
-  --market-main-rgb: 200 101 27;
-  --market-deep-rgb: 123 58 20;
-  --market-shadow-rgb: 139 58 15;
-  --market-green-strong: #8B3A0F;
-  --market-red: #7B3A14;
-  --market-border: #f0dcc8;
+  --market-navy: var(--brand-navy, #2D6A42);
+  --market-green: var(--brand-main, #69D84F);
+  --market-main-rgb: 105 216 79;
+  --market-deep-rgb: 45 106 66;
+  --market-shadow-rgb: 45 106 66;
+  --market-green-strong: #69D84F;
+  --market-red: #D95E57;
+  --market-border: #DCEEDF;
   color: var(--market-navy);
   font-family: var(--font-sans, "Poppins", sans-serif);
 }
@@ -28,9 +28,9 @@
   gap: 16px;
   margin-bottom: 10px;
   padding: 13px 18px;
-  border-left: 6px solid #F0A458;
+  border-left: 6px solid #69D84F;
   border-radius: 14px;
-  background: linear-gradient(105deg, #7B3A14 0%, #8B3A0F 32%, #C8651B 72%, #E8883A 100%);
+  background: linear-gradient(105deg, #69D84F 0%, #86E36F 52%, #E9F8E4 100%);
   box-shadow: 0 12px 26px -19px rgb(var(--market-shadow-rgb) / 64%);
 }
 
@@ -39,7 +39,7 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 3px;
-  color: #F0A458;
+  color: #2D6A42;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.15em;
@@ -51,14 +51,14 @@
   height: 8px;
   flex: 0 0 8px;
   border-radius: 999px;
-  background: #F0A458;
-  box-shadow: 0 0 0 3px rgb(240 164 88 / 24%);
+  background: #2D6A42;
+  box-shadow: 0 0 0 3px rgb(45 106 66 / 15%);
 }
 
 .market-live-dot::after {
   position: absolute;
   inset: -4px;
-  border: 1px solid rgb(240 164 88 / 72%);
+  border: 1px solid rgb(45 106 66 / 45%);
   border-radius: inherit;
   content: "";
   animation: market-live-pulse 1.8s ease-out infinite;
@@ -66,7 +66,7 @@
 
 .market-board-header h1 {
   margin: 0;
-  color: #fff;
+  color: #1F3B28;
   font-size: clamp(19px, 2vw, 24px);
   font-weight: 700;
   letter-spacing: -0.045em;
@@ -75,7 +75,7 @@
 
 .market-updated {
   margin: 5px 0 0;
-  color: rgb(255 255 255 / 86%);
+  color: #385E40;
   font-size: 11px;
   font-weight: 500;
 }
@@ -190,13 +190,13 @@
 .market-trend-badge.is-dropped {
   border-color: rgb(var(--market-main-rgb) / 22%);
   background: rgb(var(--market-main-rgb) / 8%);
-  color: #8B3A0F;
+  color: #B6403D;
 }
 
 .market-trend-badge.is-rising {
   border-color: rgb(var(--market-deep-rgb) / 20%);
   background: rgb(var(--market-deep-rgb) / 7%);
-  color: #7B3A14;
+  color: #2D6A42;
 }
 
 .market-trend-badge.is-steady {
@@ -328,7 +328,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, #F0A458, #C8651B 52%, #f6d2ae);
+  background: linear-gradient(90deg, #69D84F, #91E17E 52%, #E9F8E4);
 }
 
 .market-range-dot {

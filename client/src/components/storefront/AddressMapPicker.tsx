@@ -31,7 +31,7 @@ const MIN_SEARCH_LENGTH = 3;
 function createDeliveryPinContent() {
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="40" viewBox="0 0 32 40">' +
-    '<path d="M16 39S2 22.7 2 15.2a14 14 0 1 1 28 0C30 22.7 16 39 16 39Z" fill="#C8651B" stroke="#7B3A14" stroke-width="2"/>' +
+    '<path d="M16 39S2 22.7 2 15.2a14 14 0 1 1 28 0C30 22.7 16 39 16 39Z" fill="#69D84F" stroke="#2D6A42" stroke-width="2"/>' +
     '<circle cx="16" cy="15" r="5" fill="#fff"/>' +
     "</svg>";
   const image = document.createElement("img");
@@ -360,12 +360,12 @@ export function AddressMapPicker({
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
-          className="!fixed !inset-0 !left-0 !top-0 !z-[100] !flex !h-[100dvh] !max-h-none !w-screen !max-w-none !translate-x-0 !translate-y-0 flex-col gap-0 overflow-hidden !rounded-none border-0 bg-[#fbf1e6] p-0 font-sans text-[#542813] shadow-none sm:!rounded-none [&>button:last-child]:!right-4 [&>button:last-child]:!top-4 [&>button:last-child]:!z-10 [&>button:last-child]:!bg-[#c8651b] [&>button:last-child]:hover:!bg-[#a84d12]"
+          className="!fixed !inset-0 !left-0 !top-0 !z-[100] !flex !h-[100dvh] !max-h-none !w-screen !max-w-none !translate-x-0 !translate-y-0 flex-col gap-0 overflow-hidden !rounded-none border-0 bg-white p-0 font-sans text-foreground shadow-none sm:!rounded-none [&>button:last-child]:!right-4 [&>button:last-child]:!top-4 [&>button:last-child]:!z-10 [&>button:last-child]:!bg-primary [&>button:last-child]:hover:!bg-primary/90"
         >
           <header className="footer-wood-bg shrink-0 px-5 py-5 pr-16 text-white sm:px-8 sm:py-6">
             <DialogHeader className="space-y-1.5 text-left">
               <DialogTitle className="flex items-center gap-2 font-display text-2xl font-bold text-white sm:text-3xl">
-                <MapPin className="h-6 w-6 text-[#f0a458]" />
+                <MapPin className="h-6 w-6 text-primary" />
                 Choose delivery location
               </DialogTitle>
               <DialogDescription className="text-sm font-medium text-white/85 sm:text-base">
@@ -374,13 +374,13 @@ export function AddressMapPicker({
             </DialogHeader>
           </header>
 
-          <div className="shrink-0 space-y-2.5 bg-[#fbf1e6] px-4 py-3 sm:px-8 sm:py-4">
+          <div className="shrink-0 space-y-2.5 bg-white px-4 py-3 sm:px-8 sm:py-4">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
               <label htmlFor="address-map-search" className="sr-only">
                 Search a public place or area
               </label>
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#8b6a53]" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
                 <input
                   id="address-map-search"
                   type="search"
@@ -389,7 +389,7 @@ export function AddressMapPicker({
                   placeholder="Search a public place or area"
                   autoComplete="off"
                   maxLength={160}
-                  className="h-12 w-full rounded-xl border border-[#d9c1ac] bg-white pl-11 pr-4 text-sm font-medium text-[#542813] outline-none transition focus:border-[#c8651b] focus:ring-2 focus:ring-[#c8651b]/15 sm:text-base"
+                  className="h-12 w-full rounded-xl border border-border bg-white pl-11 pr-4 text-sm font-medium text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 sm:text-base"
                   data-testid="input-address-map-search"
                 />
               </div>
@@ -469,7 +469,7 @@ export function AddressMapPicker({
           </div>
 
           <div className="relative z-0 min-h-0 flex-1 px-3 pb-3 sm:px-6">
-            <div className="relative h-full w-full overflow-hidden rounded-xl border border-[#e6c7a9] bg-[#eadfd3] sm:rounded-2xl">
+            <div className="relative h-full w-full overflow-hidden rounded-xl border border-border bg-slate-100 sm:rounded-2xl">
               <div
                 ref={mapElementRef}
                 className="h-full w-full"

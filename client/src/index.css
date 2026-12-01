@@ -6,7 +6,7 @@
 
 @layer base {
   :root {
-    /* Fresh Stock Xchange's clean navy, white, and coral storefront palette */
+    /* App defaults; the customer storefront theme is scoped below. */
     --brand-seafoam: #59C39E;
     --brand-navy: #1B324D;
     --brand-main: #EF6351;
@@ -14,9 +14,9 @@
     --brand-light: #F8B5AA;
     --brand-shadow: #D94D40;
     --brand-deep: #1B324D;
-    --primary: 6 83% 63%; /* #EF6351 – coral action color */
+    --primary: 6 83% 63%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 213 48% 20%; /* #1B324D – deep brand navy */
+    --secondary: 213 48% 20%;
     --secondary-foreground: 0 0% 100%;
     --accent: 213 35% 94%;
     --accent-foreground: 213 48% 20%;
@@ -40,6 +40,31 @@
     --radius: 1rem;
   }
 
+  body.fsx-fresh-theme {
+    --brand-navy: #2D6A42;
+    --brand-main: #69D84F;
+    --brand-highlight: #91E17E;
+    --brand-light: #E9F8E4;
+    --brand-shadow: #55B941;
+    --brand-deep: #2D6A42;
+    --primary: 108.62 63.72% 57.84%;
+    --primary-foreground: 140 31% 18%;
+    --secondary: 108 56% 93%;
+    --secondary-foreground: 145 46% 24%;
+    --background: 0 0% 100%;
+    --accent: 108 56% 95%;
+    --accent-foreground: 145 46% 24%;
+    --foreground: 150 19% 17%;
+    --card: 0 0% 100%;
+    --card-foreground: 150 19% 17%;
+    --muted: 130 20% 97%;
+    --muted-foreground: 148 11% 42%;
+    --border: 132 20% 88%;
+    --input: 132 20% 88%;
+    --ring: 108.62 63.72% 57.84%;
+    background-color: #fff;
+  }
+
   * {
     @apply border-border;
   }
@@ -61,7 +86,7 @@
   }
 
   [class*="bg-primary"][class~="text-white"] {
-    color: #fff !important;
+    color: hsl(var(--primary-foreground)) !important;
   }
 
   [class*="bg-accent"][class~="text-white"] {
@@ -100,7 +125,7 @@
     display: none;
   }
 
-  /* Keep older one-off brand literals aligned with the updated palette. */
+  /* Keep older one-off brand literals aligned with the green-and-white palette. */
   [class~="text-[#364F9F]"],
   [class~="text-[#354f9f]"] {
     color: var(--brand-navy) !important;
@@ -124,6 +149,18 @@
   [class~="border-[#F05B4E]"],
   [class~="border-[#f05c4e]"] {
     border-color: var(--brand-main) !important;
+  }
+  [class~="text-[#1B324D]"],
+  [class~="text-[#1b324d]"] {
+    color: var(--brand-navy) !important;
+  }
+  [class~="bg-[#1B324D]"],
+  [class~="bg-[#1b324d]"] {
+    background-color: var(--brand-navy) !important;
+  }
+  [class~="border-[#1B324D]"],
+  [class~="border-[#1b324d]"] {
+    border-color: var(--brand-navy) !important;
   }
   [class~="hover:bg-[#F05B4E]"]:hover,
   [class~="hover:bg-[#f05c4e]"]:hover {
@@ -156,8 +193,7 @@
     border-color: var(--brand-navy) !important;
   }
 
-  /* Legacy blue actions are remapped to the brand navy above; keep their
-     labels and icons white so the foreground remains readable on navy. */
+  /* Legacy blue actions are remapped to deep green; keep their labels white. */
   :is(button, a, [role="button"])[style*="background-color: rgb(54, 79, 159)"],
   :is(button, a, [role="button"])[style*="background-color: rgb(53, 79, 159)"],
   :is(button, a, [role="button"])[class~="bg-[#364F9F]"],
@@ -194,7 +230,7 @@
     border-color: var(--brand-main) !important;
   }
 
-  /* Bring legacy storefront literals into the new navy-and-coral system. */
+  /* Bring legacy storefront literals into the green-and-white system. */
   [class~="text-[#7B3A14]"],
   [class~="text-[#7b3a14]"],
   [class~="text-[#542813]"],
@@ -239,6 +275,117 @@
   [class~="border-[#f0dfcf]"],
   [class~="border-[#d9c1ac]"] {
     border-color: hsl(var(--border)) !important;
+  }
+
+  body.fsx-fresh-theme [class*="text-[#7B3A14]"],
+  body.fsx-fresh-theme [class*="text-[#7b3a14]"],
+  body.fsx-fresh-theme [class*="text-[#542813]"],
+  body.fsx-fresh-theme [class*="text-[#51240d]"],
+  body.fsx-fresh-theme [class*="text-[#80634e]"],
+  body.fsx-fresh-theme [class*="text-[#8b6a53]"],
+  body.fsx-fresh-theme [class*="text-[#C8651B]"],
+  body.fsx-fresh-theme [class*="text-[#c8651b]"],
+  body.fsx-fresh-theme [class*="text-[#8B3A0F]"],
+  body.fsx-fresh-theme [class*="text-[#8b3a0f]"],
+  body.fsx-fresh-theme [class*="text-[#1B324D]"],
+  body.fsx-fresh-theme [class*="text-[#1b324d]"] {
+    color: var(--brand-navy) !important;
+  }
+
+  body.fsx-fresh-theme [class~="text-primary"],
+  body.fsx-fresh-theme [class*="text-primary/"],
+  body.fsx-fresh-theme [class~="text-secondary"],
+  body.fsx-fresh-theme [class*="text-secondary/"] {
+    color: var(--brand-navy) !important;
+  }
+
+  body.fsx-fresh-theme [class*="border-[#7B3A14]"],
+  body.fsx-fresh-theme [class*="border-[#7b3a14]"],
+  body.fsx-fresh-theme [class*="border-[#C8651B]"],
+  body.fsx-fresh-theme [class*="border-[#c8651b]"],
+  body.fsx-fresh-theme [class*="border-[#d9c1ac]"],
+  body.fsx-fresh-theme [class*="border-[#e6c7a9]"] {
+    border-color: hsl(var(--border)) !important;
+  }
+
+  body.fsx-fresh-theme [class*="ring-[#C8651B]"],
+  body.fsx-fresh-theme [class*="ring-[#c8651b]"],
+  body.fsx-fresh-theme [class*="accent-[#C8651B]"],
+  body.fsx-fresh-theme [class*="accent-[#c8651b]"] {
+    --tw-ring-color: var(--brand-main) !important;
+    accent-color: var(--brand-main) !important;
+  }
+
+  body.fsx-fresh-theme [class~="bg-[#FFF5EB]"],
+  body.fsx-fresh-theme [class~="bg-[#fff5e9]"],
+  body.fsx-fresh-theme [class~="bg-[#fff7ed]"],
+  body.fsx-fresh-theme [class~="bg-[#fffaf4]"],
+  body.fsx-fresh-theme [class~="bg-[#fbf1e6]"],
+  body.fsx-fresh-theme [class~="bg-[#fffaf5]"] {
+    background-color: #F1F8F3 !important;
+  }
+
+  body.fsx-fresh-theme [class~="bg-[#1B324D]"],
+  body.fsx-fresh-theme [class~="bg-[#1b324d]"],
+  body.fsx-fresh-theme [class~="bg-[#364F9F]"],
+  body.fsx-fresh-theme [class~="bg-[#354f9f]"],
+  body.fsx-fresh-theme [class~="bg-[#7B3A14]"],
+  body.fsx-fresh-theme [class~="bg-[#7b3a14]"],
+  body.fsx-fresh-theme [class~="bg-[#51240d]"],
+  body.fsx-fresh-theme [class~="bg-[#E8883A]"],
+  body.fsx-fresh-theme [class~="bg-[#F0A458]"] {
+    background-color: hsl(var(--secondary)) !important;
+  }
+
+  body.fsx-fresh-theme [class*="bg-primary"][class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-primary"] [class*="text-white"] {
+    color: hsl(var(--primary-foreground)) !important;
+  }
+
+  body.fsx-fresh-theme [class*="bg-[#C8651B]"][class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#c8651b]"][class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#8B3A0F]"][class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#8b3a0f]"][class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#C8651B]"] [class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#c8651b]"] [class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#8B3A0F]"] [class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#8b3a0f]"] [class*="text-white"] {
+    color: hsl(var(--primary-foreground)) !important;
+  }
+
+  body.fsx-fresh-theme [class*="bg-[#1B324D]"][class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#1b324d]"][class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#364F9F]"][class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#7B3A14]"][class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#7b3a14]"][class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#51240d]"][class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#E8883A]"][class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#F0A458]"][class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#1B324D]"] [class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#1b324d]"] [class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#364F9F]"] [class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#7B3A14]"] [class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#7b3a14]"] [class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#51240d]"] [class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#E8883A]"] [class*="text-white"],
+  body.fsx-fresh-theme [class*="bg-[#F0A458]"] [class*="text-white"] {
+    color: hsl(var(--secondary-foreground)) !important;
+  }
+
+  body.fsx-fresh-theme :is(button, a, [role="button"])[class~="bg-secondary"],
+  body.fsx-fresh-theme :is(button, a, [role="button"])[class~="bg-secondary"] * {
+    color: hsl(var(--secondary-foreground)) !important;
+  }
+
+  body.fsx-fresh-theme [style*="background-color: rgb(200, 101, 27)"],
+  body.fsx-fresh-theme [style*="background-color: rgb(139, 58, 15)"] {
+    background-color: hsl(var(--primary)) !important;
+    color: hsl(var(--primary-foreground)) !important;
+  }
+  body.fsx-fresh-theme [style*="color: rgb(200, 101, 27)"],
+  body.fsx-fresh-theme [style*="color: rgb(139, 58, 15)"],
+  body.fsx-fresh-theme [style*="color: rgb(123, 58, 20)"] {
+    color: var(--brand-navy) !important;
   }
 }
 

@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useCart } from "@/context/CartContext";
 import { useCustomer } from "@/context/CustomerContext";
@@ -111,6 +111,11 @@ export function Header({
   const showMobileAccount = !TEMPORARY_GUEST_CHECKOUT_ENABLED || !!customer;
   const mobileNavColumns = customer ? "grid-cols-5" : showMobileAccount ? "grid-cols-4" : "grid-cols-3";
 
+  useEffect(() => {
+    document.body.classList.add("fsx-fresh-theme");
+    return () => document.body.classList.remove("fsx-fresh-theme");
+  }, []);
+
   const handleProfileClick = () => {
     if (customer) {
       navigate("/profile");
@@ -129,7 +134,7 @@ export function Header({
           <Link
             href="/"
             aria-current={currentPath === "/" ? "page" : undefined}
-            className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/" ? "border-primary text-primary" : "border-transparent hover:text-foreground"}`}
+            className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/" ? "border-[#69D84F] text-[#2D6A42]" : "border-transparent hover:text-foreground"}`}
           >
             <span className="inline-flex items-center gap-1.5">
               <NavigationIcon src={homeNavIcon} className="h-4 w-4" />
@@ -142,7 +147,7 @@ export function Header({
             aria-haspopup="dialog"
             aria-expanded={categoryMenuOpen}
             aria-controls="category-menu-panel"
-            className={`shrink-0 border-b-2 py-2 transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "border-primary text-primary" : "border-transparent hover:text-foreground"}`}
+            className={`shrink-0 border-b-2 py-2 transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "border-[#69D84F] text-[#2D6A42]" : "border-transparent hover:text-foreground"}`}
             data-testid="button-categories"
           >
             <span className="inline-flex items-center gap-1.5">
@@ -154,7 +159,7 @@ export function Header({
             <>
               <Link
                 href="/profile?tab=orders"
-                className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "border-primary text-primary" : "border-transparent hover:text-foreground"}`}
+                className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "border-[#69D84F] text-[#2D6A42]" : "border-transparent hover:text-foreground"}`}
               >
                 <span className="inline-flex items-center gap-1.5">
                   <NavigationIcon src={ordersNavIcon} className="h-4 w-4" />
@@ -163,7 +168,7 @@ export function Header({
               </Link>
               <Link
                 href="/profile"
-                className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "border-primary text-primary" : "border-transparent hover:text-foreground"}`}
+                className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "border-[#69D84F] text-[#2D6A42]" : "border-transparent hover:text-foreground"}`}
               >
                 <span className="inline-flex items-center gap-1.5">
                   <NavigationIcon src={accountNavIcon} className="h-4 w-4" />
@@ -273,7 +278,7 @@ export function Header({
           {/* Location */}
           <button
             onClick={openPicker}
-            className={`flex items-center gap-1.5 border-l border-slate-200 text-left hover:text-primary transition-colors ${compactMobileHeader ? "ml-0 pl-1.5 sm:ml-0.5 sm:pl-2" : "ml-0.5 pl-2 max-[380px]:pl-1.5"}`}
+          className={`flex items-center gap-1.5 border-l border-slate-200 text-left hover:text-[#2D6A42] transition-colors ${compactMobileHeader ? "ml-0 pl-1.5 sm:ml-0.5 sm:pl-2" : "ml-0.5 pl-2 max-[380px]:pl-1.5"}`}
             data-testid="button-location-picker"
             aria-label="Check delivery area"
           >
@@ -331,7 +336,7 @@ export function Header({
         <Link
           href="/"
           aria-current={currentPath === "/" ? "page" : undefined}
-          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/" ? "text-primary" : "text-slate-500"}`}
+          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/" ? "text-[#2D6A42]" : "text-slate-500"}`}
           data-testid="mobile-nav-home"
         >
           <NavigationIcon src={homeNavIcon} />
@@ -343,7 +348,7 @@ export function Header({
           aria-haspopup="dialog"
           aria-expanded={categoryMenuOpen}
           aria-controls="category-menu-panel"
-          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "text-primary" : "text-slate-500"}`}
+          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "text-[#2D6A42]" : "text-slate-500"}`}
           data-testid="mobile-nav-categories"
         >
           <NavigationIcon src={categoriesNavIcon} />
@@ -353,7 +358,7 @@ export function Header({
           type="button"
           onClick={() => setIsCartOpen(true)}
           aria-label={`Open cart${totalItems ? ` with ${totalItems} items` : ""}`}
-          className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-500 transition-colors hover:text-primary"
+          className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-500 transition-colors hover:text-[#2D6A42]"
           data-testid="mobile-nav-cart"
         >
           <ShoppingCart className="h-5 w-5" aria-hidden="true" />
@@ -368,7 +373,7 @@ export function Header({
           <Link
             href="/profile?tab=orders"
             aria-current={currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "page" : undefined}
-            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "text-primary" : "text-slate-500"}`}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "text-[#2D6A42]" : "text-slate-500"}`}
             data-testid="mobile-nav-orders"
           >
             <NavigationIcon src={ordersNavIcon} />
@@ -380,7 +385,7 @@ export function Header({
             type="button"
             onClick={handleProfileClick}
             aria-current={currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "page" : undefined}
-            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "text-primary" : "text-slate-500"}`}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "text-[#2D6A42]" : "text-slate-500"}`}
             data-testid="mobile-nav-account"
           >
             <NavigationIcon src={accountNavIcon} />

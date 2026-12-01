@@ -298,99 +298,99 @@
   }
 }
 
-/* The storefront account area now uses the same clean light theme as the catalog. */
+/* Keep customer account pages crisp white with deep green navigation accents. */
 .profile-theme {
   min-height: 100vh;
-  color: #203247;
+  color: #19392a;
   font-family: var(--font-sans);
-  background: #f3f6fa;
+  background: #fff;
 }
 
 .profile-theme main {
-  color: #203247;
+  color: #19392a;
 }
 
 .profile-sidebar {
   top: 6rem;
   background: #fff;
-  border-color: #e1e6ed !important;
+  border-color: #dce9df !important;
   box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
 }
 
 .profile-nav-item {
   border-color: transparent;
   border-radius: 0.75rem;
-  color: #526174;
+  color: #526b5d;
 }
 
 .profile-nav-item:hover {
-  background: #f3f5f8;
-  color: #1b324d;
+  background: #f1f8f3;
+  color: #2d6a42;
 }
 
 .profile-nav-item:focus-visible,
 .profile-logout-button:focus-visible {
-  outline-color: rgb(239 99 81 / 35%);
+  outline-color: rgb(22 131 79 / 35%);
 }
 
 .profile-nav-item-active {
-  background: #1b324d;
+  background: #e9f8e4;
   box-shadow: none;
-  color: #fff;
+  color: #2d6a42;
 }
 
 .profile-nav-item-active:hover {
-  background: #1b324d;
-  color: #fff;
+  background: #ddf2d8;
+  color: #2d6a42;
 }
 
 .profile-nav-count {
-  background: rgb(239 99 81 / 12%);
-  color: #ef6351;
+  background: rgb(105 216 79 / 17%);
+  color: #2d6a42;
 }
 
 .profile-nav-item-active .profile-nav-count {
-  background: rgb(255 255 255 / 18%);
-  color: #fff;
+  background: rgb(255 255 255 / 88%);
+  color: #2d6a42;
 }
 
 .profile-logout-button {
-  border-color: #e1e6ed;
+  border-color: #dce9df;
   border-radius: 0.75rem;
   background: #fff;
-  color: #526174;
+  color: #526b5d;
 }
 
 .profile-logout-button:hover {
-  background: #fff1ef;
-  color: #ef6351;
+  background: #eaf5ed;
+  color: #2d6a42;
 }
 
 .profile-theme main h1,
 .profile-theme main h1.profile-heading {
-  color: #1b324d !important;
+  color: #2d6a42 !important;
 }
 
 .profile-theme main h2 {
-  color: #1b324d;
+  color: #2d6a42;
 }
 
 .profile-theme main .profile-section-intro h2,
 .profile-theme main .profile-section-intro p {
-  color: #1b324d !important;
+  color: #2d6a42 !important;
 }
 
 .profile-theme main [class*="text-white/"],
 .profile-theme main h1[class*="text-white"],
 .profile-theme main h2[class*="text-white"] {
-  color: #526174 !important;
+  color: #526b5d !important;
 }
 
 .profile-theme main .bg-white,
 .profile-theme .profile-dialog-card {
-  color: #203247 !important;
+  color: #19392a !important;
   background: #fff !important;
-  border-color: #e1e6ed !important;
+  border-color: #dce9df !important;
   box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
 }
 
@@ -398,50 +398,50 @@
 .profile-theme main .bg-slate-100,
 .profile-theme main .bg-slate-200,
 .profile-theme main .bg-primary\/10 {
-  color: #203247 !important;
-  background-color: #f4f6f9 !important;
+  color: #19392a !important;
+  background-color: #f3f8f4 !important;
 }
 
 .profile-theme main [class*="text-foreground"] {
-  color: #203247 !important;
+  color: #19392a !important;
 }
 
 .profile-theme main [class*="text-black"] {
-  color: #203247 !important;
+  color: #19392a !important;
 }
 
 .profile-theme main [class*="text-muted-foreground"],
 .profile-theme main [class*="text-slate-300"],
 .profile-theme main [class*="text-slate-600"],
 .profile-theme main [class*="text-slate-700"] {
-  color: #6d7a8b !important;
+  color: #718276 !important;
 }
 
 .profile-theme main [class*="border-border"],
 .profile-theme main [class*="border-slate-"],
 .profile-theme main .border-black {
-  border-color: #e1e6ed !important;
+  border-color: #dce9df !important;
 }
 
 .profile-theme main input:not([type="checkbox"]):not([type="radio"]),
 .profile-theme main textarea,
 .profile-theme main [role="combobox"] {
-  color: #203247 !important;
+  color: #19392a !important;
   background-color: #fff !important;
-  border-color: #dfe5ed !important;
+  border-color: #d8e5db !important;
   border-radius: 0.7rem;
 }
 
 .profile-theme main input::placeholder,
 .profile-theme main textarea::placeholder {
-  color: #8b97a7 !important;
+  color: #84958a !important;
 }
 
 .profile-theme main input:focus,
 .profile-theme main textarea:focus,
 .profile-theme main [role="combobox"]:focus-visible {
-  border-color: #ef6351 !important;
-  box-shadow: 0 0 0 3px rgb(239 99 81 / 15%);
+  border-color: #69d84f !important;
+  box-shadow: 0 0 0 3px rgb(105 216 79 / 20%);
 }
 
 .profile-theme main input[type="date"] {
@@ -457,7 +457,7 @@
 .profile-theme main button[class*="bg-primary"],
 .profile-theme main button[class*="bg-secondary"],
 .profile-theme main .profile-nav-item-active {
-  color: #fff !important;
+  color: #245b35 !important;
 }
 
 .profile-theme main img[alt=""],
@@ -469,17 +469,17 @@
 }
 
 .profile-theme main [data-testid^="card-"] {
-  border-color: #e1e6ed !important;
+  border-color: #dce9df !important;
   border-radius: 1rem;
 }
 
 .profile-dialog-card,
 .profile-dialog-card [class*="text-foreground"] {
-  color: #203247 !important;
+  color: #19392a !important;
 }
 
 .profile-dialog-card [class*="text-muted-foreground"] {
-  color: #6d7a8b !important;
+  color: #718276 !important;
 }
 
 .profile-dialog-card [class*="text-white"] {
@@ -491,7 +491,7 @@
 }
 
 .profile-dialog-card [class*="border-"] {
-  border-color: #e1e6ed !important;
+  border-color: #dce9df !important;
 }
 
 @media (max-width: 640px) {
