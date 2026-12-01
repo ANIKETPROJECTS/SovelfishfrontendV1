@@ -109,31 +109,31 @@ function RecipeCard({
 }) {
   return (
     <div
-      className="min-w-[260px] snap-start overflow-hidden rounded-2xl border border-[#9e5424] bg-[#7B3A14] shadow-[0_6px_20px_rgba(82,39,15,.14)] transition-all hover:-translate-y-1 hover:shadow-xl sm:min-w-[280px] flex flex-col cursor-pointer"
+      className="min-w-[260px] snap-start overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-md sm:min-w-[280px] flex flex-col cursor-pointer"
       onClick={() => onViewRecipe(category, index)}
     >
-      <div className="relative w-full h-44 overflow-hidden bg-[#542813]">
+      <div className="relative w-full h-44 overflow-hidden bg-slate-100">
         <img
           src={recipe.image}
           alt={recipe.name}
           className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
         />
         {recipe.difficulty && (
-          <span className="absolute top-2 right-2 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#7B3A14] shadow-sm">
+          <span className="absolute top-2 right-2 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#1B324D] shadow-sm">
             {recipe.difficulty}
           </span>
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-2 bg-[#7B3A14] p-4">
-        <h4 className="line-clamp-2 text-lg font-bold leading-snug text-white">{recipe.name}</h4>
-        <p className="line-clamp-3 flex-1 text-sm font-medium leading-relaxed text-white/75">{recipe.description}</p>
-        <div className="mt-1 flex items-center gap-3 text-sm text-white/80">
+      <div className="flex flex-1 flex-col gap-2 bg-white p-4">
+        <h4 className="line-clamp-2 text-lg font-bold leading-snug text-foreground">{recipe.name}</h4>
+        <p className="line-clamp-3 flex-1 text-sm leading-relaxed text-muted-foreground">{recipe.description}</p>
+        <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <span
               aria-hidden
               className="w-3.5 h-3.5 inline-block shrink-0"
               style={{
-                backgroundColor: "#F0A458",
+                backgroundColor: "#EF6351",
                 WebkitMaskImage: `url(${iconTimeImg})`,
                 maskImage: `url(${iconTimeImg})`,
                 WebkitMaskRepeat: "no-repeat",
@@ -460,7 +460,7 @@ export default function ProductDetail() {
           </div>
 
           {/* RIGHT – Details */}
-          <div className="flex min-w-0 flex-col gap-4 rounded-3xl border border-[#9e5424] bg-[#7B3A14] p-4 text-white shadow-[0_10px_30px_rgba(82,39,15,.18)] sm:gap-5 sm:p-6 lg:p-7">
+          <div className="product-details-card flex min-w-0 flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-4 text-foreground shadow-sm sm:gap-5 sm:p-6 lg:p-7">
 
             {/* Name + category / subcategory */}
             <div>
@@ -843,34 +843,34 @@ export default function ProductDetail() {
                 {product.recipes.map((r, idx) => (
                   <div
                     key={idx}
-                    className="min-w-[260px] snap-start overflow-hidden rounded-2xl border border-[#9e5424] bg-[#7B3A14] shadow-[0_6px_20px_rgba(82,39,15,.14)] transition-all hover:-translate-y-1 hover:shadow-xl sm:min-w-[280px] flex flex-col cursor-pointer"
+                    className="min-w-[260px] snap-start overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-md sm:min-w-[280px] flex flex-col cursor-pointer"
                     onClick={() => setLocation(`/recipe/product/${product.id}/${idx}`)}
                   >
-                    <div className="relative flex h-44 w-full items-center justify-center overflow-hidden bg-[#542813]">
+                    <div className="relative flex h-44 w-full items-center justify-center overflow-hidden bg-slate-100">
                       {r.image ? (
                         <img src={r.image} alt={r.title} className="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
                       ) : (
-                        <div className="flex flex-col items-center gap-2 text-white/40">
+                        <div className="flex flex-col items-center gap-2 text-muted-foreground/50">
                           <ChefHat className="w-10 h-10" />
                         </div>
                       )}
                       {r.difficulty && (
-                        <span className="absolute right-2 top-2 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#7B3A14] shadow-sm">
+                        <span className="absolute right-2 top-2 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#1B324D] shadow-sm">
                           {r.difficulty}
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-1 flex-col gap-2 bg-[#7B3A14] p-4">
-                      <h4 className="line-clamp-2 text-lg font-bold leading-snug text-white">{r.title}</h4>
-                      <p className="line-clamp-3 flex-1 text-sm font-medium leading-relaxed text-white/75">{r.description}</p>
-                      <div className="mt-1 flex items-center gap-3 text-sm text-white/80">
+                    <div className="flex flex-1 flex-col gap-2 bg-white p-4">
+                      <h4 className="line-clamp-2 text-lg font-bold leading-snug text-foreground">{r.title}</h4>
+                      <p className="line-clamp-3 flex-1 text-sm leading-relaxed text-muted-foreground">{r.description}</p>
+                      <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
                         {r.totalTime && (
                           <span className="inline-flex items-center gap-1">
                             <span
                               aria-hidden
                               className="w-3.5 h-3.5 inline-block shrink-0"
                               style={{
-                                backgroundColor: "#F0A458",
+                                backgroundColor: "#EF6351",
                                 WebkitMaskImage: `url(${iconTimeImg})`,
                                 maskImage: `url(${iconTimeImg})`,
                                 WebkitMaskRepeat: "no-repeat",

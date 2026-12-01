@@ -1946,7 +1946,7 @@ export function CartDrawer() {
   return (
     <>
       <Sheet open={isCartOpen} onOpenChange={handleClose}>
-        <SheetContent className={`w-full sm:max-w-md flex flex-col h-full bg-[#fbf1e6] text-[#542813] border-l border-[#d9ac89] p-0 overflow-hidden font-sans [&>button]:text-white [&>button]:right-4 [&>button]:top-3 [&>button]:opacity-100 [&>button]:rounded-full [&>button]:bg-white/10 [&>button]:hover:bg-white/20 ${isSuccess ? "[&>button]:hidden" : ""}`}>
+        <SheetContent className={`!w-screen !max-w-none sm:!max-w-none flex flex-col h-full bg-white text-foreground border-0 p-0 overflow-hidden font-sans [&>button]:text-foreground [&>button]:right-4 [&>button]:top-3 [&>button]:opacity-100 [&>button]:rounded-full [&>button]:bg-slate-100 [&>button]:hover:bg-slate-200 ${isSuccess ? "[&>button]:hidden" : ""}`}>
           {isSuccess ? (
             <div className="relative flex flex-col items-center justify-start h-full p-6 text-center overflow-hidden">
               <div className="pointer-events-none absolute inset-0 z-0">
@@ -2001,10 +2001,10 @@ export function CartDrawer() {
             </div>
           ) : (
             <>
-              <SheetHeader className="footer-wood-bg px-5 py-4 border-b border-[#a9663a] sticky top-0 z-10">
-                <SheetTitle className="flex items-center gap-2 text-xl font-bold text-white">
-                  <img src={headerCartImg} alt="Cart" className="w-5 h-5 object-contain" style={{ filter: "brightness(0) invert(1)" }} />
-                  Order Summary
+              <SheetHeader className="footer-wood-bg px-5 py-3 border-b border-slate-200 sticky top-0 z-10">
+                <SheetTitle className="mx-auto flex w-full max-w-7xl items-center gap-2 text-lg font-bold text-foreground">
+                  <img src={headerCartImg} alt="" className="w-5 h-5 object-contain opacity-80" />
+                  My Cart ({items.length} {items.length === 1 ? "item" : "items"})
                 </SheetTitle>
               </SheetHeader>
 
@@ -2020,8 +2020,10 @@ export function CartDrawer() {
                   </Button>
                 </div>
               ) : (
-                <div className="flex-1 flex flex-col overflow-hidden bg-[#fbf1e6]">
+                <div className="flex-1 flex flex-col overflow-hidden bg-slate-50">
                   <div className="flex-1 overflow-y-auto scrollbar-hide">
+                    <div className="cart-content-grid">
+                    <div className="cart-items-column">
                     {(savedTotal + discountAmount) > 0 && (
                       <div className="mx-4 -mt-2 -mb-2 flex items-center justify-center px-2">
                         <div className="w-12 h-12 -mr-1 overflow-hidden flex items-center justify-center shrink-0">
@@ -2396,6 +2398,8 @@ export function CartDrawer() {
                       </div>
                     )}
 
+                    </div>
+                    <aside className="cart-checkout-column">
                     {/* Shipping Address */}
                     <div className="px-4 mt-5 mb-2">
                       <div className="flex items-center justify-between mb-3">
@@ -2833,21 +2837,23 @@ export function CartDrawer() {
                       )}
                     </div>
                     )}
+                    </aside>
+                    </div>
                   </div>
 
-                  <div className="footer-wood-bg px-4 py-4 border-t border-[#9e5424] sticky bottom-0 z-10">
-                    <div className="flex items-center justify-between">
+                  <div className="cart-sticky-footer bg-white px-4 py-3 border-t border-slate-200 sticky bottom-0 z-10">
+                    <div className="mx-auto flex max-w-7xl items-center justify-end gap-5">
                       <div>
-                        <p className="text-xs font-semibold text-white/80">Total</p>
+                        <p className="text-xs font-semibold text-muted-foreground">Total</p>
                         {(discountAmount > 0 || walletDeduction > 0) && (
-                          <p className="text-xs text-white/70 line-through">₹{rawTotal}</p>
+                          <p className="text-xs text-muted-foreground line-through">₹{rawTotal}</p>
                         )}
-                        <p className="text-xl font-extrabold text-white">₹{finalTotal}</p>
+                        <p className="text-xl font-extrabold text-foreground">₹{finalTotal}</p>
                         {discountAmount > 0 && (
-                          <p className="text-[10px] text-[#ffe0bd] font-semibold">Saved ₹{discountAmount} with {appliedCoupon!.code}</p>
+                          <p className="text-[10px] text-emerald-700 font-semibold">Saved ₹{discountAmount} with {appliedCoupon!.code}</p>
                         )}
                         {walletDeduction > 0 && (
-                          <p className="text-[10px] font-semibold text-[#ffe0bd]">−₹{walletDeduction} from Wallet</p>
+                          <p className="text-[10px] font-semibold text-emerald-700">−₹{walletDeduction} from Wallet</p>
                         )}
                       </div>
                       <Button
@@ -2863,7 +2869,7 @@ export function CartDrawer() {
                           Boolean(cityAreasError) ||
                           (paymentMethod === "online" && finalTotal > 0 && !phonePeEnabled)
                         }
-                        className="h-12 px-8 !rounded-full font-bold bg-[#c8651b] text-white hover:bg-[#a84d12] shadow-lg shadow-black/20 flex items-center gap-2"
+                        className="h-12 px-8 !rounded-full font-bold bg-primary text-white hover:brightness-105 shadow-sm flex items-center gap-2"
                         data-testid="button-place-order"
                       >
                         {!isHubReady

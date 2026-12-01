@@ -145,7 +145,7 @@ export function LocationPicker() {
   return (
     <div
       className="fixed inset-0 z-[300] flex items-center justify-center px-4"
-      style={{ fontFamily: "'Poppins', sans-serif" }}
+      style={{ fontFamily: "'DM Sans', sans-serif" }}
     >
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
@@ -156,14 +156,14 @@ export function LocationPicker() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="location-picker-title"
-        className="relative w-full max-w-sm overflow-visible rounded-3xl border border-[#EAD9C7] bg-white p-6 shadow-2xl"
+        className="relative w-full max-w-md overflow-visible rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
       >
         {!isPickerRequired && (
           <button
             type="button"
             onClick={handleClose}
             aria-label="Close location picker"
-            className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-[#7B3A14] transition-colors hover:bg-[#FFF1E4] hover:text-[#8B3A0F]"
+            className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-foreground"
             data-testid="button-skip-location"
           >
             <X className="h-5 w-5" />
@@ -171,7 +171,7 @@ export function LocationPicker() {
         )}
 
         <div className="mb-4 flex justify-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#FFF1E4]">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-100">
             <img
               src={homeAddressPin}
               alt=""
@@ -182,25 +182,25 @@ export function LocationPicker() {
         </div>
 
         <div className="mb-5 text-center">
-          <h2 id="location-picker-title" className="mb-1 font-display text-2xl font-bold tracking-[-0.03em] text-[#7B3A14] sm:text-3xl">
+          <h2 id="location-picker-title" className="mb-1 font-display text-2xl font-bold tracking-[-0.03em] text-foreground sm:text-3xl">
             Select your location
           </h2>
-          <p className="text-sm leading-relaxed text-[#6D4B37] sm:text-base">
+          <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
             Choose your area to see local availability and prices.
           </p>
           {selectedSubHub?.name && (
-            <p className="mt-1 text-xs font-medium text-[#8B3A0F]/80">
+            <p className="mt-1 text-xs font-medium text-muted-foreground">
               Delivery locations near {selectedSubHub.name}
             </p>
           )}
         </div>
 
         <div className="mb-5 space-y-2">
-          <label htmlFor="initial-location-select" className="text-sm font-semibold text-[#7B3A14]">
+          <label htmlFor="initial-location-select" className="text-sm font-semibold text-foreground">
             Location *
           </label>
           {!isHubReady || isCityAreasLoading ? (
-            <div className="flex h-11 items-center justify-center gap-2 rounded-xl border border-[#D8B99F] text-sm text-[#7B3A14]/70">
+            <div className="flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
               Loading available locations…
             </div>
@@ -210,7 +210,7 @@ export function LocationPicker() {
               <button
                 type="button"
                 onClick={reloadCityAreas}
-                className="shrink-0 text-xs font-semibold text-[#8B3A0F] underline"
+                className="shrink-0 text-xs font-semibold text-primary underline"
               >
                 Retry
               </button>
@@ -227,7 +227,7 @@ export function LocationPicker() {
               onValueChange={handleLocationChange}
               placeholder="Choose your location"
               searchPlaceholder="Search locations..."
-              className="h-12 rounded-xl border-[#CDA98E] text-base font-medium text-[#7B3A14] hover:bg-[#FFF8F2] focus-visible:ring-[#C8651B]"
+              className="h-12 rounded-xl border-slate-200 text-base font-medium text-foreground hover:bg-slate-50 focus-visible:ring-primary"
               popoverClassName="!z-[400]"
               testId="select-initial-location"
             />
@@ -238,7 +238,7 @@ export function LocationPicker() {
           type="button"
           onClick={handleContinue}
           disabled={!canContinue}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#C8651B] text-base font-bold tracking-wide text-white transition-colors hover:bg-[#A84F13] disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-base font-bold tracking-wide text-white transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
           data-testid="button-confirm-location"
         >
           Continue

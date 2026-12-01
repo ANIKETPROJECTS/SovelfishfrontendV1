@@ -1188,7 +1188,7 @@ export default function Profile() {
   return (
     <div className="profile-theme min-h-screen font-sans">
       <Header />
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {/* Back + Title (left) with Lottie animations (right) */}
         <div className="flex items-center justify-between gap-2 sm:gap-4 mb-7">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
@@ -1196,12 +1196,12 @@ export default function Profile() {
               variant="ghost"
               size="icon"
               onClick={() => navigate("/")}
-              className="rounded-full border border-white/40 bg-white shrink-0 text-white"
+              className="rounded-full border border-slate-200 bg-white shrink-0 text-foreground"
               data-testid="button-profile-back"
             >
               <ChevronLeft className="w-5 h-5" />
             </Button>
-            <h1 className="profile-heading text-3xl sm:text-4xl font-bold tracking-tight truncate">My Profile</h1>
+            <h1 className="profile-heading text-3xl sm:text-4xl font-bold tracking-tight truncate">My Account</h1>
           </div>
           <div className="flex min-w-0 max-w-[46%] shrink bg-white border border-white/40 rounded-2xl items-center gap-2 sm:gap-3 px-2.5 py-2 sm:px-4 sm:py-3 shadow-sm">
             <img
@@ -1212,7 +1212,7 @@ export default function Profile() {
             />
             <div className="min-w-0">
               <p className="text-[10px] sm:text-xs text-muted-foreground font-semibold leading-tight mb-1">Fresh Stock Xchange Wallet</p>
-              <p className="text-sm sm:text-base font-bold leading-none whitespace-nowrap text-white">
+              <p className="text-sm sm:text-base font-bold leading-none whitespace-nowrap text-foreground">
                 ₹{(customer.walletBalance ?? 0).toLocaleString("en-IN")}
               </p>
             </div>
@@ -1221,7 +1221,7 @@ export default function Profile() {
 
         <div className="grid items-start gap-5 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-7">
           <aside className="profile-sidebar rounded-3xl border border-white/35 p-3 sm:p-4">
-            <p className="hidden px-3 pb-3 pt-1 text-xs font-bold uppercase tracking-[0.18em] text-white/70 lg:block">
+            <p className="hidden px-3 pb-3 pt-1 text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground lg:block">
               Your account
             </p>
             <nav aria-label="Profile sections" className="grid grid-cols-3 gap-2 lg:grid-cols-1">

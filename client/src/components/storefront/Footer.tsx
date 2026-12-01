@@ -9,7 +9,7 @@ import phoneIcon from "@assets/telephone_1778180674008.png";
 import mailIcon from "@assets/email_1778180701088.png";
 import clockIcon from "@assets/clock_(1)_1778180727425.png";
 
-const whiteFilter = { filter: "brightness(0) invert(1)" } as const;
+const whiteFilter = {} as const;
 
 function LazyMap() {
   const ref = useRef<HTMLDivElement>(null);
@@ -51,7 +51,7 @@ function LazyMap() {
 export function Footer() {
   const { customer } = useCustomer();
   return (
-    <footer className="footer-wood-bg mt-10 overflow-hidden border-t-4 border-white text-white">
+    <footer className="site-footer footer-wood-bg mt-10 overflow-hidden border-t border-slate-200 text-foreground">
       <div className="mx-auto max-w-7xl px-5 pb-6 pt-8 sm:px-8 sm:pb-8 sm:pt-10">
         <div className="grid grid-cols-1 gap-x-6 gap-y-7 py-2 sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-[1.2fr_0.85fr_1.25fr_1.4fr]">
           <section aria-labelledby="footer-brand-heading" className="min-w-0">

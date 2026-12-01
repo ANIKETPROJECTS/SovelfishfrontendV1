@@ -280,7 +280,7 @@ export default function AddAddress() {
   };
 
   return (
-    <div className="min-h-screen bg-white font-sans">
+    <div className="min-h-screen bg-slate-50 font-sans">
       {showMap && (
         <GoogleMapPicker
           onConfirm={handleMapConfirm}
@@ -288,14 +288,14 @@ export default function AddAddress() {
         />
       )}
 
-      <div className="sticky top-0 z-50 bg-white border-b border-border/30 px-4 py-4 flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1 as any)} className="rounded-full border border-border/40">
+      <div className="sticky top-0 z-50 bg-white border-b border-border/50 px-4 py-4 flex items-center justify-center">
+        <Button variant="ghost" size="icon" onClick={() => navigate(-1 as any)} className="absolute left-4 rounded-full border border-border/60">
           <ChevronLeft className="w-5 h-5" />
         </Button>
-        <h1 className="text-lg font-bold text-foreground">Add Delivery Address</h1>
+        <h1 className="text-lg font-bold text-foreground">Add Address</h1>
       </div>
 
-      <div className="max-w-lg mx-auto px-4 py-6 space-y-5">
+      <div className="max-w-3xl mx-auto px-4 py-6 sm:px-6 sm:py-8 space-y-5">
         {profileData?.name && (
           <div className="flex items-start gap-3 bg-slate-50 rounded-2xl p-4 border border-border/40">
             <Checkbox id="use-account" checked={useAccountDetails} onCheckedChange={v => handleUseAccount(!!v)} className="mt-0.5" />

@@ -5,11 +5,8 @@
   min-height: 100vh;
   color: #fff;
   font-family: "Poppins", sans-serif;
-  background-color: #d89b5c;
-  background-image: url("/brand/home-warm-wood.jpg");
-  background-position: center top;
-  background-repeat: repeat;
-  background-size: 1000px auto;
+  background-color: #f3f6fa;
+  background-image: none;
 }
 
 @media (min-width: 1024px) {
@@ -298,5 +295,207 @@
 
   .profile-theme main .profile-heading + * {
     min-width: 0;
+  }
+}
+
+/* The storefront account area now uses the same clean light theme as the catalog. */
+.profile-theme {
+  min-height: 100vh;
+  color: #203247;
+  font-family: var(--font-sans);
+  background: #f3f6fa;
+}
+
+.profile-theme main {
+  color: #203247;
+}
+
+.profile-sidebar {
+  top: 6rem;
+  background: #fff;
+  border-color: #e1e6ed !important;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
+}
+
+.profile-nav-item {
+  border-color: transparent;
+  border-radius: 0.75rem;
+  color: #526174;
+}
+
+.profile-nav-item:hover {
+  background: #f3f5f8;
+  color: #1b324d;
+}
+
+.profile-nav-item:focus-visible,
+.profile-logout-button:focus-visible {
+  outline-color: rgb(239 99 81 / 35%);
+}
+
+.profile-nav-item-active {
+  background: #1b324d;
+  box-shadow: none;
+  color: #fff;
+}
+
+.profile-nav-item-active:hover {
+  background: #1b324d;
+  color: #fff;
+}
+
+.profile-nav-count {
+  background: rgb(239 99 81 / 12%);
+  color: #ef6351;
+}
+
+.profile-nav-item-active .profile-nav-count {
+  background: rgb(255 255 255 / 18%);
+  color: #fff;
+}
+
+.profile-logout-button {
+  border-color: #e1e6ed;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #526174;
+}
+
+.profile-logout-button:hover {
+  background: #fff1ef;
+  color: #ef6351;
+}
+
+.profile-theme main h1,
+.profile-theme main h1.profile-heading {
+  color: #1b324d !important;
+}
+
+.profile-theme main h2 {
+  color: #1b324d;
+}
+
+.profile-theme main .profile-section-intro h2,
+.profile-theme main .profile-section-intro p {
+  color: #1b324d !important;
+}
+
+.profile-theme main [class*="text-white/"],
+.profile-theme main h1[class*="text-white"],
+.profile-theme main h2[class*="text-white"] {
+  color: #526174 !important;
+}
+
+.profile-theme main .bg-white,
+.profile-theme .profile-dialog-card {
+  color: #203247 !important;
+  background: #fff !important;
+  border-color: #e1e6ed !important;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
+}
+
+.profile-theme main .bg-slate-50,
+.profile-theme main .bg-slate-100,
+.profile-theme main .bg-slate-200,
+.profile-theme main .bg-primary\/10 {
+  color: #203247 !important;
+  background-color: #f4f6f9 !important;
+}
+
+.profile-theme main [class*="text-foreground"] {
+  color: #203247 !important;
+}
+
+.profile-theme main [class*="text-black"] {
+  color: #203247 !important;
+}
+
+.profile-theme main [class*="text-muted-foreground"],
+.profile-theme main [class*="text-slate-300"],
+.profile-theme main [class*="text-slate-600"],
+.profile-theme main [class*="text-slate-700"] {
+  color: #6d7a8b !important;
+}
+
+.profile-theme main [class*="border-border"],
+.profile-theme main [class*="border-slate-"],
+.profile-theme main .border-black {
+  border-color: #e1e6ed !important;
+}
+
+.profile-theme main input:not([type="checkbox"]):not([type="radio"]),
+.profile-theme main textarea,
+.profile-theme main [role="combobox"] {
+  color: #203247 !important;
+  background-color: #fff !important;
+  border-color: #dfe5ed !important;
+  border-radius: 0.7rem;
+}
+
+.profile-theme main input::placeholder,
+.profile-theme main textarea::placeholder {
+  color: #8b97a7 !important;
+}
+
+.profile-theme main input:focus,
+.profile-theme main textarea:focus,
+.profile-theme main [role="combobox"]:focus-visible {
+  border-color: #ef6351 !important;
+  box-shadow: 0 0 0 3px rgb(239 99 81 / 15%);
+}
+
+.profile-theme main input[type="date"] {
+  color-scheme: light;
+}
+
+.profile-theme main button[style*="background-color"],
+.profile-theme main button[class*="bg-primary"],
+.profile-theme main button[class*="bg-secondary"] {
+  font-weight: 600;
+}
+
+.profile-theme main button[class*="bg-primary"],
+.profile-theme main button[class*="bg-secondary"],
+.profile-theme main .profile-nav-item-active {
+  color: #fff !important;
+}
+
+.profile-theme main img[alt=""],
+.profile-theme main img[alt="Wallet"],
+.profile-theme main img[alt="Search"],
+.profile-theme main img[alt="Edit"],
+.profile-theme main img[alt="Delete"] {
+  filter: none !important;
+}
+
+.profile-theme main [data-testid^="card-"] {
+  border-color: #e1e6ed !important;
+  border-radius: 1rem;
+}
+
+.profile-dialog-card,
+.profile-dialog-card [class*="text-foreground"] {
+  color: #203247 !important;
+}
+
+.profile-dialog-card [class*="text-muted-foreground"] {
+  color: #6d7a8b !important;
+}
+
+.profile-dialog-card [class*="text-white"] {
+  color: #203247 !important;
+}
+
+.profile-dialog-card button [class*="text-white"] {
+  color: #fff !important;
+}
+
+.profile-dialog-card [class*="border-"] {
+  border-color: #e1e6ed !important;
+}
+
+@media (max-width: 640px) {
+  .profile-sidebar {
+    position: static;
   }
 }

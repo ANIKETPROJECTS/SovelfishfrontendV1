@@ -169,10 +169,10 @@ export default function Home() {
     return (
       <section key={key} className="home-content-section mb-7" data-testid="section-preorder">
         <div className="mb-4 sm:mb-5">
-          <h2 className="text-center font-display text-2xl font-bold tracking-[-0.03em] text-[#7B3A14] sm:text-3xl">
+          <h2 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
             {title}
           </h2>
-          <p className="mt-1 text-center text-sm font-medium text-[#704526]">
+          <p className="mt-1 text-sm font-medium text-muted-foreground">
             Reserve these items for a future delivery date
           </p>
         </div>
@@ -353,7 +353,7 @@ export default function Home() {
             <div className="scrollbar-hide -mx-4 mt-3 flex gap-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:gap-5 sm:px-0">
               <button
                 type="button"
-                onClick={() => { setActiveCategory("All"); setSearchQuery(""); }}
+                onClick={() => { setActiveCategory("All"); setSearchQuery(""); setView("category"); }}
                 className="flex w-[68px] shrink-0 flex-col items-center gap-1.5 text-center"
                 aria-label="Browse all categories"
               >
@@ -413,7 +413,7 @@ export default function Home() {
             return (
               <section key={section.id} className="home-content-section mb-7">
                 <div className="mb-4 sm:mb-5">
-                  <h2 className="text-center font-display text-2xl font-bold tracking-[-0.03em] text-[#7B3A14] sm:text-3xl">
+                  <h2 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
                     {section.title}
                   </h2>
                 </div>
@@ -579,7 +579,7 @@ export default function Home() {
         {unsectionedCatalogProducts.length > 0 && (
           <section className="home-content-section mb-7" data-testid="section-full-catalog">
             <div className="mb-4 sm:mb-5">
-              <h2 className="text-center font-display text-2xl font-bold tracking-[-0.03em] text-[#7B3A14] sm:text-3xl">
+              <h2 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
                 Explore Fresh Catch
               </h2>
             </div>

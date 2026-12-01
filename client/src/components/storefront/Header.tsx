@@ -17,7 +17,6 @@ import micImg from "@assets/mic_1778182669857.png";
 const cartImg = "/icons/cart.png";
 const userImg = "/icons/user.png";
 const locationImg = "/icons/location.png";
-const menuIconImg = "/icons/category.png";
 
 export function Header({
   onSearch,
@@ -111,6 +110,7 @@ export function Header({
             aria-expanded={categoryMenuOpen}
             aria-controls="category-menu-panel"
             className="shrink-0 border-b-2 border-transparent py-2 transition-colors hover:text-foreground"
+            data-testid="button-categories"
           >
             Categories
           </button>
@@ -244,26 +244,26 @@ export function Header({
       {showSearchUI && !hideMobileSearch && (!collapsibleMobileSearch || mobileSearchOpen) && (
         <div className="sm:hidden px-4 pb-3 pt-2 bg-transparent">
           <form onSubmit={handleSubmit} className="relative">
-            <img src={searchImg} alt="Search" className="header-theme-icon header-search-icon absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 object-contain z-10" />
+            <img src={searchImg} alt="Search" className="header-theme-icon header-search-icon absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 object-contain z-10 opacity-70" />
             <input
               type="search"
               autoFocus={(collapsibleMobileSearch && mobileSearchOpen) || !!initialSearchValue}
               value={searchValue}
               placeholder="Search fresh seafood & more"
               onChange={(e) => handleChange(e.target.value)}
-              className="w-full pl-12 pr-12 h-12 rounded-none bg-transparent border-0 border-b border-white focus:border-white focus:outline-none focus:ring-0 text-base text-white placeholder:text-white transition-colors"
+              className="w-full pl-11 pr-11 h-10 rounded-full bg-slate-100 border border-slate-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 text-sm text-foreground placeholder:text-slate-500 transition-colors"
               data-testid="input-search-mobile"
             />
             <button
               type="button"
               onClick={startVoiceSearch}
-              className={`absolute right-3 top-1/2 -translate-y-1/2 z-10 p-1 rounded-full transition-colors ${isListening ? "animate-pulse" : "hover:opacity-70"}`}
+              className={`absolute right-3 top-1/2 -translate-y-1/2 z-10 p-1 rounded-full transition-colors ${isListening ? "animate-pulse text-primary" : "text-slate-500 hover:text-foreground"}`}
               aria-label={isListening ? "Stop voice search" : "Start voice search"}
               data-testid="button-voice-search-mobile"
             >
               {isListening
-                ? <MicOff className="w-5 h-5 text-white" />
-                : <img src={micImg} alt="Voice search" className="header-theme-icon header-search-icon w-5 h-5 object-contain" />
+                ? <MicOff className="w-5 h-5 text-primary" />
+                : <img src={micImg} alt="Voice search" className="header-theme-icon header-search-icon w-5 h-5 object-contain opacity-70" />
               }
             </button>
           </form>

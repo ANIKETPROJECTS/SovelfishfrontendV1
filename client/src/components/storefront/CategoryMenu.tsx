@@ -97,12 +97,12 @@ export function CategoryMenuDropdown({ open, onClose }: Props) {
         id="category-menu-panel"
         role="dialog"
         aria-label="Browse product categories"
-        className="pointer-events-auto mx-auto w-full max-w-[1120px] overflow-hidden rounded-2xl border border-[#F0A458] bg-[#7B3A14] shadow-[0_24px_70px_rgba(52,22,8,.42)]"
+        className="pointer-events-auto mx-auto w-full max-w-[1120px] overflow-hidden rounded-2xl border border-slate-200 bg-[#1B324D] shadow-[0_24px_70px_rgba(15,23,42,.24)]"
         style={{ maxHeight: "78vh" }}
       >
         <div className="flex items-start justify-between gap-3 px-4 py-4 text-white sm:px-6 sm:py-5">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#F0A458]">Fresh Stock Xchange</p>
+            <p className="text-[10px] font-bold uppercase tracking-[.2em] text-primary">Fresh Stock Xchange</p>
             <h2 className="mt-1 text-lg font-bold sm:text-2xl">Shop by category</h2>
             <p className="mt-1 text-xs font-medium text-white/80 sm:text-sm">
               Choose a category to find your fresh favourites.

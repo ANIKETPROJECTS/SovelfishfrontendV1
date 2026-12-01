@@ -7,7 +7,7 @@
 @layer base {
   :root {
     /* Fresh Stock Xchange's clean navy, white, and coral storefront palette */
-    --brand-seafoam: #EF6351;
+    --brand-seafoam: #59C39E;
     --brand-navy: #1B324D;
     --brand-main: #EF6351;
     --brand-highlight: #F47C6D;
@@ -115,19 +115,19 @@
   }
   [class~="text-[#F05B4E]"],
   [class~="text-[#f05c4e]"] {
-    color: var(--brand-seafoam) !important;
+    color: var(--brand-main) !important;
   }
   [class~="bg-[#F05B4E]"],
   [class~="bg-[#f05c4e]"] {
-    background-color: var(--brand-seafoam) !important;
+    background-color: var(--brand-main) !important;
   }
   [class~="border-[#F05B4E]"],
   [class~="border-[#f05c4e]"] {
-    border-color: var(--brand-seafoam) !important;
+    border-color: var(--brand-main) !important;
   }
   [class~="hover:bg-[#F05B4E]"]:hover,
   [class~="hover:bg-[#f05c4e]"]:hover {
-    background-color: var(--brand-seafoam) !important;
+    background-color: var(--brand-main) !important;
   }
   [class~="hover:bg-[#2a3d7a]"]:hover {
     background-color: var(--brand-shadow) !important;
@@ -174,24 +174,24 @@
   }
 
   [style*="color: rgb(240, 91, 78)"] {
-    color: var(--brand-seafoam) !important;
+    color: var(--brand-main) !important;
   }
   [style*="background-color: rgb(240, 91, 78)"] {
-    background-color: var(--brand-seafoam) !important;
+    background-color: var(--brand-main) !important;
     color: var(--brand-navy) !important;
   }
   [style*="border-color: rgb(240, 91, 78)"] {
-    border-color: var(--brand-seafoam) !important;
+    border-color: var(--brand-main) !important;
   }
   [style*="color: rgb(240, 92, 78)"] {
-    color: var(--brand-seafoam) !important;
+    color: var(--brand-main) !important;
   }
   [style*="background-color: rgb(240, 92, 78)"] {
-    background-color: var(--brand-seafoam) !important;
+    background-color: var(--brand-main) !important;
     color: var(--brand-navy) !important;
   }
   [style*="border-color: rgb(240, 92, 78)"] {
-    border-color: var(--brand-seafoam) !important;
+    border-color: var(--brand-main) !important;
   }
 
   /* Bring legacy storefront literals into the new navy-and-coral system. */
@@ -224,6 +224,16 @@
   [class~="bg-[#A84D12]"] {
     background-color: var(--brand-main) !important;
   }
+[class~="bg-[#8B3A0F]"],
+[class~="bg-[#8b3a0f]"],
+[class~="bg-[#A84F13]"],
+[class~="bg-[#a84f13]"] {
+  background-color: var(--brand-main) !important;
+}
+[class~="text-[#8B3A0F]"],
+[class~="text-[#8b3a0f]"] {
+  color: var(--brand-main) !important;
+}
   [class~="border-[#e6c7a9]"],
   [class~="border-[#ead9c8]"],
   [class~="border-[#f0dfcf]"],
@@ -274,5 +284,416 @@
     .home-section-heading {
       margin-bottom: 0.75rem;
     }
+  }
+}
+
+@layer components {
+  .site-footer [class*="text-white"] {
+    color: var(--brand-navy) !important;
+  }
+
+  .footer-wood-bg[class*="text-white"],
+  .footer-wood-bg [class*="text-white"] {
+    color: var(--brand-navy) !important;
+  }
+
+  .site-footer .border-white,
+  .site-footer .border-white\/25,
+  .site-footer .border-white\/30 {
+    border-color: hsl(var(--border)) !important;
+  }
+
+  .cart-content-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    width: min(100%, 80rem);
+    margin-inline: auto;
+    padding: 1.25rem 1rem 1.5rem;
+  }
+
+  .cart-items-column,
+  .cart-checkout-column {
+    min-width: 0;
+  }
+
+  .cart-checkout-column {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    border-top: 1px solid hsl(var(--border));
+    padding-top: 1rem;
+  }
+
+  .cart-items-column > [class*="px-4"],
+  .cart-checkout-column > [class*="px-4"],
+  .cart-checkout-column > [class*="mx-4"] {
+    margin-inline: 0;
+  }
+
+  .cart-items-column > [class*="px-4"] {
+    padding-inline: 0;
+  }
+
+  .cart-checkout-column > [class*="px-4"] {
+    padding-inline: 0;
+  }
+
+  .cart-checkout-column > [class*="mx-4"] {
+    width: 100%;
+  }
+
+  .cart-checkout-column > section,
+  .cart-checkout-column > [class*="rounded-"] {
+    border-color: hsl(var(--border)) !important;
+    border-radius: 1rem;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 5%);
+  }
+
+  .product-details-card [class*="text-white"] {
+    color: hsl(var(--foreground)) !important;
+  }
+
+  .product-details-card [class*="text-white/"] {
+    color: hsl(var(--muted-foreground)) !important;
+  }
+
+  .product-details-card button[class*="bg-primary"],
+  .product-details-card [class*="bg-primary"] {
+    color: #fff !important;
+  }
+
+  .product-details-card [class*="bg-white"] {
+    background-color: #f3f6fa !important;
+  }
+
+  @media (min-width: 900px) {
+    .cart-content-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(330px, 390px);
+      align-items: start;
+      gap: 2rem;
+      padding: 1.5rem 2rem 2rem;
+    }
+
+    .cart-checkout-column {
+      position: sticky;
+      top: 0.75rem;
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    .cart-sticky-footer > div {
+      padding-right: 2rem;
+    }
+  }
+}
+
+/* Keep older storefront colors compatible while its components are migrated. */
+[class~="bg-[#fbf1e6]"],
+[class~="bg-[#fffaf5]"],
+[class~="bg-[#fffdfb]"],
+[class~="bg-[#fff8f0]"] {
+  background-color: #fff !important;
+}
+
+[class~="bg-[#fff7ed]"],
+[class~="bg-[#fff5e9]"],
+[class~="bg-[#ffedd9]"],
+[class~="bg-[#fff0df]"],
+[class~="bg-[#f6e7d5]"] {
+  background-color: #f1f4f8 !important;
+}
+
+.profile-theme {
+  min-height: 100vh;
+  color: hsl(var(--foreground));
+  font-family: var(--font-sans);
+  background: hsl(var(--background));
+}
+
+.profile-theme main {
+  color: hsl(var(--foreground));
+}
+
+.profile-sidebar {
+  position: sticky;
+  top: 6rem;
+  border-color: hsl(var(--border)) !important;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
+}
+
+.profile-nav-item {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  padding: 0.8rem 1rem;
+  color: #526174;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.profile-nav-item:hover {
+  background: #f3f5f8;
+  color: var(--brand-navy);
+}
+
+.profile-nav-item:focus-visible,
+.profile-logout-button:focus-visible {
+  outline: 3px solid rgb(239 99 81 / 30%);
+  outline-offset: 2px;
+}
+
+.profile-nav-item-active {
+  border-color: transparent;
+  background: var(--brand-navy);
+  box-shadow: none;
+  color: #fff;
+}
+
+.profile-nav-item-active:hover {
+  background: var(--brand-navy);
+  color: #fff;
+}
+
+.profile-nav-item > span:not(.profile-nav-count) {
+  flex: 1;
+}
+
+.profile-nav-label-short {
+  display: none;
+}
+
+.profile-nav-count {
+  display: inline-flex;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: rgb(239 99 81 / 12%);
+  color: var(--brand-main);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.profile-nav-item-active .profile-nav-count {
+  background: rgb(255 255 255 / 18%);
+  color: #fff;
+}
+
+.profile-logout-button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.8rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.75rem;
+  background: #fff;
+  padding: 0.8rem 1rem;
+  color: #526174;
+  font-weight: 600;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.profile-logout-button:hover {
+  background: #fff1ef;
+  color: var(--brand-main);
+}
+
+.profile-theme main h1,
+.profile-theme main h1.profile-heading {
+  color: var(--brand-navy) !important;
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.profile-theme main h2 {
+  color: var(--brand-navy);
+  font-size: clamp(1.1rem, 2vw, 1.4rem);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.profile-theme main .bg-white,
+.profile-theme .profile-dialog-card {
+  color: hsl(var(--foreground)) !important;
+  background: #fff !important;
+  border-color: hsl(var(--border)) !important;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
+}
+
+.profile-theme main .bg-slate-50,
+.profile-theme main .bg-slate-100,
+.profile-theme main .bg-slate-200,
+.profile-theme main .bg-primary\/10 {
+  color: hsl(var(--foreground)) !important;
+  background-color: #f4f6f9 !important;
+}
+
+.profile-theme main [class*="text-foreground"] {
+  color: hsl(var(--foreground)) !important;
+}
+
+.profile-theme main [class*="text-muted-foreground"],
+.profile-theme main [class*="text-slate-300"],
+.profile-theme main [class*="text-slate-600"],
+.profile-theme main [class*="text-slate-700"] {
+  color: hsl(var(--muted-foreground)) !important;
+}
+
+.profile-theme main [class*="border-border"],
+.profile-theme main [class*="border-slate-"],
+.profile-theme main .border-black {
+  border-color: hsl(var(--border)) !important;
+}
+
+[style*="background-color: rgb(123, 58, 20)"],
+[style*="background-color: rgb(139, 58, 15)"],
+[style*="background-color: rgb(155, 96, 59)"] {
+  background-color: var(--brand-navy) !important;
+}
+
+[style*="background-color: rgb(200, 101, 27)"],
+[style*="background-color: rgb(249, 115, 22)"] {
+  background-color: var(--brand-main) !important;
+}
+
+[style*="color: rgb(123, 58, 20)"],
+[style*="color: rgb(84, 40, 19)"],
+[style*="color: rgb(112, 69, 38)"] {
+  color: var(--brand-navy) !important;
+}
+
+.profile-theme main input:not([type="checkbox"]):not([type="radio"]),
+.profile-theme main textarea,
+.profile-theme main [role="combobox"] {
+  color: hsl(var(--foreground)) !important;
+  background-color: #fff !important;
+  border-color: hsl(var(--border)) !important;
+  border-radius: 0.7rem;
+}
+
+.profile-theme main input::placeholder,
+.profile-theme main textarea::placeholder {
+  color: #8b97a7 !important;
+}
+
+.profile-theme main input:focus,
+.profile-theme main textarea:focus,
+.profile-theme main [role="combobox"]:focus-visible {
+  border-color: var(--brand-main) !important;
+  box-shadow: 0 0 0 3px rgb(239 99 81 / 15%);
+  outline: none;
+}
+
+.profile-theme main input[type="date"] {
+  color-scheme: light;
+}
+
+.profile-theme main button[style*="background-color"],
+.profile-theme main button[class*="bg-primary"],
+.profile-theme main button[class*="bg-secondary"] {
+  font-weight: 600;
+}
+
+.profile-theme main button[class*="bg-primary"],
+.profile-theme main button[class*="bg-secondary"],
+.profile-theme main button[class*="bg-[#"],
+.profile-theme main .profile-nav-item-active {
+  color: #fff !important;
+}
+
+.profile-theme main img[alt=""],
+.profile-theme main img[alt="Wallet"],
+.profile-theme main img[alt="Search"],
+.profile-theme main img[alt="Edit"],
+.profile-theme main img[alt="Delete"] {
+  filter: none !important;
+}
+
+.profile-theme main [data-testid^="card-"] {
+  border-radius: 1rem;
+  border-color: hsl(var(--border)) !important;
+}
+
+.profile-dialog-card {
+  border-radius: 1.25rem;
+}
+
+.profile-dialog-card [class*="text-foreground"] {
+  color: hsl(var(--foreground)) !important;
+}
+
+.profile-dialog-card [class*="text-muted-foreground"] {
+  color: hsl(var(--muted-foreground)) !important;
+}
+
+.profile-dialog-card [class*="border-"] {
+  border-color: hsl(var(--border)) !important;
+}
+
+@media (max-width: 640px) {
+  .profile-sidebar {
+    position: static;
+  }
+
+  .profile-nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.7rem 0.35rem;
+    font-size: 0.72rem;
+    text-align: center;
+  }
+
+  .profile-nav-item > span:not(.profile-nav-count) {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .profile-nav-count {
+    position: absolute;
+    top: 0.2rem;
+    right: 0.2rem;
+    min-width: 1.2rem;
+    height: 1.2rem;
+    font-size: 0.62rem;
+  }
+
+  .profile-logout-button {
+    justify-content: center;
+    padding: 0.7rem;
+  }
+
+  .profile-theme main .bg-white {
+    border-radius: 1rem;
+  }
+}
+
+@media (max-width: 1023px) {
+  .profile-nav-label-wide {
+    display: none;
+  }
+
+  .profile-nav-label-short {
+    display: inline;
+  }
+}
+
+@media (max-width: 380px) {
+  .profile-theme main h1.profile-heading {
+    font-size: 1.45rem;
   }
 }
