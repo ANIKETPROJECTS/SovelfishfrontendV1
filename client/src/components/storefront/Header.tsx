@@ -19,14 +19,13 @@ import ordersNavIcon from "@assets/order_1796104417787.png";
 import accountNavIcon from "@assets/user_(3)_1796105716151.png";
 
 const cartImg = "/icons/cart.png";
-const userImg = "/icons/user.png";
 const locationImg = "/icons/location.png";
 
-function BottomNavigationIcon({ src }: { src: string }) {
+function NavigationIcon({ src, className = "h-5 w-5" }: { src: string; className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-block h-5 w-5 shrink-0 bg-current"
+      className={`inline-block shrink-0 bg-current ${className}`}
       style={{
         maskImage: `url("${src}")`,
         WebkitMaskImage: `url("${src}")`,
@@ -127,22 +126,50 @@ export function Header({
     <header className="footer-wood-bg sticky top-0 z-50 border-b border-slate-200 text-foreground shadow-sm">
       <div className="hidden border-b border-slate-100 bg-white md:block">
         <nav aria-label="Main navigation" className="mx-auto flex h-9 max-w-7xl items-center justify-center gap-5 overflow-x-auto px-4 text-xs font-semibold text-slate-600 sm:h-10 sm:gap-8 sm:text-sm">
-          <Link href="/" aria-current={currentPath === "/" ? "page" : undefined} className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/" ? "border-primary text-foreground" : "border-transparent hover:text-foreground"}`}>Home</Link>
+          <Link
+            href="/"
+            aria-current={currentPath === "/" ? "page" : undefined}
+            className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/" ? "border-primary text-primary" : "border-transparent hover:text-foreground"}`}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <NavigationIcon src={homeNavIcon} className="h-4 w-4" />
+              Home
+            </span>
+          </Link>
           <button
             type="button"
             onClick={() => setCategoryMenuOpen((open) => !open)}
             aria-haspopup="dialog"
             aria-expanded={categoryMenuOpen}
             aria-controls="category-menu-panel"
-            className="shrink-0 border-b-2 border-transparent py-2 transition-colors hover:text-foreground"
+            className={`shrink-0 border-b-2 py-2 transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "border-primary text-primary" : "border-transparent hover:text-foreground"}`}
             data-testid="button-categories"
           >
-            Categories
+            <span className="inline-flex items-center gap-1.5">
+              <NavigationIcon src={categoriesNavIcon} className="h-4 w-4" />
+              Categories
+            </span>
           </button>
           {customer && (
             <>
-              <Link href="/profile?tab=orders" className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "border-primary text-foreground" : "border-transparent hover:text-foreground"}`}>Orders</Link>
-              <Link href="/profile" className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "border-primary text-foreground" : "border-transparent hover:text-foreground"}`}>Account</Link>
+              <Link
+                href="/profile?tab=orders"
+                className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "border-primary text-primary" : "border-transparent hover:text-foreground"}`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <NavigationIcon src={ordersNavIcon} className="h-4 w-4" />
+                  Orders
+                </span>
+              </Link>
+              <Link
+                href="/profile"
+                className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "border-primary text-primary" : "border-transparent hover:text-foreground"}`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <NavigationIcon src={accountNavIcon} className="h-4 w-4" />
+                  Account
+                </span>
+              </Link>
             </>
           )}
         </nav>
@@ -224,7 +251,7 @@ export function Header({
               aria-label={customer ? "My Profile" : "Login"}
               data-testid="button-profile"
             >
-              <img src={userImg} alt="Profile" className={`header-theme-icon object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-6 sm:w-6" : "h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5"}`} />
+              <img src={accountNavIcon} alt="Profile" className={`header-theme-icon object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-6 sm:w-6" : "h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5"}`} />
             </Button>
           )}
 
@@ -307,7 +334,7 @@ export function Header({
           className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/" ? "text-primary" : "text-slate-500"}`}
           data-testid="mobile-nav-home"
         >
-          <BottomNavigationIcon src={homeNavIcon} />
+          <NavigationIcon src={homeNavIcon} />
           Home
         </Link>
         <button
@@ -319,7 +346,7 @@ export function Header({
           className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "text-primary" : "text-slate-500"}`}
           data-testid="mobile-nav-categories"
         >
-          <BottomNavigationIcon src={categoriesNavIcon} />
+          <NavigationIcon src={categoriesNavIcon} />
           Categories
         </button>
         <button
@@ -344,7 +371,7 @@ export function Header({
             className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "text-primary" : "text-slate-500"}`}
             data-testid="mobile-nav-orders"
           >
-            <BottomNavigationIcon src={ordersNavIcon} />
+            <NavigationIcon src={ordersNavIcon} />
             Orders
           </Link>
         )}
@@ -356,7 +383,7 @@ export function Header({
             className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "text-primary" : "text-slate-500"}`}
             data-testid="mobile-nav-account"
           >
-            <BottomNavigationIcon src={accountNavIcon} />
+            <NavigationIcon src={accountNavIcon} />
             Account
           </button>
         )}
