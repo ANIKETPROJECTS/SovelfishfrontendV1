@@ -46,28 +46,28 @@ export function FreshCatchReels() {
   return (
     <section
       aria-labelledby="fresh-catch-reels-title"
-      className="relative mb-5 font-sans"
+      className="relative mb-5 pt-4 font-sans sm:pt-6"
     >
       <h2
         id="fresh-catch-reels-title"
-        className="mb-5 text-center font-display text-2xl font-bold tracking-[-0.03em] text-[#7B3A14] sm:mb-6 sm:text-3xl"
+        className="mb-3 font-display text-lg font-bold tracking-tight text-foreground sm:mb-4 sm:text-2xl"
       >
         Today&apos;s Fresh Catch from FSX
       </h2>
 
       {isError ? (
-        <p className="rounded-xl border border-[#7B3A14]/20 bg-white/70 px-4 py-6 text-center text-sm font-medium text-[#7B3A14]">
+        <p className="rounded-xl border border-slate-200 bg-white px-4 py-5 text-sm font-medium text-foreground">
           Fresh catch videos are temporarily unavailable.
         </p>
       ) : (
-        <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        <div className="scrollbar-hide relative flex snap-x gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-4 sm:gap-4 sm:overflow-visible sm:pb-0">
           {reels.map((reel) => (
             <button
               key={reel.id}
               type="button"
               onClick={() => setActiveReel(reel)}
               aria-label={`Play ${reel.title} video`}
-              className="group relative aspect-[9/16] min-w-0 overflow-hidden rounded-2xl border-2 border-[#7B3A14] bg-[#d8c1a8] text-left transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a55e32] focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+              className="group relative aspect-[4/5] w-[136px] shrink-0 snap-start overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-left transition-transform duration-200 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-transparent sm:aspect-[9/16] sm:w-auto sm:rounded-2xl"
             >
               <video
                 src={reel.videoUrl}
@@ -98,15 +98,15 @@ export function FreshCatchReels() {
           if (!open) setActiveReel(null);
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-[1.5rem] border-[#ead9c7] bg-[#fffaf4] p-5 text-[#4f3021] sm:max-w-xl sm:p-7">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl border-slate-200 bg-white p-5 text-foreground sm:max-w-xl sm:p-7">
           <DialogHeader className="pr-8 text-left">
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#a16037]">
+            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
               Fresh Stock Xchange
             </p>
-            <DialogTitle className="text-xl font-semibold tracking-[-0.04em] text-[#4f3021] sm:text-2xl">
+            <DialogTitle className="text-xl font-semibold tracking-[-0.04em] text-foreground sm:text-2xl">
               {activeReel?.title ?? "Fresh Catch"}
             </DialogTitle>
-            <DialogDescription className="text-sm leading-relaxed text-[#795f4d]">
+            <DialogDescription className="text-sm leading-relaxed text-muted-foreground">
               Watch this Fresh Stock Xchange reel.
             </DialogDescription>
           </DialogHeader>

@@ -91,14 +91,13 @@ export function CategoryMenuDropdown({ open, onClose }: Props) {
   };
 
   return (
-    <div className="pointer-events-none absolute left-0 right-0 top-full z-[100] px-2 pt-2 sm:px-6 sm:pt-3">
+    <div className="pointer-events-none absolute left-0 right-0 top-full z-[100] px-2 pt-2 sm:px-6 sm:pt-3 max-sm:fixed max-sm:inset-x-3 max-sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-sm:top-[112px] max-sm:z-[100] max-sm:px-0 max-sm:pt-0">
       <section
         ref={ref}
         id="category-menu-panel"
         role="dialog"
         aria-label="Browse product categories"
-        className="pointer-events-auto mx-auto w-full max-w-[1120px] overflow-hidden rounded-2xl border border-slate-200 bg-[#1B324D] shadow-[0_24px_70px_rgba(15,23,42,.24)]"
-        style={{ maxHeight: "78vh" }}
+        className="pointer-events-auto mx-auto flex max-h-[78vh] w-full max-w-[1120px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-[#1B324D] shadow-[0_24px_70px_rgba(15,23,42,.24)] max-sm:h-full max-sm:max-h-full max-sm:rounded-2xl"
       >
         <div className="flex items-start justify-between gap-3 px-4 py-4 text-white sm:px-6 sm:py-5">
           <div>
@@ -122,14 +121,14 @@ export function CategoryMenuDropdown({ open, onClose }: Props) {
               onClick={onClose}
               aria-label="Close categories"
               title="Close categories"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/30 text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F0A458]"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/30 text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="max-h-[calc(78vh-100px)] overflow-y-auto bg-[#F7EBDD] px-3 pb-4 pt-1 sm:px-6 sm:pb-6">
+        <div className="max-h-[calc(78vh-100px)] overflow-y-auto bg-slate-50 px-3 pb-4 pt-1 sm:px-6 sm:pb-6 max-sm:min-h-0 max-sm:flex-1 max-sm:max-h-none">
           <div
             role="group"
             aria-label="Product categories"
@@ -138,7 +137,7 @@ export function CategoryMenuDropdown({ open, onClose }: Props) {
             <button
               type="button"
               onClick={() => handleCategoryClick("All")}
-              className="group flex min-h-[82px] flex-col items-center justify-center gap-1.5 rounded-xl border border-[#EAD3BB] bg-white px-2 py-2 text-center text-[#7B3A14] transition duration-200 hover:-translate-y-0.5 hover:border-[#C8651B] hover:shadow focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8651B] sm:min-h-[92px]"
+              className="group flex min-h-[82px] flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 py-2 text-center text-foreground transition duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-[92px]"
               data-testid="menu-category-all"
             >
               <img
@@ -147,7 +146,7 @@ export function CategoryMenuDropdown({ open, onClose }: Props) {
                 className="h-8 w-8 object-contain"
               />
               <span className="text-xs font-semibold sm:text-sm">All</span>
-              <span className="text-[10px] text-[#9D6B4A]">
+              <span className="text-[10px] text-muted-foreground">
                 {formatItemCount(storefrontProducts.reduce((count, product) => count + getProductOptionCount(product), 0))}
               </span>
             </button>
@@ -162,7 +161,7 @@ export function CategoryMenuDropdown({ open, onClose }: Props) {
                   key={category.id}
                   type="button"
                   onClick={() => handleCategoryClick(category.name)}
-                  className="group flex min-h-[82px] flex-col items-center justify-center gap-1.5 rounded-xl border border-[#EAD3BB] bg-white px-2 py-2 text-center text-[#7B3A14] transition duration-200 hover:-translate-y-0.5 hover:border-[#C8651B] hover:shadow focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8651B] sm:min-h-[92px]"
+                  className="group flex min-h-[82px] flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 py-2 text-center text-foreground transition duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-[92px]"
                   data-testid={`menu-category-${category.name.toLowerCase().replace(/\s+/g, "-")}`}
                 >
                   <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-white/90">
@@ -173,7 +172,7 @@ export function CategoryMenuDropdown({ open, onClose }: Props) {
                     />
                   </span>
                   <span className="line-clamp-1 text-xs font-semibold sm:text-sm">{category.name}</span>
-                  <span className="text-[10px] text-[#9D6B4A]">
+                  <span className="text-[10px] text-muted-foreground">
                     {formatItemCount(count)}
                   </span>
                 </button>

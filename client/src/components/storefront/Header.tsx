@@ -4,7 +4,7 @@ import { useCart } from "@/context/CartContext";
 import { useCustomer } from "@/context/CustomerContext";
 import { useHub } from "@/context/HubContext";
 import { Button } from "@/components/ui/button";
-import { MicOff } from "lucide-react";
+import { MicOff, Home as HomeIcon, LayoutGrid, ShoppingCart, ClipboardList, UserRound } from "lucide-react";
 import { CategoryMenuDropdown } from "@/components/storefront/CategoryMenu";
 import { OtpModal } from "@/components/storefront/OtpModal";
 import { LocationPicker } from "@/components/storefront/LocationPicker";
@@ -35,10 +35,10 @@ export function Header({
   onLogoClick?: () => void;
   initialSearchValue?: string;
 }) {
-  const { totalItems, setIsCartOpen } = useCart();
+  const { totalItems, isCartOpen, setIsCartOpen } = useCart();
   const { customer } = useCustomer();
   const { selectedSubHub, selectedSuperHub, openPicker } = useHub();
-  const [, navigate] = useLocation();
+  const [currentPath, navigate] = useLocation();
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [searchValue, setSearchValue] = useState(initialSearchValue ?? "");
   const [otpModalOpen, setOtpModalOpen] = useState(false);
@@ -86,6 +86,8 @@ export function Header({
     : selectedSuperHub
     ? selectedSuperHub.name
     : "Select Area";
+  const showMobileAccount = !TEMPORARY_GUEST_CHECKOUT_ENABLED || !!customer;
+  const mobileNavColumns = customer ? "grid-cols-5" : showMobileAccount ? "grid-cols-4" : "grid-cols-3";
 
   const handleProfileClick = () => {
     if (customer) {
@@ -100,9 +102,9 @@ export function Header({
   return (
     <>
     <header className="footer-wood-bg sticky top-0 z-50 border-b border-slate-200 text-foreground shadow-sm">
-      <div className="border-b border-slate-100 bg-white">
+      <div className="hidden border-b border-slate-100 bg-white md:block">
         <nav aria-label="Main navigation" className="mx-auto flex h-9 max-w-7xl items-center justify-center gap-5 overflow-x-auto px-4 text-xs font-semibold text-slate-600 sm:h-10 sm:gap-8 sm:text-sm">
-          <Link href="/" className="shrink-0 border-b-2 border-primary py-2 text-foreground">Home</Link>
+          <Link href="/" aria-current={currentPath === "/" ? "page" : undefined} className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/" ? "border-primary text-foreground" : "border-transparent hover:text-foreground"}`}>Home</Link>
           <button
             type="button"
             onClick={() => setCategoryMenuOpen((open) => !open)}
@@ -116,8 +118,8 @@ export function Header({
           </button>
           {customer && (
             <>
-              <Link href="/profile?tab=orders" className="shrink-0 border-b-2 border-transparent py-2 transition-colors hover:text-foreground">Orders</Link>
-              <Link href="/profile" className="shrink-0 border-b-2 border-transparent py-2 transition-colors hover:text-foreground">Account</Link>
+              <Link href="/profile?tab=orders" className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "border-primary text-foreground" : "border-transparent hover:text-foreground"}`}>Orders</Link>
+              <Link href="/profile" className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "border-primary text-foreground" : "border-transparent hover:text-foreground"}`}>Account</Link>
             </>
           )}
         </nav>
@@ -194,7 +196,7 @@ export function Header({
             <Button
               variant="ghost"
               size="icon"
-              className={`text-foreground hover:bg-slate-100 rounded-full relative ${compactMobileHeader ? "h-9 w-9 sm:h-11 sm:w-11" : "h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9"}`}
+              className={`hidden sm:flex text-foreground hover:bg-slate-100 rounded-full relative ${compactMobileHeader ? "h-9 w-9 sm:h-11 sm:w-11" : "h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9"}`}
               onClick={handleProfileClick}
               aria-label={customer ? "My Profile" : "Login"}
               data-testid="button-profile"
@@ -270,6 +272,73 @@ export function Header({
         </div>
       )}
     </header>
+
+    {!isCartOpen && (
+      <nav
+        className={`storefront-mobile-nav fixed inset-x-0 bottom-0 z-[80] grid ${mobileNavColumns} border-t border-slate-200 bg-white/95 px-2 pt-1 shadow-[0_-4px_18px_rgba(15,23,42,.08)] backdrop-blur md:hidden`}
+        aria-label="Mobile navigation"
+      >
+        <Link
+          href="/"
+          aria-current={currentPath === "/" ? "page" : undefined}
+          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/" ? "text-primary" : "text-slate-500"}`}
+          data-testid="mobile-nav-home"
+        >
+          <HomeIcon className="h-5 w-5" aria-hidden="true" />
+          Home
+        </Link>
+        <button
+          type="button"
+          onClick={() => setCategoryMenuOpen((open) => !open)}
+          aria-haspopup="dialog"
+          aria-expanded={categoryMenuOpen}
+          aria-controls="category-menu-panel"
+          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "text-primary" : "text-slate-500"}`}
+          data-testid="mobile-nav-categories"
+        >
+          <LayoutGrid className="h-5 w-5" aria-hidden="true" />
+          Categories
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsCartOpen(true)}
+          aria-label={`Open cart${totalItems ? ` with ${totalItems} items` : ""}`}
+          className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-500 transition-colors hover:text-primary"
+          data-testid="mobile-nav-cart"
+        >
+          <ShoppingCart className="h-5 w-5" aria-hidden="true" />
+          {totalItems > 0 && (
+            <span className="absolute right-[calc(50%-17px)] top-1 h-4 min-w-4 rounded-full bg-primary px-1 text-[9px] leading-4 text-white">
+              {totalItems}
+            </span>
+          )}
+          Cart
+        </button>
+        {customer && (
+          <Link
+            href="/profile?tab=orders"
+            aria-current={currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "page" : undefined}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "text-primary" : "text-slate-500"}`}
+            data-testid="mobile-nav-orders"
+          >
+            <ClipboardList className="h-5 w-5" aria-hidden="true" />
+            Orders
+          </Link>
+        )}
+        {showMobileAccount && (
+          <button
+            type="button"
+            onClick={handleProfileClick}
+            aria-current={currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "page" : undefined}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "text-primary" : "text-slate-500"}`}
+            data-testid="mobile-nav-account"
+          >
+            <UserRound className="h-5 w-5" aria-hidden="true" />
+            Account
+          </button>
+        )}
+      </nav>
+    )}
 
     {!TEMPORARY_GUEST_CHECKOUT_ENABLED && (
       <OtpModal open={otpModalOpen} onClose={() => setOtpModalOpen(false)} />

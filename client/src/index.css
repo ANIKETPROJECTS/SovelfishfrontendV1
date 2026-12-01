@@ -312,6 +312,16 @@
     padding: 1.25rem 1rem 1.5rem;
   }
 
+  .storefront-mobile-nav {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  @media (max-width: 767px) {
+    body:has(.storefront-mobile-nav) {
+      padding-bottom: calc(3.75rem + env(safe-area-inset-bottom));
+    }
+  }
+
   .cart-items-column,
   .cart-checkout-column {
     min-width: 0;

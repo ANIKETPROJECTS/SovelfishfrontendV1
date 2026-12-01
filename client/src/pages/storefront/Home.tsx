@@ -336,6 +336,7 @@ export default function Home() {
           <DemoCatalogPreview />
         ) : (
           <>
+        <FreshCatchReels />
         <section className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen bg-[#1B324D] text-white">
           <div className="mx-auto max-w-7xl px-4 pb-6 pt-7 sm:px-6 sm:pb-8 sm:pt-9 lg:px-8">
             <div className="flex items-end justify-between gap-4">
@@ -590,7 +591,6 @@ export default function Home() {
             </div>
           </section>
         )}
-        <FreshCatchReels />
           </>
         )}
       </main>
