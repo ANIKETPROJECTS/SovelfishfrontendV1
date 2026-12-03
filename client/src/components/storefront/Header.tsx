@@ -10,7 +10,6 @@ import { OtpModal } from "@/components/storefront/OtpModal";
 import { LocationPicker } from "@/components/storefront/LocationPicker";
 import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 
-import { FreshStockXchangeLogo } from "@/components/storefront/FreshStockXchangeLogo";
 import searchImg from "@assets/search-interface-symbol_1774706690468.png";
 import micImg from "@assets/mic_1778182669857.png";
 import homeNavIcon from "@assets/home_1796104349171.png";
@@ -183,19 +182,13 @@ export function Header({
         {/* Left: Logo */}
         <div className="flex items-center shrink-0">
           {onLogoClick ? (
-            <button onClick={onLogoClick} className="flex items-center gap-1.5 max-[380px]:gap-1 group focus:outline-none">
-              <span className={`flex shrink-0 items-center justify-center rounded-full bg-white ${compactMobileHeader ? "h-9 w-9 sm:h-12 sm:w-12" : "h-10 w-10 sm:h-12 sm:w-12 max-[380px]:h-9 max-[380px]:w-9"}`}>
-                <FreshStockXchangeLogo className="h-full w-full scale-[1.18]" />
-              </span>
+            <button onClick={onLogoClick} className="flex items-center group focus:outline-none">
               <span className={`whitespace-nowrap font-display font-bold leading-none text-foreground ${compactMobileHeader ? "text-[15px] tracking-tight sm:text-xl md:text-2xl" : "text-base tracking-tight sm:text-xl md:text-2xl max-[380px]:text-[14px]"}`}>
                 Fresh Stock Xchange
               </span>
             </button>
           ) : (
-            <Link href="/" className="flex items-center gap-1.5 max-[380px]:gap-1 group">
-              <span className={`flex shrink-0 items-center justify-center rounded-full bg-white ${compactMobileHeader ? "h-9 w-9 sm:h-12 sm:w-12" : "h-10 w-10 sm:h-12 sm:w-12 max-[380px]:h-9 max-[380px]:w-9"}`}>
-                <FreshStockXchangeLogo className="h-full w-full scale-[1.18]" />
-              </span>
+            <Link href="/" className="flex items-center group">
               <span className={`whitespace-nowrap font-display font-bold leading-none text-foreground ${compactMobileHeader ? "text-[15px] tracking-tight sm:text-xl md:text-2xl" : "text-base tracking-tight sm:text-xl md:text-2xl max-[380px]:text-[14px]"}`}>
                 Fresh Stock Xchange
               </span>

@@ -337,31 +337,34 @@ export default function Home() {
         ) : (
           <>
         <FreshCatchReels />
-        <section className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen bg-[#69D84F] text-foreground">
+        <section
+          className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen text-white"
+          style={{ backgroundColor: "#1B324D" }}
+        >
           <div className="mx-auto max-w-7xl px-4 pb-6 pt-7 sm:px-6 sm:pb-8 sm:pt-9 lg:px-8">
             <div className="flex items-end justify-between gap-4">
-              <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-[#1F3B28] sm:text-3xl">
+              <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl">
                 Always freshly packed.<br className="sm:hidden" /> Never frozen.
               </h1>
-              <span className="hidden rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-[#1F3B28] sm:inline-flex">
+              <span className="hidden rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white sm:inline-flex">
                 Fresh seafood, delivered
               </span>
             </div>
             <div className="mt-6 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#1F3B28] sm:text-base">Shop by category</h2>
-              <span className="text-xs font-semibold text-[#345D3B]">{storefrontCategoryNames.length} categories</span>
+              <h2 className="text-sm font-semibold text-white sm:text-base">Shop by category</h2>
+              <span className="text-xs font-semibold text-white/75">{storefrontCategoryNames.length} categories</span>
             </div>
             <div className="scrollbar-hide -mx-4 mt-3 flex gap-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:gap-5 sm:px-0">
               <button
                 type="button"
                 onClick={() => { setActiveCategory("All"); setSearchQuery(""); setView("category"); }}
-                className="flex w-[68px] shrink-0 flex-col items-center gap-1.5 text-center"
+                className="flex w-20 shrink-0 flex-col items-center gap-1.5 text-center sm:w-[92px]"
                 aria-label="Browse all categories"
               >
-                <span className="grid h-12 w-12 place-items-center rounded-full border-2 border-[#69D84F] bg-white text-[#2D6A42] shadow-sm sm:h-14 sm:w-14">
-                  <Fish className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" />
+                <span className="grid h-16 w-16 place-items-center rounded-full border-2 border-[#69D84F] bg-white text-[#2D6A42] shadow-sm sm:h-[76px] sm:w-[76px]">
+                  <Fish className="h-8 w-8 sm:h-9 sm:w-9" aria-hidden="true" />
                 </span>
-                <span className="text-[11px] font-semibold text-[#1F3B28]">All</span>
+                <span className="text-xs font-semibold text-white">All</span>
               </button>
               {storefrontCategoryNames.map((name) => {
                 const image = getCategoryImage(name);
@@ -370,17 +373,17 @@ export default function Home() {
                     key={name}
                     type="button"
                     onClick={() => handleCategoryClick(name)}
-                    className="flex w-[68px] shrink-0 flex-col items-center gap-1.5 text-center"
+                    className="flex w-20 shrink-0 flex-col items-center gap-1.5 text-center sm:w-[92px]"
                     aria-label={`Browse ${name}`}
                   >
-                    <span className="grid h-12 w-12 place-items-center overflow-hidden rounded-full border border-[#A8E69C] bg-white shadow-sm sm:h-14 sm:w-14">
+                    <span className="grid h-16 w-16 place-items-center overflow-hidden rounded-full border border-[#A8E69C] bg-white shadow-sm sm:h-[76px] sm:w-[76px]">
                       {image ? (
                         <img src={image} alt="" loading="lazy" className="h-full w-full object-cover" />
                       ) : (
-                        <Fish className="h-6 w-6 text-[#1B324D]" aria-hidden="true" />
+                        <Fish className="h-8 w-8 text-[#1B324D] sm:h-9 sm:w-9" aria-hidden="true" />
                       )}
                     </span>
-                    <span className="max-w-full truncate text-[11px] font-medium text-[#1F3B28]">{name}</span>
+                    <span className="max-w-full truncate text-xs font-medium text-white">{name}</span>
                   </button>
                 );
               })}
