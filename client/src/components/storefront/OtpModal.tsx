@@ -211,7 +211,7 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
 
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        className="flex w-[calc(100vw-1.5rem)] max-w-[460px] max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-y-auto rounded-[28px] border border-[#d7b18d] bg-[#fbf1e6] p-0 font-sans text-[#542813] shadow-2xl [&>button]:right-4 [&>button]:top-4 [&>button]:z-20 [&>button]:h-9 [&>button]:w-9 [&>button]:bg-white/15 [&>button]:text-white [&>button]:shadow-none [&>button]:hover:bg-white/25"
+        className="flex w-[calc(100vw-1.5rem)] max-w-[460px] max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-y-auto rounded-[28px] border border-[#d7b18d] bg-[#fbf1e6] p-0 font-sans text-[#542813] shadow-2xl [&>button]:right-4 [&>button]:top-4 [&>button]:z-20 [&>button]:h-9 [&>button]:w-9 [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:shadow-none [&>button]:hover:bg-primary/90"
         data-testid="auth-sheet"
       >
         <DialogHeader className="footer-wood-bg shrink-0 px-5 py-5 pr-16 text-left sm:px-7 sm:py-6">

@@ -1946,7 +1946,7 @@ export function CartDrawer() {
   return (
     <>
       <Sheet open={isCartOpen} onOpenChange={handleClose}>
-        <SheetContent className={`!w-screen !max-w-none sm:!max-w-none flex flex-col h-full bg-white text-foreground border-0 p-0 overflow-hidden font-sans [&>button]:text-foreground [&>button]:right-4 [&>button]:top-3 [&>button]:opacity-100 [&>button]:rounded-full [&>button]:bg-slate-100 [&>button]:hover:bg-slate-200 ${isSuccess ? "[&>button]:hidden" : ""}`}>
+        <SheetContent className={`!w-screen !max-w-none sm:!max-w-none flex flex-col h-full bg-white text-foreground border-0 p-0 overflow-hidden font-sans [&>button]:right-4 [&>button]:top-3 [&>button]:opacity-100 [&>button]:rounded-full ${isSuccess ? "[&>button]:hidden" : ""}`}>
           {isSuccess ? (
             <div className="relative flex flex-col items-center justify-start h-full p-6 text-center overflow-hidden">
               <div className="pointer-events-none absolute inset-0 z-0">
