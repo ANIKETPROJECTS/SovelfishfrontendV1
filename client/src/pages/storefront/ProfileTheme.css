@@ -514,6 +514,18 @@
   display: flex !important;
 }
 
+.profile-theme > main {
+  padding-bottom: 1rem !important;
+}
+
+.profile-theme > .site-footer {
+  margin-top: 0 !important;
+}
+
+.profile-theme > .site-footer > div {
+  padding-top: 1.25rem !important;
+}
+
 @media (min-width: 1024px) {
   .profile-sidebar .profile-logout-desktop {
     display: flex !important;

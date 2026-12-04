@@ -180,7 +180,7 @@ export function LocationPicker() {
 
         <div className="mb-4 space-y-2">
           <label htmlFor="initial-location-select" className="text-sm font-semibold text-[#1B324D]">
-            Delivery area *
+            Location *
           </label>
           {!isHubReady || isCityAreasLoading ? (
             <div className="flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 text-sm text-[#1B324D]">
@@ -208,7 +208,7 @@ export function LocationPicker() {
               value={locationName}
               options={cityAreas}
               onValueChange={handleLocationChange}
-              placeholder="Choose your delivery area"
+              placeholder="Choose your location"
               searchPlaceholder="Search locations..."
               className="h-12 rounded-lg border-slate-200 text-base font-medium text-[#1B324D] hover:bg-slate-50 focus-visible:ring-[#1B324D]"
               popoverClassName="!z-[400]"
