@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, MapPin, X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { useHub } from "@/context/HubContext";
 import { useCityArea } from "@/context/CityAreaContext";
 import { useCustomer } from "@/context/CustomerContext";
@@ -112,8 +112,8 @@ export function LocationPicker() {
         role="status"
         aria-live="polite"
       >
-        <div className="flex items-center gap-3 rounded-2xl border border-[#EAD9C7] bg-white px-5 py-4 text-sm text-[#7B3A14] shadow-2xl">
-          <Loader2 className="h-5 w-5 animate-spin text-[#C8651B]" />
+        <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 text-sm text-[#1B324D] shadow-2xl">
+          <Loader2 className="h-5 w-5 animate-spin text-[#1B324D]" />
           Checking your saved delivery location…
         </div>
       </div>
@@ -155,47 +155,36 @@ export function LocationPicker() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="location-picker-title"
-        className="relative w-full max-w-md overflow-visible rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+        className="relative w-full max-w-[970px] overflow-visible rounded-xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-6"
       >
         {!isPickerRequired && (
           <button
             type="button"
             onClick={handleClose}
             aria-label="Close location picker"
-            className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-foreground"
-            data-testid="button-skip-location"
+            className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-[#1B324D] transition-colors hover:bg-slate-100"
+            data-testid="button-close-location"
           >
             <X className="h-5 w-5" />
           </button>
         )}
 
-        <div className="mb-4 flex justify-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-100">
-            <MapPin className="h-12 w-12 text-[#1B324D]" aria-hidden="true" />
-          </div>
-        </div>
-
-        <div className="mb-5 text-center">
-          <h2 id="location-picker-title" className="mb-1 font-display text-2xl font-bold tracking-[-0.03em] text-foreground sm:text-3xl">
-            Select your location
+        <div className="mb-5 pr-8 text-left">
+          <h2 id="location-picker-title" className="mb-1 font-display text-xl font-bold tracking-[-0.03em] text-[#1B324D] sm:text-2xl">
+            Check Delivery Availability
           </h2>
-          <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Choose your area to see local availability and prices.
+          <p className="text-sm leading-relaxed text-[#1B324D]/75">
+            Choose your delivery area to see local availability and prices.
           </p>
-          {selectedSubHub?.name && (
-            <p className="mt-1 text-xs font-medium text-muted-foreground">
-              Delivery locations near {selectedSubHub.name}
-            </p>
-          )}
         </div>
 
-        <div className="mb-5 space-y-2">
-          <label htmlFor="initial-location-select" className="text-sm font-semibold text-foreground">
-            Location *
+        <div className="mb-4 space-y-2">
+          <label htmlFor="initial-location-select" className="text-sm font-semibold text-[#1B324D]">
+            Delivery area *
           </label>
           {!isHubReady || isCityAreasLoading ? (
-            <div className="flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
+            <div className="flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 text-sm text-[#1B324D]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#1B324D]" />
               Loading available locations…
             </div>
           ) : cityAreasError ? (
@@ -219,24 +208,36 @@ export function LocationPicker() {
               value={locationName}
               options={cityAreas}
               onValueChange={handleLocationChange}
-              placeholder="Choose your location"
+              placeholder="Choose your delivery area"
               searchPlaceholder="Search locations..."
-              className="h-12 rounded-xl border-slate-200 text-base font-medium text-foreground hover:bg-slate-50 focus-visible:ring-primary"
+              className="h-12 rounded-lg border-slate-200 text-base font-medium text-[#1B324D] hover:bg-slate-50 focus-visible:ring-[#1B324D]"
               popoverClassName="!z-[400]"
               testId="select-initial-location"
             />
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={handleContinue}
-          disabled={!canContinue}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-base font-bold tracking-wide text-white transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
-          data-testid="button-confirm-location"
-        >
-          Continue
-        </button>
+        <div className="flex gap-2">
+          {!isPickerRequired && (
+            <button
+              type="button"
+              onClick={handleClose}
+              className="flex h-10 flex-1 items-center justify-center rounded-md border border-[#1B324D] bg-white px-4 text-sm font-semibold text-[#1B324D] transition-colors hover:bg-slate-50"
+              data-testid="button-skip-location"
+            >
+              Skip
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleContinue}
+            disabled={!canContinue}
+            className="flex h-10 flex-1 items-center justify-center rounded-md bg-[#1B324D] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#14263B] disabled:cursor-not-allowed disabled:opacity-100"
+            data-testid="button-confirm-location"
+          >
+            Check
+          </button>
+        </div>
       </section>
     </div>
   );

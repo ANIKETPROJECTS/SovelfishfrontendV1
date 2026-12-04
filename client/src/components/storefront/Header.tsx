@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { Link, useLocation } from "wouter";
+import { motion } from "framer-motion";
 import { useCart } from "@/context/CartContext";
 import { useCustomer } from "@/context/CustomerContext";
 import { useHub } from "@/context/HubContext";
@@ -38,6 +39,21 @@ function NavigationIcon({ src, className = "h-5 w-5" }: { src: string; className
       }}
     />
   );
+}
+
+function DesktopNavigationIndicator() {
+  return (
+    <motion.span
+      layoutId="desktop-navigation-indicator"
+      className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-[#1B324D]"
+      transition={{ type: "spring", stiffness: 440, damping: 36 }}
+      aria-hidden="true"
+    />
+  );
+}
+
+function desktopNavItemClass(active: boolean) {
+  return `relative flex h-full shrink-0 items-center px-1.5 transition-colors ${active ? "font-bold text-[#1B324D]" : "font-semibold text-[#1B324D]/75 hover:text-[#1B324D]"}`;
 }
 
 export function Header({
@@ -109,6 +125,10 @@ export function Header({
     : selectedSuperHub
     ? selectedSuperHub.name
     : "Select Area");
+  const homeNavActive = currentPath === "/";
+  const categoriesNavActive = categoryMenuOpen || currentPath.startsWith("/category/");
+  const ordersNavActive = currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders";
+  const accountNavActive = currentPath === "/profile" && !ordersNavActive;
   const showMobileAccount = !TEMPORARY_GUEST_CHECKOUT_ENABLED || !!customer;
   const mobileNavColumns = customer ? "grid-cols-5" : showMobileAccount ? "grid-cols-4" : "grid-cols-3";
 
@@ -131,16 +151,13 @@ export function Header({
     <>
     <header className="footer-wood-bg sticky top-0 z-50 border-b border-slate-200 text-foreground shadow-sm">
       <div className="hidden border-b border-slate-100 bg-white md:block">
-        <nav aria-label="Main navigation" className="mx-auto flex h-9 max-w-7xl items-center justify-center gap-5 overflow-x-auto px-4 text-base font-semibold text-[#1B324D] sm:h-10 sm:gap-8">
-          <Link
-            href="/"
-            aria-current={currentPath === "/" ? "page" : undefined}
-            className={`shrink-0 border-b-2 py-1 sm:py-1.5 transition-colors ${currentPath === "/" ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
-          >
+        <nav aria-label="Main navigation" className="mx-auto flex h-9 max-w-7xl items-center justify-center gap-5 overflow-x-auto px-4 text-base font-semibold sm:h-10 sm:gap-8">
+          <Link href="/" aria-current={homeNavActive ? "page" : undefined} className={desktopNavItemClass(homeNavActive)}>
             <span className="inline-flex items-center gap-1.5">
               <NavigationIcon src={homeNavIcon} className="h-5 w-5" />
               Home
             </span>
+            {homeNavActive && <DesktopNavigationIndicator />}
           </Link>
           <button
             type="button"
@@ -148,33 +165,30 @@ export function Header({
             aria-haspopup="dialog"
             aria-expanded={categoryMenuOpen}
             aria-controls="category-menu-panel"
-            className={`shrink-0 border-b-2 py-1 sm:py-1.5 transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
+            className={desktopNavItemClass(categoriesNavActive)}
             data-testid="button-categories"
           >
             <span className="inline-flex items-center gap-1.5">
               <NavigationIcon src={categoriesNavIcon} className="h-5 w-5" />
               Categories
             </span>
+            {categoriesNavActive && <DesktopNavigationIndicator />}
           </button>
           {customer && (
             <>
-              <Link
-                href="/profile?tab=orders"
-                className={`shrink-0 border-b-2 py-1 sm:py-1.5 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
-              >
+              <Link href="/profile?tab=orders" aria-current={ordersNavActive ? "page" : undefined} className={desktopNavItemClass(ordersNavActive)}>
                 <span className="inline-flex items-center gap-1.5">
                   <NavigationIcon src={ordersNavIcon} className="h-5 w-5" />
                   Orders
                 </span>
+                {ordersNavActive && <DesktopNavigationIndicator />}
               </Link>
-              <Link
-                href="/profile"
-                className={`shrink-0 border-b-2 py-1 sm:py-1.5 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
-              >
+              <Link href="/profile" aria-current={accountNavActive ? "page" : undefined} className={desktopNavItemClass(accountNavActive)}>
                 <span className="inline-flex items-center gap-1.5">
                   <NavigationIcon src={accountNavIcon} className="h-5 w-5" />
                   Account
                 </span>
+                {accountNavActive && <DesktopNavigationIndicator />}
               </Link>
             </>
           )}
