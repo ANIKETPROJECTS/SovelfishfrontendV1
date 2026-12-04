@@ -1259,7 +1259,7 @@ export default function Profile() {
             <button
               type="button"
               onClick={() => setLogoutConfirmOpen(true)}
-              className="profile-logout-button hidden lg:flex"
+              className="profile-logout-button profile-logout-desktop"
               data-testid="button-logout"
             >
               <LogOut className="h-5 w-5" aria-hidden="true" />
@@ -1602,7 +1602,7 @@ export default function Profile() {
             <button
               type="button"
               onClick={() => setLogoutConfirmOpen(true)}
-              className="profile-logout-button justify-center lg:hidden"
+              className="profile-logout-button profile-logout-mobile justify-center"
               data-testid="button-logout-mobile"
             >
               <LogOut className="h-5 w-5" aria-hidden="true" />

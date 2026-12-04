@@ -505,3 +505,21 @@
     position: static;
   }
 }
+
+.profile-sidebar .profile-logout-desktop {
+  display: none !important;
+}
+
+.profile-logout-mobile {
+  display: flex !important;
+}
+
+@media (min-width: 1024px) {
+  .profile-sidebar .profile-logout-desktop {
+    display: flex !important;
+  }
+
+  .profile-logout-mobile {
+    display: none !important;
+  }
+}
