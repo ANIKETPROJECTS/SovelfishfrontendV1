@@ -69,7 +69,7 @@ export function SearchableCityAreaSelect({
         <Command>
           <CommandInput placeholder={searchPlaceholder} className="h-10" />
           <CommandList
-            className="max-h-[112px] overflow-y-scroll overflow-x-hidden [scrollbar-color:#C8651B_#F3F4F6] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#C8651B] [&::-webkit-scrollbar-track]:bg-[#F3F4F6]"
+            className="max-h-[180px] overflow-y-scroll overflow-x-hidden [scrollbar-color:#C8651B_#F3F4F6] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#C8651B] [&::-webkit-scrollbar-track]:bg-[#F3F4F6]"
           >
             <CommandEmpty>No areas found.</CommandEmpty>
             {options.map((option) => (
