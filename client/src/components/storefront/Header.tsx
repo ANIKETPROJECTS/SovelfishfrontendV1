@@ -3,8 +3,9 @@ import { Link, useLocation } from "wouter";
 import { useCart } from "@/context/CartContext";
 import { useCustomer } from "@/context/CustomerContext";
 import { useHub } from "@/context/HubContext";
+import { useCityArea } from "@/context/CityAreaContext";
 import { Button } from "@/components/ui/button";
-import { MicOff, ShoppingCart } from "lucide-react";
+import { MicOff } from "lucide-react";
 import { CategoryMenuDropdown } from "@/components/storefront/CategoryMenu";
 import { OtpModal } from "@/components/storefront/OtpModal";
 import { LocationPicker } from "@/components/storefront/LocationPicker";
@@ -59,6 +60,7 @@ export function Header({
   const { totalItems, isCartOpen, setIsCartOpen } = useCart();
   const { customer } = useCustomer();
   const { selectedSubHub, selectedSuperHub, openPicker } = useHub();
+  const { selectedCityArea } = useCityArea();
   const [currentPath, navigate] = useLocation();
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [searchValue, setSearchValue] = useState(initialSearchValue ?? "");
@@ -102,11 +104,11 @@ export function Header({
     recognition.start();
   }, [isListening, onSearch]);
 
-  const locationLabel = selectedSubHub
+  const locationLabel = selectedCityArea?.name || (selectedSubHub
     ? selectedSubHub.name
     : selectedSuperHub
     ? selectedSuperHub.name
-    : "Select Area";
+    : "Select Area");
   const showMobileAccount = !TEMPORARY_GUEST_CHECKOUT_ENABLED || !!customer;
   const mobileNavColumns = customer ? "grid-cols-5" : showMobileAccount ? "grid-cols-4" : "grid-cols-3";
 
@@ -129,14 +131,14 @@ export function Header({
     <>
     <header className="footer-wood-bg sticky top-0 z-50 border-b border-slate-200 text-foreground shadow-sm">
       <div className="hidden border-b border-slate-100 bg-white md:block">
-        <nav aria-label="Main navigation" className="mx-auto flex h-9 max-w-7xl items-center justify-center gap-5 overflow-x-auto px-4 text-xs font-semibold text-[#1B324D] sm:h-10 sm:gap-8 sm:text-sm">
+        <nav aria-label="Main navigation" className="mx-auto flex h-9 max-w-7xl items-center justify-center gap-5 overflow-x-auto px-4 text-base font-semibold text-[#1B324D] sm:h-10 sm:gap-8">
           <Link
             href="/"
             aria-current={currentPath === "/" ? "page" : undefined}
-            className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/" ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
+            className={`shrink-0 border-b-2 py-1 sm:py-1.5 transition-colors ${currentPath === "/" ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
           >
             <span className="inline-flex items-center gap-1.5">
-              <NavigationIcon src={homeNavIcon} className="h-4 w-4" />
+              <NavigationIcon src={homeNavIcon} className="h-5 w-5" />
               Home
             </span>
           </Link>
@@ -146,11 +148,11 @@ export function Header({
             aria-haspopup="dialog"
             aria-expanded={categoryMenuOpen}
             aria-controls="category-menu-panel"
-            className={`shrink-0 border-b-2 py-2 transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
+            className={`shrink-0 border-b-2 py-1 sm:py-1.5 transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
             data-testid="button-categories"
           >
             <span className="inline-flex items-center gap-1.5">
-              <NavigationIcon src={categoriesNavIcon} className="h-4 w-4" />
+              <NavigationIcon src={categoriesNavIcon} className="h-5 w-5" />
               Categories
             </span>
           </button>
@@ -158,19 +160,19 @@ export function Header({
             <>
               <Link
                 href="/profile?tab=orders"
-                className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
+                className={`shrink-0 border-b-2 py-1 sm:py-1.5 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <NavigationIcon src={ordersNavIcon} className="h-4 w-4" />
+                  <NavigationIcon src={ordersNavIcon} className="h-5 w-5" />
                   Orders
                 </span>
               </Link>
               <Link
                 href="/profile"
-                className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
+                className={`shrink-0 border-b-2 py-1 sm:py-1.5 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <NavigationIcon src={accountNavIcon} className="h-4 w-4" />
+                  <NavigationIcon src={accountNavIcon} className="h-5 w-5" />
                   Account
                 </span>
               </Link>
@@ -272,13 +274,13 @@ export function Header({
           {/* Location */}
           <button
             onClick={openPicker}
-          className={`flex items-center gap-1.5 border-l border-slate-200 text-left hover:text-[#1B324D] transition-colors ${compactMobileHeader ? "ml-0 pl-1.5 sm:ml-0.5 sm:pl-2" : "ml-0.5 pl-2 max-[380px]:pl-1.5"}`}
+            className={`flex items-center gap-1.5 border-l border-slate-200 text-left text-[#1B324D] hover:text-[#1B324D] transition-colors ${compactMobileHeader ? "ml-0 pl-1.5 sm:ml-0.5 sm:pl-2" : "ml-0.5 pl-2 max-[380px]:pl-1.5"}`}
             data-testid="button-location-picker"
             aria-label="Check delivery area"
           >
-            <NavigationIcon src={locationImg} className={`header-theme-icon flex-shrink-0 opacity-80 ${compactMobileHeader ? "h-5 w-5 sm:h-6 sm:w-6" : "h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5"}`} />
+            <NavigationIcon src={locationImg} className={`header-theme-icon flex-shrink-0 ${compactMobileHeader ? "h-5 w-5 sm:h-6 sm:w-6" : "h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5"}`} />
             <span className="hidden max-w-32 truncate text-xs font-semibold leading-tight sm:block">
-              <span className="block text-[10px] font-medium text-muted-foreground">Deliver to</span>
+              <span className="block text-[10px] font-medium text-[#1B324D]">Deliver to</span>
               {locationLabel}
             </span>
           </button>
@@ -355,7 +357,7 @@ export function Header({
           className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[#1B324D]/65 transition-colors hover:text-[#1B324D]"
           data-testid="mobile-nav-cart"
         >
-          <ShoppingCart className="h-5 w-5" aria-hidden="true" />
+          <NavigationIcon src={cartImg} className="h-5 w-5" />
           {totalItems > 0 && (
             <span className="absolute right-[calc(50%-17px)] top-1 h-4 min-w-4 rounded-full bg-primary px-1 text-[9px] leading-4 text-white">
               {totalItems}

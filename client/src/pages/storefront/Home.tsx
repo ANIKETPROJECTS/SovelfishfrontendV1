@@ -352,7 +352,6 @@ export default function Home() {
             </div>
             <div className="mt-6 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-white sm:text-base">Shop by category</h2>
-              <span className="text-xs font-semibold text-white/75">{storefrontCategoryNames.length} categories</span>
             </div>
             <div className="scrollbar-hide -mx-4 mt-3 flex gap-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:gap-5 sm:px-0">
               <button

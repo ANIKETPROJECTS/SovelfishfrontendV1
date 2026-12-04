@@ -92,10 +92,10 @@ const emptyAddress: EmptyAddress = {
 };
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; icon: React.ReactNode; bgColor?: string }> = {
-  pending:          { label: "Order Placed",      color: "text-white border-transparent", icon: null, bgColor: "#F97316" },
-  confirmed:        { label: "Confirmed",          color: "text-white border-transparent", icon: null, bgColor: "#364F9F" },
-  out_for_delivery: { label: "Out for Delivery",   color: "text-white border-transparent", icon: null, bgColor: "#F97316" },
-  delivered:        { label: "Delivered",          color: "text-white border-transparent", icon: null, bgColor: "#22C55E" },
+  pending:          { label: "Order Placed",      color: "text-white border-transparent", icon: null, bgColor: "#1B324D" },
+  confirmed:        { label: "Confirmed",          color: "text-white border-transparent", icon: null, bgColor: "#1B324D" },
+  out_for_delivery: { label: "Out for Delivery",   color: "text-white border-transparent", icon: null, bgColor: "#1B324D" },
+  delivered:        { label: "Delivered",          color: "text-white border-transparent", icon: null, bgColor: "#1B324D" },
   cancelled:        { label: "Cancelled",          color: "text-white border-transparent", icon: null, bgColor: "#EF4444" },
 };
 
@@ -201,9 +201,7 @@ const TRACK_STEPS = [
   { status: "out_for_delivery", label: "Out for Delivery",  desc: "Your order is on the way",         img: trackDeliveryImg },
   { status: "delivered",        label: "Delivered",          desc: "Order delivered successfully",     img: trackDeliveredImg },
 ];
-const BRAND_RED_FILTER = "brightness(0) saturate(100%) invert(42%) sepia(73%) saturate(1700%) hue-rotate(349deg) brightness(92%) contrast(94%)";
-const BRAND_BLUE_FILTER = "brightness(0) saturate(100%) sepia(100%) saturate(1250%) hue-rotate(350deg) brightness(62%) contrast(95%)";
-const BRAND_ORANGE_FILTER = "brightness(0) saturate(100%) invert(66%) sepia(56%) saturate(1240%) hue-rotate(345deg) brightness(103%) contrast(96%)";
+const BRAND_NAVY_FILTER = "brightness(0) saturate(100%) invert(14%) sepia(26%) saturate(1320%) hue-rotate(176deg) brightness(92%) contrast(94%)";
 const TRACK_STATUS_ORDER = ["pending", "confirmed", "out_for_delivery", "delivered"];
 
 function TrackOrderModal({ order, onClose }: { order: OrderRequest; onClose: () => void }) {
@@ -262,7 +260,7 @@ function TrackOrderModal({ order, onClose }: { order: OrderRequest; onClose: () 
                           <div
                             className="w-7 h-7 animate-pulse"
                             style={{
-                              backgroundColor: "#F97316",
+                              backgroundColor: "#1B324D",
                               maskImage: `url(${step.img})`,
                               maskSize: "contain",
                               maskRepeat: "no-repeat",
@@ -274,12 +272,12 @@ function TrackOrderModal({ order, onClose }: { order: OrderRequest; onClose: () 
                             }}
                           />
                         ) : (
-                          <img src={step.img} alt="" className="w-7 h-7 object-contain" style={{ filter: BRAND_BLUE_FILTER }} />
+                          <img src={step.img} alt="" className="w-7 h-7 object-contain" style={{ filter: BRAND_NAVY_FILTER }} />
                         )}
                         {isCurrent && step.status !== "delivered" && (
                           <>
-                            <span className="absolute inset-0 rounded-full ring-2 ring-orange-400/50" />
-                            <span className="absolute inset-0 rounded-full ring-4 ring-orange-400/30 animate-ping" />
+                            <span className="absolute inset-0 rounded-full ring-2 ring-[#1B324D]/50" />
+                            <span className="absolute inset-0 rounded-full ring-4 ring-[#1B324D]/25 animate-ping" />
                           </>
                         )}
                       </div>
@@ -565,15 +563,20 @@ function OrderCard({ order, productImageMap }: { order: OrderRequest; productIma
       </div>
 
       <div className="px-4 pb-1 flex items-start gap-2">
-        <img src={headerLocationImg} alt="" className="w-3.5 h-3.5 object-contain mt-0.5 shrink-0" />
+        <img
+          src={headerLocationImg}
+          alt=""
+          className="mt-0.5 h-3.5 w-3.5 shrink-0 object-contain"
+          style={{ filter: BRAND_NAVY_FILTER }}
+        />
         <p className="text-xs text-muted-foreground leading-relaxed">{order.address}, {order.deliveryArea}</p>
       </div>
       {order.voiceNoteId && (
         <div
-          className="mx-4 mt-2 mb-3 rounded-xl border border-[#7B3A14]/20 bg-[#FFF7ED] px-3 py-2"
+          className="mx-4 mt-2 mb-3 rounded-xl border border-[#DCE3EB] bg-[#F3F6FA] px-3 py-2"
           data-testid={`order-voice-note-${order.id}`}
         >
-          <p className="mb-1 text-xs font-semibold text-[#7B3A14]">Voice note</p>
+          <p className="mb-1 text-xs font-semibold text-[#1B324D]">Voice note</p>
           <audio
             controls
             preload="none"
@@ -587,11 +590,11 @@ function OrderCard({ order, productImageMap }: { order: OrderRequest; productIma
       )}
       {scheduledDeliveryDate && (
         <div
-          className="mx-4 mt-2 mb-3 flex items-center justify-between gap-3 rounded-xl border border-[#7B3A14]/20 bg-[#FFF7ED] px-3 py-2"
+          className="mx-4 mt-2 mb-3 flex items-center justify-between gap-3 rounded-xl border border-[#DCE3EB] bg-[#F3F6FA] px-3 py-2"
           data-testid={`order-delivery-date-${order.id}`}
         >
-          <span className="text-xs font-semibold text-[#7B3A14]">Delivery date</span>
-          <span className="text-sm font-bold text-[#7B3A14] text-right">{scheduledDeliveryDate}</span>
+          <span className="text-xs font-semibold text-[#1B324D]">Delivery date</span>
+          <span className="text-right text-sm font-bold text-[#1B324D]">{scheduledDeliveryDate}</span>
         </div>
       )}
       {order.timeslotLabel && (
@@ -618,7 +621,7 @@ function OrderCard({ order, productImageMap }: { order: OrderRequest; productIma
                       <div
                         className="w-7 h-7 animate-pulse"
                         style={{
-                          backgroundColor: "#F97316",
+                          backgroundColor: "#1B324D",
                           maskImage: `url(${step.img})`,
                           maskSize: "contain",
                           maskRepeat: "no-repeat",
@@ -630,12 +633,12 @@ function OrderCard({ order, productImageMap }: { order: OrderRequest; productIma
                         }}
                       />
                     ) : (
-                      <img src={step.img} alt="" className="w-7 h-7 object-contain" style={{ filter: BRAND_BLUE_FILTER }} />
+                      <img src={step.img} alt="" className="w-7 h-7 object-contain" style={{ filter: BRAND_NAVY_FILTER }} />
                     )}
                     {isCurrent && step.status !== "delivered" && (
                       <>
-                        <span className="absolute inset-0 rounded-full ring-2 ring-orange-400/50" />
-                        <span className="absolute inset-0 rounded-full ring-4 ring-orange-400/30 animate-ping" />
+                        <span className="absolute inset-0 rounded-full ring-2 ring-[#1B324D]/50" />
+                        <span className="absolute inset-0 rounded-full ring-4 ring-[#1B324D]/25 animate-ping" />
                       </>
                     )}
                   </div>
@@ -667,7 +670,7 @@ function OrderCard({ order, productImageMap }: { order: OrderRequest; productIma
           className="flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary/80 transition-colors"
           data-testid={`button-invoice-${order.id}`}
         >
-          <img src={invoiceImg} alt="" className="w-3.5 h-3.5 object-contain" style={{ filter: BRAND_RED_FILTER }} />
+          <img src={invoiceImg} alt="" className="w-3.5 h-3.5 object-contain" style={{ filter: BRAND_NAVY_FILTER }} />
           {expanded ? "Hide Invoice" : "View Invoice"}
           {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </button>
@@ -1204,11 +1207,11 @@ export default function Profile() {
             <h1 className="profile-heading text-3xl sm:text-4xl font-bold tracking-tight truncate">My Account</h1>
           </div>
           <div className="flex min-w-0 max-w-[46%] shrink bg-white border border-white/40 rounded-2xl items-center gap-2 sm:gap-3 px-2.5 py-2 sm:px-4 sm:py-3 shadow-sm">
-            <img
+          <img
               src={walletIconImg}
               alt="Wallet"
               className="w-6 h-6 sm:w-7 sm:h-7 object-contain shrink-0"
-              style={{ filter: BRAND_BLUE_FILTER }}
+              style={{ filter: BRAND_NAVY_FILTER }}
             />
             <div className="min-w-0">
               <p className="text-[10px] sm:text-xs text-muted-foreground font-semibold leading-tight mb-1">Fresh Stock Xchange Wallet</p>
@@ -1527,7 +1530,7 @@ export default function Profile() {
               </p>
             </div>
             {/* Active / Previous sub-tabs */}
-            <div className="flex rounded-full p-1.5 border border-white/40 bg-[#51240D]/70 shadow-lg">
+            <div className="flex rounded-full border border-[#DCE3EB] bg-[#F3F6FA] p-1 shadow-sm">
               {(["current", "previous"] as OrdersSubTab[]).map(sub => {
                 const isActive = ordersSubTab === sub;
                 const count = sub === "current" ? currentOrders.length : previousOrders.length;
@@ -1535,8 +1538,8 @@ export default function Profile() {
                   <button
                     key={sub}
                     onClick={() => setOrdersSubTab(sub)}
-                    style={isActive ? { backgroundColor: "#C8651B" } : {}}
-                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-full text-base font-semibold transition-all ${isActive ? "text-white shadow-md" : "text-white/85 hover:text-white"}`}
+                    style={isActive ? { backgroundColor: "#1B324D" } : undefined}
+                    className={`flex-1 flex items-center justify-center gap-2 rounded-full py-2.5 text-sm font-semibold transition-all ${isActive ? "text-white shadow-sm" : "text-[#526174] hover:bg-white hover:text-[#1B324D]"}`}
                     data-testid={`tab-orders-${sub}`}
                   >
                     {sub === "current" ? "Active orders" : "Past orders"}
@@ -1544,8 +1547,8 @@ export default function Profile() {
                       <span
                         className="text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center"
                         style={isActive
-                          ? { backgroundColor: "white", color: "#7B3A14" }
-                          : { backgroundColor: "#8B3A0F", color: "white" }}
+                          ? { backgroundColor: "white", color: "#1B324D" }
+                          : { backgroundColor: "#E1E7EF", color: "#1B324D" }}
                       >
                         {count}
                       </span>
