@@ -144,15 +144,15 @@ function Sparkline({ row, featured = false }: { row: MarketRow; featured?: boole
     >
       <defs>
         <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor={isDropped ? "#D95E57" : "#69D84F"} stopOpacity="0.28" />
-          <stop offset="100%" stopColor={isDropped ? "#D95E57" : "#69D84F"} stopOpacity="0" />
+          <stop offset="0%" stopColor={isDropped ? "#D95E57" : "#1B324D"} stopOpacity="0.28" />
+          <stop offset="100%" stopColor={isDropped ? "#D95E57" : "#1B324D"} stopOpacity="0" />
         </linearGradient>
       </defs>
       <path d={paths.area} fill={`url(#${gradientId})`} className="market-spark-area" />
       <path
         d={paths.line}
         fill="none"
-        stroke={isDropped ? "#D95E57" : "#69D84F"}
+        stroke={isDropped ? "#D95E57" : "#1B324D"}
         strokeWidth={featured ? "1.15" : "1.5"}
         vectorEffect="non-scaling-stroke"
         className="market-spark-line"

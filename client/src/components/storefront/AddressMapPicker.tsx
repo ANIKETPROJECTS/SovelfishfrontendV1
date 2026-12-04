@@ -31,7 +31,7 @@ const MIN_SEARCH_LENGTH = 3;
 function createDeliveryPinContent() {
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="40" viewBox="0 0 32 40">' +
-    '<path d="M16 39S2 22.7 2 15.2a14 14 0 1 1 28 0C30 22.7 16 39 16 39Z" fill="#69D84F" stroke="#2D6A42" stroke-width="2"/>' +
+    '<path d="M16 39S2 22.7 2 15.2a14 14 0 1 1 28 0C30 22.7 16 39 16 39Z" fill="#1B324D" stroke="#1B324D" stroke-width="2"/>' +
     '<circle cx="16" cy="15" r="5" fill="#fff"/>' +
     "</svg>";
   const image = document.createElement("img");

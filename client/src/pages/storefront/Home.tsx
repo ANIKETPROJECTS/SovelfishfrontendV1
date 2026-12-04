@@ -361,7 +361,7 @@ export default function Home() {
                 className="flex w-20 shrink-0 flex-col items-center gap-1.5 text-center sm:w-[92px]"
                 aria-label="Browse all categories"
               >
-                <span className="grid h-16 w-16 place-items-center rounded-full border-2 border-[#69D84F] bg-white text-[#2D6A42] shadow-sm sm:h-[76px] sm:w-[76px]">
+                <span className="grid h-16 w-16 place-items-center rounded-full border-2 border-[#1B324D] bg-white text-[#1B324D] shadow-sm sm:h-[76px] sm:w-[76px]">
                   <Fish className="h-8 w-8 sm:h-9 sm:w-9" aria-hidden="true" />
                 </span>
                 <span className="text-xs font-semibold text-white">All</span>
@@ -376,7 +376,7 @@ export default function Home() {
                     className="flex w-20 shrink-0 flex-col items-center gap-1.5 text-center sm:w-[92px]"
                     aria-label={`Browse ${name}`}
                   >
-                    <span className="grid h-16 w-16 place-items-center overflow-hidden rounded-full border border-[#A8E69C] bg-white shadow-sm sm:h-[76px] sm:w-[76px]">
+                    <span className="grid h-16 w-16 place-items-center overflow-hidden rounded-full border border-[#1B324D]/25 bg-white shadow-sm sm:h-[76px] sm:w-[76px]">
                       {image ? (
                         <img src={image} alt="" loading="lazy" className="h-full w-full object-cover" />
                       ) : (

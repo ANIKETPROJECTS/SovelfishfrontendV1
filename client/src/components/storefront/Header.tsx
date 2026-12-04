@@ -129,11 +129,11 @@ export function Header({
     <>
     <header className="footer-wood-bg sticky top-0 z-50 border-b border-slate-200 text-foreground shadow-sm">
       <div className="hidden border-b border-slate-100 bg-white md:block">
-        <nav aria-label="Main navigation" className="mx-auto flex h-9 max-w-7xl items-center justify-center gap-5 overflow-x-auto px-4 text-xs font-semibold text-slate-600 sm:h-10 sm:gap-8 sm:text-sm">
+        <nav aria-label="Main navigation" className="mx-auto flex h-9 max-w-7xl items-center justify-center gap-5 overflow-x-auto px-4 text-xs font-semibold text-[#1B324D] sm:h-10 sm:gap-8 sm:text-sm">
           <Link
             href="/"
             aria-current={currentPath === "/" ? "page" : undefined}
-            className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/" ? "border-[#69D84F] text-[#2D6A42]" : "border-transparent hover:text-foreground"}`}
+            className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/" ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
           >
             <span className="inline-flex items-center gap-1.5">
               <NavigationIcon src={homeNavIcon} className="h-4 w-4" />
@@ -146,7 +146,7 @@ export function Header({
             aria-haspopup="dialog"
             aria-expanded={categoryMenuOpen}
             aria-controls="category-menu-panel"
-            className={`shrink-0 border-b-2 py-2 transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "border-[#69D84F] text-[#2D6A42]" : "border-transparent hover:text-foreground"}`}
+            className={`shrink-0 border-b-2 py-2 transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
             data-testid="button-categories"
           >
             <span className="inline-flex items-center gap-1.5">
@@ -158,7 +158,7 @@ export function Header({
             <>
               <Link
                 href="/profile?tab=orders"
-                className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "border-[#69D84F] text-[#2D6A42]" : "border-transparent hover:text-foreground"}`}
+                className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
               >
                 <span className="inline-flex items-center gap-1.5">
                   <NavigationIcon src={ordersNavIcon} className="h-4 w-4" />
@@ -167,7 +167,7 @@ export function Header({
               </Link>
               <Link
                 href="/profile"
-                className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "border-[#69D84F] text-[#2D6A42]" : "border-transparent hover:text-foreground"}`}
+                className={`shrink-0 border-b-2 py-2 transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "border-[#1B324D] text-[#1B324D]" : "border-transparent hover:text-foreground"}`}
               >
                 <span className="inline-flex items-center gap-1.5">
                   <NavigationIcon src={accountNavIcon} className="h-4 w-4" />
@@ -199,7 +199,7 @@ export function Header({
         {/* Center: Search bar — desktop only */}
         {showSearchUI && (
           <form onSubmit={handleSubmit} className="flex-1 max-w-md relative hidden sm:block">
-            <img src={searchImg} alt="Search" className="header-theme-icon header-search-icon absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 object-contain z-10 opacity-70" />
+            <NavigationIcon src={searchImg} className="header-theme-icon header-search-icon absolute left-3 top-1/2 -translate-y-1/2 z-10 h-5 w-5 opacity-70" />
             <input
               type="search"
               value={searchValue}
@@ -212,13 +212,13 @@ export function Header({
             <button
               type="button"
               onClick={startVoiceSearch}
-               className={`absolute right-3 top-1/2 -translate-y-1/2 z-10 p-1 rounded-full transition-colors ${isListening ? "animate-pulse text-primary" : "text-slate-500 hover:text-foreground"}`}
+               className={`absolute right-3 top-1/2 -translate-y-1/2 z-10 p-1 rounded-full transition-colors ${isListening ? "animate-pulse text-primary" : "text-[#1B324D]/70 hover:text-foreground"}`}
               aria-label={isListening ? "Stop voice search" : "Start voice search"}
               data-testid="button-voice-search-desktop"
             >
               {isListening
                  ? <MicOff className="w-5 h-5 text-primary" />
-                 : <img src={micImg} alt="Voice search" className="header-theme-icon header-search-icon w-5 h-5 object-contain opacity-70" />
+                 : <NavigationIcon src={micImg} className="header-theme-icon header-search-icon h-5 w-5 opacity-70" />
               }
             </button>
           </form>
@@ -236,20 +236,20 @@ export function Header({
               aria-label={mobileSearchOpen ? "Close search" : "Open search"}
               data-testid="button-toggle-mobile-search"
             >
-              <img src={searchImg} alt="Search" className="header-theme-icon h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5 object-contain opacity-80" />
+              <NavigationIcon src={searchImg} className="header-theme-icon h-5 w-5 opacity-80 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5" />
             </Button>
           )}
 
-          {(!TEMPORARY_GUEST_CHECKOUT_ENABLED || customer) && (
+          {!TEMPORARY_GUEST_CHECKOUT_ENABLED && !customer && (
             <Button
               variant="ghost"
               size="icon"
-              className={`hidden sm:flex text-foreground hover:bg-slate-100 rounded-full relative ${compactMobileHeader ? "h-9 w-9 sm:h-11 sm:w-11" : "h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9"}`}
+              className={`hidden md:flex text-foreground hover:bg-slate-100 rounded-full relative ${compactMobileHeader ? "h-9 w-9 sm:h-11 sm:w-11" : "h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9"}`}
               onClick={handleProfileClick}
               aria-label={customer ? "My Profile" : "Login"}
               data-testid="button-profile"
             >
-              <img src={accountNavIcon} alt="Profile" className={`header-theme-icon object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-6 sm:w-6" : "h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5"}`} />
+              <NavigationIcon src={accountNavIcon} className={`header-theme-icon ${compactMobileHeader ? "h-5 w-5 sm:h-6 sm:w-6" : "h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5"}`} />
             </Button>
           )}
 
@@ -258,9 +258,10 @@ export function Header({
             variant="ghost"
             size="icon"
             className={`relative text-foreground hover:bg-slate-100 rounded-full ${compactMobileHeader ? "h-9 w-9 sm:h-11 sm:w-11" : "h-10 w-10 sm:h-11 sm:w-11 max-[380px]:h-9 max-[380px]:w-9"}`}
+            aria-label="Cart"
             data-testid="button-cart"
           >
-              <img src={cartImg} alt="Cart" className={`header-theme-icon object-contain ${compactMobileHeader ? "h-5 w-5 sm:h-6 sm:w-6" : "h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5"}`} />
+              <NavigationIcon src={cartImg} className={`header-theme-icon ${compactMobileHeader ? "h-5 w-5 sm:h-6 sm:w-6" : "h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5"}`} />
             {totalItems > 0 && (
               <span className="absolute -top-0.5 -right-0.5 h-5 w-5 border border-white bg-primary text-white text-[11px] font-bold flex items-center justify-center rounded-full animate-in zoom-in">
                 {totalItems}
@@ -271,11 +272,11 @@ export function Header({
           {/* Location */}
           <button
             onClick={openPicker}
-          className={`flex items-center gap-1.5 border-l border-slate-200 text-left hover:text-[#2D6A42] transition-colors ${compactMobileHeader ? "ml-0 pl-1.5 sm:ml-0.5 sm:pl-2" : "ml-0.5 pl-2 max-[380px]:pl-1.5"}`}
+          className={`flex items-center gap-1.5 border-l border-slate-200 text-left hover:text-[#1B324D] transition-colors ${compactMobileHeader ? "ml-0 pl-1.5 sm:ml-0.5 sm:pl-2" : "ml-0.5 pl-2 max-[380px]:pl-1.5"}`}
             data-testid="button-location-picker"
             aria-label="Check delivery area"
           >
-            <img src={locationImg} alt="" className={`header-theme-icon flex-shrink-0 object-contain opacity-80 ${compactMobileHeader ? "h-5 w-5 sm:h-6 sm:w-6" : "h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5"}`} />
+            <NavigationIcon src={locationImg} className={`header-theme-icon flex-shrink-0 opacity-80 ${compactMobileHeader ? "h-5 w-5 sm:h-6 sm:w-6" : "h-5 w-5 sm:h-6 sm:w-6 max-[380px]:h-5 max-[380px]:w-5"}`} />
             <span className="hidden max-w-32 truncate text-xs font-semibold leading-tight sm:block">
               <span className="block text-[10px] font-medium text-muted-foreground">Deliver to</span>
               {locationLabel}
@@ -294,7 +295,7 @@ export function Header({
       {showSearchUI && !hideMobileSearch && (!collapsibleMobileSearch || mobileSearchOpen) && (
         <div className="sm:hidden px-4 pb-3 pt-2 bg-transparent">
           <form onSubmit={handleSubmit} className="relative">
-            <img src={searchImg} alt="Search" className="header-theme-icon header-search-icon absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 object-contain z-10 opacity-70" />
+            <NavigationIcon src={searchImg} className="header-theme-icon header-search-icon absolute left-3 top-1/2 -translate-y-1/2 z-10 h-5 w-5 opacity-70" />
             <input
               type="search"
               autoFocus={(collapsibleMobileSearch && mobileSearchOpen) || !!initialSearchValue}
@@ -307,13 +308,13 @@ export function Header({
             <button
               type="button"
               onClick={startVoiceSearch}
-              className={`absolute right-3 top-1/2 -translate-y-1/2 z-10 p-1 rounded-full transition-colors ${isListening ? "animate-pulse text-primary" : "text-slate-500 hover:text-foreground"}`}
+              className={`absolute right-3 top-1/2 -translate-y-1/2 z-10 p-1 rounded-full transition-colors ${isListening ? "animate-pulse text-primary" : "text-[#1B324D]/70 hover:text-foreground"}`}
               aria-label={isListening ? "Stop voice search" : "Start voice search"}
               data-testid="button-voice-search-mobile"
             >
               {isListening
                 ? <MicOff className="w-5 h-5 text-primary" />
-                : <img src={micImg} alt="Voice search" className="header-theme-icon header-search-icon w-5 h-5 object-contain opacity-70" />
+                : <NavigationIcon src={micImg} className="header-theme-icon header-search-icon h-5 w-5 opacity-70" />
               }
             </button>
           </form>
@@ -329,7 +330,7 @@ export function Header({
         <Link
           href="/"
           aria-current={currentPath === "/" ? "page" : undefined}
-          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/" ? "text-[#2D6A42]" : "text-slate-500"}`}
+          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/" ? "text-[#1B324D]" : "text-[#1B324D]/65"}`}
           data-testid="mobile-nav-home"
         >
           <NavigationIcon src={homeNavIcon} />
@@ -341,7 +342,7 @@ export function Header({
           aria-haspopup="dialog"
           aria-expanded={categoryMenuOpen}
           aria-controls="category-menu-panel"
-          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "text-[#2D6A42]" : "text-slate-500"}`}
+          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${categoryMenuOpen || currentPath.startsWith("/category/") ? "text-[#1B324D]" : "text-[#1B324D]/65"}`}
           data-testid="mobile-nav-categories"
         >
           <NavigationIcon src={categoriesNavIcon} />
@@ -351,7 +352,7 @@ export function Header({
           type="button"
           onClick={() => setIsCartOpen(true)}
           aria-label={`Open cart${totalItems ? ` with ${totalItems} items` : ""}`}
-          className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-500 transition-colors hover:text-[#2D6A42]"
+          className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[#1B324D]/65 transition-colors hover:text-[#1B324D]"
           data-testid="mobile-nav-cart"
         >
           <ShoppingCart className="h-5 w-5" aria-hidden="true" />
@@ -366,7 +367,7 @@ export function Header({
           <Link
             href="/profile?tab=orders"
             aria-current={currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "page" : undefined}
-            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "text-[#2D6A42]" : "text-slate-500"}`}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders" ? "text-[#1B324D]" : "text-[#1B324D]/65"}`}
             data-testid="mobile-nav-orders"
           >
             <NavigationIcon src={ordersNavIcon} />
@@ -378,7 +379,7 @@ export function Header({
             type="button"
             onClick={handleProfileClick}
             aria-current={currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "page" : undefined}
-            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "text-[#2D6A42]" : "text-slate-500"}`}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") !== "orders" ? "text-[#1B324D]" : "text-[#1B324D]/65"}`}
             data-testid="mobile-nav-account"
           >
             <NavigationIcon src={accountNavIcon} />

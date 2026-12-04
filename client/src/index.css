@@ -41,27 +41,27 @@
   }
 
   body.fsx-fresh-theme {
-    --brand-navy: #2D6A42;
-    --brand-main: #69D84F;
-    --brand-highlight: #91E17E;
-    --brand-light: #E9F8E4;
-    --brand-shadow: #55B941;
-    --brand-deep: #2D6A42;
-    --primary: 108.62 63.72% 57.84%;
-    --primary-foreground: 140 31% 18%;
-    --secondary: 108 56% 93%;
-    --secondary-foreground: 145 46% 24%;
+    --brand-navy: #1B324D;
+    --brand-main: #1B324D;
+    --brand-highlight: #1B324D;
+    --brand-light: #F3F6FA;
+    --brand-shadow: #1B324D;
+    --brand-deep: #1B324D;
+    --primary: 212.4 48.08% 20.39%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 100%;
+    --secondary-foreground: 212.4 48.08% 20.39%;
     --background: 0 0% 100%;
-    --accent: 108 56% 95%;
-    --accent-foreground: 145 46% 24%;
-    --foreground: 150 19% 17%;
+    --accent: 213 32% 96%;
+    --accent-foreground: 212.4 48.08% 20.39%;
+    --foreground: 212.4 48.08% 20.39%;
     --card: 0 0% 100%;
-    --card-foreground: 150 19% 17%;
-    --muted: 130 20% 97%;
-    --muted-foreground: 148 11% 42%;
-    --border: 132 20% 88%;
-    --input: 132 20% 88%;
-    --ring: 108.62 63.72% 57.84%;
+    --card-foreground: 212.4 48.08% 20.39%;
+    --muted: 213 30% 96%;
+    --muted-foreground: 215 16% 44%;
+    --border: 213 24% 88%;
+    --input: 213 24% 88%;
+    --ring: 212.4 48.08% 20.39%;
     background-color: #fff;
   }
 
@@ -125,7 +125,7 @@
     display: none;
   }
 
-  /* Keep older one-off brand literals aligned with the green-and-white palette. */
+  /* Keep older one-off brand literals aligned with the navy-and-white palette. */
   [class~="text-[#364F9F]"],
   [class~="text-[#354f9f]"] {
     color: var(--brand-navy) !important;
@@ -193,7 +193,7 @@
     border-color: var(--brand-navy) !important;
   }
 
-  /* Legacy blue actions are remapped to deep green; keep their labels white. */
+  /* Legacy blue actions use the navy theme; keep their labels white. */
   :is(button, a, [role="button"])[style*="background-color: rgb(54, 79, 159)"],
   :is(button, a, [role="button"])[style*="background-color: rgb(53, 79, 159)"],
   :is(button, a, [role="button"])[class~="bg-[#364F9F]"],
@@ -230,7 +230,7 @@
     border-color: var(--brand-main) !important;
   }
 
-  /* Bring legacy storefront literals into the green-and-white system. */
+  /* Bring legacy storefront literals into the navy-and-white system. */
   [class~="text-[#7B3A14]"],
   [class~="text-[#7b3a14]"],
   [class~="text-[#542813]"],
@@ -287,6 +287,12 @@
   body.fsx-fresh-theme [class*="text-[#c8651b]"],
   body.fsx-fresh-theme [class*="text-[#8B3A0F]"],
   body.fsx-fresh-theme [class*="text-[#8b3a0f]"],
+  body.fsx-fresh-theme [class*="text-[#E8883A]"],
+  body.fsx-fresh-theme [class*="text-[#e8883a]"],
+  body.fsx-fresh-theme [class*="text-[#F0A458]"],
+  body.fsx-fresh-theme [class*="text-[#f0a458]"],
+  body.fsx-fresh-theme [class*="text-[#398D4F]"],
+  body.fsx-fresh-theme [class*="text-[#52745C]"],
   body.fsx-fresh-theme [class*="text-[#1B324D]"],
   body.fsx-fresh-theme [class*="text-[#1b324d]"] {
     color: var(--brand-navy) !important;
@@ -299,10 +305,47 @@
     color: var(--brand-navy) !important;
   }
 
+  body.fsx-fresh-theme [class*="text-green-"],
+  body.fsx-fresh-theme [class*="text-emerald-"] {
+    color: var(--brand-navy) !important;
+  }
+
+  body.fsx-fresh-theme [class*="border-green-"],
+  body.fsx-fresh-theme [class*="border-emerald-"] {
+    border-color: hsl(var(--border)) !important;
+  }
+
+  body.fsx-fresh-theme [class*="bg-green-50"],
+  body.fsx-fresh-theme [class*="bg-green-100"],
+  body.fsx-fresh-theme [class*="bg-green-200"],
+  body.fsx-fresh-theme [class*="bg-emerald-50"],
+  body.fsx-fresh-theme [class*="bg-emerald-100"],
+  body.fsx-fresh-theme [class*="bg-emerald-200"] {
+    background-color: #F3F6FA !important;
+  }
+
+  body.fsx-fresh-theme [class*="bg-green-500"],
+  body.fsx-fresh-theme [class*="bg-green-600"],
+  body.fsx-fresh-theme [class*="bg-green-700"],
+  body.fsx-fresh-theme [class*="bg-emerald-500"],
+  body.fsx-fresh-theme [class*="bg-emerald-600"],
+  body.fsx-fresh-theme [class*="bg-emerald-700"] {
+    background-color: var(--brand-navy) !important;
+    color: #fff !important;
+  }
+
+  body.fsx-fresh-theme [class*="hover:bg-emerald-"]:hover,
+  body.fsx-fresh-theme [class*="hover:bg-green-"]:hover {
+    background-color: var(--brand-navy) !important;
+    color: #fff !important;
+  }
+
   body.fsx-fresh-theme [class*="border-[#7B3A14]"],
   body.fsx-fresh-theme [class*="border-[#7b3a14]"],
   body.fsx-fresh-theme [class*="border-[#C8651B]"],
   body.fsx-fresh-theme [class*="border-[#c8651b]"],
+  body.fsx-fresh-theme [class*="border-[#E8883A]"],
+  body.fsx-fresh-theme [class*="border-[#F0A458]"],
   body.fsx-fresh-theme [class*="border-[#d9c1ac]"],
   body.fsx-fresh-theme [class*="border-[#e6c7a9]"] {
     border-color: hsl(var(--border)) !important;
@@ -310,6 +353,8 @@
 
   body.fsx-fresh-theme [class*="ring-[#C8651B]"],
   body.fsx-fresh-theme [class*="ring-[#c8651b]"],
+  body.fsx-fresh-theme [class*="ring-[#E8883A]"],
+  body.fsx-fresh-theme [class*="ring-[#F0A458]"],
   body.fsx-fresh-theme [class*="accent-[#C8651B]"],
   body.fsx-fresh-theme [class*="accent-[#c8651b]"] {
     --tw-ring-color: var(--brand-main) !important;
@@ -322,7 +367,7 @@
   body.fsx-fresh-theme [class~="bg-[#fffaf4]"],
   body.fsx-fresh-theme [class~="bg-[#fbf1e6]"],
   body.fsx-fresh-theme [class~="bg-[#fffaf5]"] {
-    background-color: #F1F8F3 !important;
+    background-color: #F3F6FA !important;
   }
 
   body.fsx-fresh-theme [class~="bg-[#1B324D]"],
@@ -335,6 +380,14 @@
   body.fsx-fresh-theme [class~="bg-[#E8883A]"],
   body.fsx-fresh-theme [class~="bg-[#F0A458]"] {
     background-color: hsl(var(--secondary)) !important;
+  }
+
+  body.fsx-fresh-theme [class*="hover:bg-[#7B3A14]"]:hover,
+  body.fsx-fresh-theme [class*="hover:bg-[#7b3a14]"]:hover,
+  body.fsx-fresh-theme [class*="hover:bg-[#51240d]"]:hover,
+  body.fsx-fresh-theme [class*="hover:bg-[#E8883A]"]:hover,
+  body.fsx-fresh-theme [class*="hover:bg-[#F0A458]"]:hover {
+    background-color: #F3F6FA !important;
   }
 
   body.fsx-fresh-theme [class*="bg-primary"][class*="text-white"],

@@ -298,99 +298,99 @@
   }
 }
 
-/* Keep customer account pages crisp white with deep green navigation accents. */
+/* Keep customer account pages white with consistent navy accents. */
 .profile-theme {
   min-height: 100vh;
-  color: #19392a;
+  color: #1b324d;
   font-family: var(--font-sans);
   background: #fff;
 }
 
 .profile-theme main {
-  color: #19392a;
+  color: #1b324d;
 }
 
 .profile-sidebar {
   top: 6rem;
   background: #fff;
-  border-color: #dce9df !important;
+  border-color: #dce3eb !important;
   box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
 }
 
 .profile-nav-item {
   border-color: transparent;
   border-radius: 0.75rem;
-  color: #526b5d;
+  color: #46576d;
 }
 
 .profile-nav-item:hover {
-  background: #f1f8f3;
-  color: #2d6a42;
+  background: #f3f6fa;
+  color: #1b324d;
 }
 
 .profile-nav-item:focus-visible,
 .profile-logout-button:focus-visible {
-  outline-color: rgb(22 131 79 / 35%);
+  outline-color: rgb(27 50 77 / 40%);
 }
 
 .profile-nav-item-active {
-  background: #e9f8e4;
+  background: #eef2f7;
   box-shadow: none;
-  color: #2d6a42;
+  color: #1b324d;
 }
 
 .profile-nav-item-active:hover {
-  background: #ddf2d8;
-  color: #2d6a42;
+  background: #e5eaf1;
+  color: #1b324d;
 }
 
 .profile-nav-count {
-  background: rgb(105 216 79 / 17%);
-  color: #2d6a42;
+  background: rgb(27 50 77 / 9%);
+  color: #1b324d;
 }
 
 .profile-nav-item-active .profile-nav-count {
   background: rgb(255 255 255 / 88%);
-  color: #2d6a42;
+  color: #1b324d;
 }
 
 .profile-logout-button {
-  border-color: #dce9df;
+  border-color: #dce3eb;
   border-radius: 0.75rem;
   background: #fff;
-  color: #526b5d;
+  color: #46576d;
 }
 
 .profile-logout-button:hover {
-  background: #eaf5ed;
-  color: #2d6a42;
+  background: #f3f6fa;
+  color: #1b324d;
 }
 
 .profile-theme main h1,
 .profile-theme main h1.profile-heading {
-  color: #2d6a42 !important;
+  color: #1b324d !important;
 }
 
 .profile-theme main h2 {
-  color: #2d6a42;
+  color: #1b324d;
 }
 
 .profile-theme main .profile-section-intro h2,
 .profile-theme main .profile-section-intro p {
-  color: #2d6a42 !important;
+  color: #1b324d !important;
 }
 
 .profile-theme main [class*="text-white/"],
 .profile-theme main h1[class*="text-white"],
 .profile-theme main h2[class*="text-white"] {
-  color: #526b5d !important;
+  color: #526174 !important;
 }
 
 .profile-theme main .bg-white,
 .profile-theme .profile-dialog-card {
-  color: #19392a !important;
+  color: #1b324d !important;
   background: #fff !important;
-  border-color: #dce9df !important;
+  border-color: #dce3eb !important;
   box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
 }
 
@@ -398,50 +398,50 @@
 .profile-theme main .bg-slate-100,
 .profile-theme main .bg-slate-200,
 .profile-theme main .bg-primary\/10 {
-  color: #19392a !important;
-  background-color: #f3f8f4 !important;
+  color: #1b324d !important;
+  background-color: #f3f6fa !important;
 }
 
 .profile-theme main [class*="text-foreground"] {
-  color: #19392a !important;
+  color: #1b324d !important;
 }
 
 .profile-theme main [class*="text-black"] {
-  color: #19392a !important;
+  color: #1b324d !important;
 }
 
 .profile-theme main [class*="text-muted-foreground"],
 .profile-theme main [class*="text-slate-300"],
 .profile-theme main [class*="text-slate-600"],
 .profile-theme main [class*="text-slate-700"] {
-  color: #718276 !important;
+  color: #617086 !important;
 }
 
 .profile-theme main [class*="border-border"],
 .profile-theme main [class*="border-slate-"],
 .profile-theme main .border-black {
-  border-color: #dce9df !important;
+  border-color: #dce3eb !important;
 }
 
 .profile-theme main input:not([type="checkbox"]):not([type="radio"]),
 .profile-theme main textarea,
 .profile-theme main [role="combobox"] {
-  color: #19392a !important;
+  color: #1b324d !important;
   background-color: #fff !important;
-  border-color: #d8e5db !important;
+  border-color: #dce3eb !important;
   border-radius: 0.7rem;
 }
 
 .profile-theme main input::placeholder,
 .profile-theme main textarea::placeholder {
-  color: #84958a !important;
+  color: #7c899a !important;
 }
 
 .profile-theme main input:focus,
 .profile-theme main textarea:focus,
 .profile-theme main [role="combobox"]:focus-visible {
-  border-color: #69d84f !important;
-  box-shadow: 0 0 0 3px rgb(105 216 79 / 20%);
+  border-color: #1b324d !important;
+  box-shadow: 0 0 0 3px rgb(27 50 77 / 14%);
 }
 
 .profile-theme main input[type="date"] {
@@ -454,36 +454,42 @@
   font-weight: 600;
 }
 
-.profile-theme main button[class*="bg-primary"],
-.profile-theme main button[class*="bg-secondary"],
-.profile-theme main .profile-nav-item-active {
-  color: #245b35 !important;
+.profile-theme main button[class*="bg-primary"] {
+  color: #fff !important;
 }
 
-.profile-theme main img[alt=""],
+.profile-theme main button[class*="bg-secondary"],
+.profile-theme main .profile-nav-item-active {
+  color: #1b324d !important;
+}
+
+.profile-theme main img[alt=""] {
+  filter: none !important;
+}
+
 .profile-theme main img[alt="Wallet"],
 .profile-theme main img[alt="Search"],
 .profile-theme main img[alt="Edit"],
 .profile-theme main img[alt="Delete"] {
-  filter: none !important;
+  filter: brightness(0) saturate(100%) invert(14%) sepia(26%) saturate(1320%) hue-rotate(176deg) brightness(92%) contrast(94%) !important;
 }
 
 .profile-theme main [data-testid^="card-"] {
-  border-color: #dce9df !important;
+  border-color: #dce3eb !important;
   border-radius: 1rem;
 }
 
 .profile-dialog-card,
 .profile-dialog-card [class*="text-foreground"] {
-  color: #19392a !important;
+  color: #1b324d !important;
 }
 
 .profile-dialog-card [class*="text-muted-foreground"] {
-  color: #718276 !important;
+  color: #617086 !important;
 }
 
 .profile-dialog-card [class*="text-white"] {
-  color: #203247 !important;
+  color: #1b324d !important;
 }
 
 .profile-dialog-card button [class*="text-white"] {
@@ -491,7 +497,7 @@
 }
 
 .profile-dialog-card [class*="border-"] {
-  border-color: #dce9df !important;
+  border-color: #dce3eb !important;
 }
 
 @media (max-width: 640px) {

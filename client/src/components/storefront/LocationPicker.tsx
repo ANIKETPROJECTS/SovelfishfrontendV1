@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { Loader2, MapPin, X } from "lucide-react";
 import { useHub } from "@/context/HubContext";
 import { useCityArea } from "@/context/CityAreaContext";
 import { useCustomer } from "@/context/CustomerContext";
 import { findCityAreaOption } from "@shared/cityAreaPricing";
 import { SearchableCityAreaSelect } from "@/components/storefront/SearchableCityAreaSelect";
-import homeAddressPin from "@/assets/home-address-pin.png";
 
 export function LocationPicker() {
   const {
@@ -172,12 +171,7 @@ export function LocationPicker() {
 
         <div className="mb-4 flex justify-center">
           <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-100">
-            <img
-              src={homeAddressPin}
-              alt=""
-              aria-hidden="true"
-              className="h-[68px] w-[68px] object-contain"
-            />
+            <MapPin className="h-12 w-12 text-[#1B324D]" aria-hidden="true" />
           </div>
         </div>
 

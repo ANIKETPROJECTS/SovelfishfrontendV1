@@ -99,11 +99,11 @@ export function CategoryMenuDropdown({ open, onClose }: Props) {
         aria-label="Browse product categories"
         className="pointer-events-auto mx-auto flex max-h-[78vh] w-full max-w-[1120px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-secondary shadow-[0_24px_70px_rgba(15,23,42,.24)] max-sm:h-full max-sm:max-h-full max-sm:rounded-2xl"
       >
-        <div className="flex items-start justify-between gap-3 bg-[#E9F8E4] px-4 py-4 text-[#2D6A42] sm:px-6 sm:py-5">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-white px-4 py-4 text-[#1B324D] sm:px-6 sm:py-5">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#398D4F]">Fresh Stock Xchange</p>
+            <p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#1B324D]">Fresh Stock Xchange</p>
             <h2 className="mt-1 text-lg font-bold sm:text-2xl">Shop by category</h2>
-            <p className="mt-1 text-xs font-medium text-[#52745C] sm:text-sm">
+            <p className="mt-1 text-xs font-medium text-slate-600 sm:text-sm">
               Choose a category to find your fresh favourites.
             </p>
           </div>
@@ -111,7 +111,7 @@ export function CategoryMenuDropdown({ open, onClose }: Props) {
             <Link
               href="/preorder"
               onClick={onClose}
-              className="rounded-full border border-[#69D84F]/50 px-3 py-2 text-xs font-bold text-[#2D6A42] transition hover:bg-white/70 sm:text-sm"
+              className="rounded-full border border-[#1B324D]/30 px-3 py-2 text-xs font-bold text-[#1B324D] transition hover:bg-slate-50 sm:text-sm"
               data-testid="link-preorder-menu"
             >
               Preorder
@@ -121,14 +121,14 @@ export function CategoryMenuDropdown({ open, onClose }: Props) {
               onClick={onClose}
               aria-label="Close categories"
               title="Close categories"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#69D84F]/35 text-[#2D6A42] transition hover:bg-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#69D84F]"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#1B324D]/20 text-[#1B324D] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B324D]"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="max-h-[calc(78vh-100px)] overflow-y-auto bg-slate-50 px-3 pb-4 pt-1 sm:px-6 sm:pb-6 max-sm:min-h-0 max-sm:flex-1 max-sm:max-h-none">
+        <div className="max-h-[calc(78vh-100px)] overflow-y-auto bg-white px-3 pb-4 pt-1 sm:px-6 sm:pb-6 max-sm:min-h-0 max-sm:flex-1 max-sm:max-h-none">
           <div
             role="group"
             aria-label="Product categories"
