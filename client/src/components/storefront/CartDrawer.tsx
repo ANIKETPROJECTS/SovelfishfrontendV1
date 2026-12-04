@@ -2565,17 +2565,19 @@ export function CartDrawer() {
                         </div>
                       ) : null}
                       {!showAddForm && activeSavedAddress && (customer || isGuestCheckout) && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openEditAddressForm(activeSavedAddress)}
-                          className="mt-2 h-8 rounded-full border-[#d9c1ac] text-xs text-[#7b3a14] hover:bg-[#fff7ed]"
-                          data-testid="button-edit-selected-address"
-                        >
-                          <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                          Edit selected address
-                        </Button>
+                        <div className="mt-2 flex justify-start lg:justify-end">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openEditAddressForm(activeSavedAddress)}
+                            className="h-9 rounded-full border-[#d9c1ac] px-3 text-sm text-[#7b3a14] hover:bg-[#fff7ed]"
+                            data-testid="button-edit-selected-address"
+                          >
+                            <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                            Edit selected address
+                          </Button>
+                        </div>
                       )}
                     </div>
 
