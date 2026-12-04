@@ -585,6 +585,12 @@
       padding: 1.5rem 2rem 2rem;
     }
 
+    .cart-side-panel .cart-content-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+      padding: 1rem;
+    }
+
     .cart-checkout-column {
       position: sticky;
       top: 0.75rem;
@@ -594,6 +600,17 @@
 
     .cart-sticky-footer > div {
       padding-right: 2rem;
+    }
+
+    .cart-side-panel .cart-checkout-column {
+      position: static;
+      border-top: 1px solid hsl(var(--border));
+      padding-top: 1rem;
+    }
+
+    .cart-side-panel .cart-sticky-footer > div {
+      justify-content: space-between;
+      padding-right: 0;
     }
   }
 }

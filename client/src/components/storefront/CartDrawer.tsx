@@ -1946,7 +1946,7 @@ export function CartDrawer() {
   return (
     <>
       <Sheet open={isCartOpen} onOpenChange={handleClose}>
-        <SheetContent className={`!w-screen !max-w-none sm:!max-w-none flex flex-col h-full bg-white text-foreground border-0 p-0 overflow-hidden font-sans [&>button]:right-4 [&>button]:top-3 [&>button]:opacity-100 [&>button]:rounded-full ${isSuccess ? "[&>button]:hidden" : ""}`}>
+        <SheetContent className={`cart-side-panel !w-screen !max-w-none lg:!w-[420px] flex h-full flex-col overflow-hidden border-0 bg-white p-0 font-sans text-foreground [&>button]:right-4 [&>button]:top-3 [&>button]:opacity-100 [&>button]:rounded-full ${isSuccess ? "[&>button]:hidden" : ""}`}>
           {isSuccess ? (
             <div className="relative flex flex-col items-center justify-start h-full p-6 text-center overflow-hidden">
               <div className="pointer-events-none absolute inset-0 z-0">
@@ -2004,7 +2004,10 @@ export function CartDrawer() {
               <SheetHeader className="footer-wood-bg px-5 py-3 border-b border-slate-200 sticky top-0 z-10">
                 <SheetTitle className="mx-auto flex w-full max-w-7xl items-center gap-2 text-lg font-bold text-foreground">
                   <img src={headerCartImg} alt="" className="w-5 h-5 object-contain opacity-80" />
-                  My Cart ({items.length} {items.length === 1 ? "item" : "items"})
+                  <span className="lg:hidden">
+                    My Cart ({items.length} {items.length === 1 ? "item" : "items"})
+                  </span>
+                  <span className="hidden lg:inline">Order Summary</span>
                 </SheetTitle>
               </SheetHeader>
 
