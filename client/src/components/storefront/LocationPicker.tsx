@@ -171,10 +171,10 @@ export function LocationPicker() {
 
         <div className="mb-5 pr-8 text-left">
           <h2 id="location-picker-title" className="mb-1 font-display text-xl font-bold tracking-[-0.03em] text-[#1B324D] sm:text-2xl">
-            Check Delivery Availability
+            Select your location
           </h2>
           <p className="text-sm leading-relaxed text-[#1B324D]/75">
-            Choose your delivery area to see local availability and prices.
+            Choose your area to see local availability and prices.
           </p>
         </div>
 
@@ -232,10 +232,10 @@ export function LocationPicker() {
             type="button"
             onClick={handleContinue}
             disabled={!canContinue}
-            className="flex h-10 flex-1 items-center justify-center rounded-md bg-[#1B324D] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#14263B] disabled:cursor-not-allowed disabled:opacity-100"
+            className="flex h-10 flex-1 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-100"
             data-testid="button-confirm-location"
           >
-            Check
+            Select
           </button>
         </div>
       </section>
