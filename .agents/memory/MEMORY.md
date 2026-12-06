@@ -21,7 +21,7 @@
 - [Fresh catch reel files](fresh-catch-reels-scope.md) — Root `Bannervids` files drive titles/cards; show at most four, hide at zero; admin CRUD remains future scope.
 - [Address map privacy](address-map-privacy.md) — Geocoder queries must use a separate public-place search, never customer or apartment details.
 - [Google Maps async loading](google-maps-loader.md) — wait for the Maps API callback before importing libraries; a script download event alone may be too early.
-- [City-area delivery pricing](city-area-pricing.md) — each address requires a six-digit pincode; active areas set pricing, and pincodes never determine serviceability.
+- [Area-based delivery fees](city-area-pricing.md) — keep catalog prices fixed across areas; charge the selected area's flat fee once per delivery order.
 - [Product cutting choices](cutting-methods.md) — use each hub product's saved `cuttingMethods`; validate and persist the selected array on the order item rather than creating a second catalog.
 - [Pieces and serves by option](pieces-serves-by-option.md) — use the selected variant, fish batch, or bulk pack as the source; snapshot server-verified values on the order item.
 - [GitHub uploaded assets](github-uploaded-assets.md) — keep uploaded assets Git-trackable with LFS while excluding credential-bearing logs and `.env`.

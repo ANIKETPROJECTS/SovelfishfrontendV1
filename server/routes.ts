@@ -61,6 +61,7 @@ import { sendMetaWhatsAppOtp } from "./metaWhatsApp";
 import { OTP_DIGIT_COUNT } from "@shared/otp";
 import {
   findCityAreaOption,
+  getCityAreaDeliveryCharge,
   normalizeCityAreaName,
   priceItemsForCityArea,
   sumPricedItems,
@@ -628,6 +629,7 @@ export async function registerRoutes(
     });
 
     const pricedItems = priceItemsForCityArea(itemsWithBasePrice, cityArea);
+    const deliveryCharge = getCityAreaDeliveryCharge(cityArea);
     for (let index = 0; index < pricedItems.length; index += 1) {
       const clientItem = payload.items[index];
       const expectedItem = pricedItems[index];
@@ -635,18 +637,18 @@ export async function registerRoutes(
       if (
         !Number.isFinite(clientPrice) ||
         Math.abs(clientPrice - expectedItem.price) > 0.01 ||
-        (clientItem.cityAreaCharge != null && Number(clientItem.cityAreaCharge) !== cityArea.charge) ||
+        (clientItem.cityAreaCharge != null && Number(clientItem.cityAreaCharge) !== 0) ||
         (clientItem.cityArea != null && normalizeCityAreaName(clientItem.cityArea) !== normalizeCityAreaName(cityArea.name))
       ) {
         throw Object.assign(
-          new Error("Area pricing changed. Refresh the cart and review the updated prices before checkout."),
+          new Error("Item pricing or delivery fees changed. Refresh the cart and review the updated total before checkout."),
           { statusCode: 409, code: "CITY_AREA_PRICE_CHANGED" },
         );
       }
     }
-    if (payload.cityAreaCharge != null && Number(payload.cityAreaCharge) !== cityArea.charge) {
+    if (payload.deliveryCharge != null && Number(payload.deliveryCharge) !== deliveryCharge) {
       throw Object.assign(
-        new Error("Area pricing changed. Refresh the cart and review the updated prices before checkout."),
+        new Error("The delivery fee changed. Refresh the cart and review the updated total before checkout."),
         { statusCode: 409, code: "CITY_AREA_PRICE_CHANGED" },
       );
     }
@@ -654,7 +656,7 @@ export async function registerRoutes(
     return {
       ...payload,
       cityArea: cityArea.name,
-      cityAreaCharge: cityArea.charge,
+      cityAreaCharge: 0,
       deliveryArea: cityArea.name,
       deliveryAddressDetail: {
         ...address,
@@ -664,7 +666,7 @@ export async function registerRoutes(
       },
       items: pricedItems,
       subtotal: sumPricedItems(pricedItems),
-      deliveryCharge: 0,
+      deliveryCharge,
     };
   };
 
@@ -1556,14 +1558,15 @@ export async function registerRoutes(
           String(req.session.customerPhone ?? "").replace(/\D/g, "").slice(-10) || null,
         );
         const slotCharge = await getInstantSlotCharge(orderPayload, hub);
-        checkoutTotal = Number(orderPayload.subtotal) - coupon.discount + slotCharge;
+        const deliveryCharge = Number(orderPayload.deliveryCharge ?? 0);
+        checkoutTotal = Number(orderPayload.subtotal) - coupon.discount + deliveryCharge + slotCharge;
         orderPayload = {
           ...orderPayload,
           couponCode: coupon.code,
           discount: coupon.discount,
           discountAmount: coupon.discount,
           slotCharge,
-          deliveryCharge: 0,
+          deliveryCharge,
           total: checkoutTotal,
         };
       }
@@ -1873,6 +1876,10 @@ export async function registerRoutes(
         const id = String(item.productId ?? "").trim();
         const product = productsById.get(id);
         const combo = combosById.get(id);
+        const legacyItemAreaCharge =
+          Number(orderPayload.deliveryCharge ?? 0) === 0
+            ? Number(orderPayload.cityAreaCharge ?? 0)
+            : 0;
         if (product) {
           const hasValidatedSaleOption = item.weightKgPerUnit != null || Boolean(item.fishBatchId);
           const fishMode = ["whole_fish", "bulk_portions"].includes(
@@ -1882,9 +1889,9 @@ export async function registerRoutes(
             ? Number(product.fishPricePerKg ?? product.price)
             : Number(product.price);
           const basePrice = hasValidatedSaleOption
-            ? Number(item.basePrice ?? Number(item.price) - Number(orderPayload.cityAreaCharge ?? 0))
+            ? Number(item.basePrice ?? Number(item.price) - legacyItemAreaCharge)
             : catalogPrice;
-          const price = basePrice + Number(orderPayload.cityAreaCharge ?? 0);
+          const price = basePrice + legacyItemAreaCharge;
           if (
             product.isArchived ||
             product.status === "unavailable" ||
@@ -1901,14 +1908,14 @@ export async function registerRoutes(
             basePrice,
             price,
             cityArea: orderPayload.cityArea ?? null,
-            cityAreaCharge: Number(orderPayload.cityAreaCharge ?? 0),
+            cityAreaCharge: legacyItemAreaCharge,
             unit: hasValidatedSaleOption ? item.unit ?? product.unit ?? null : product.unit ?? item.unit ?? null,
             imageUrl: product.imageUrl ?? item.imageUrl ?? null,
           };
         }
         if (combo && combo.isActive !== false) {
           const basePrice = Number(combo.discountedPrice);
-          const price = basePrice + Number(orderPayload.cityAreaCharge ?? 0);
+          const price = basePrice + legacyItemAreaCharge;
           if (!Number.isFinite(price) || price < 0) {
             throw Object.assign(new Error(`"${combo.name}" has an invalid price.`), { statusCode: 400 });
           }
@@ -1918,7 +1925,7 @@ export async function registerRoutes(
             basePrice,
             price,
             cityArea: orderPayload.cityArea ?? null,
-            cityAreaCharge: Number(orderPayload.cityAreaCharge ?? 0),
+            cityAreaCharge: legacyItemAreaCharge,
             imageUrl: combo.imageUrl ?? item.imageUrl ?? null,
           };
         }
@@ -1977,7 +1984,8 @@ export async function registerRoutes(
         slotCharge = await getInstantSlotCharge(orderPayload, hub);
       }
 
-      const checkoutTotal = subtotal - discount + slotCharge;
+      const deliveryCharge = Number(orderPayload.deliveryCharge ?? 0);
+      const checkoutTotal = subtotal - discount + deliveryCharge + slotCharge;
       const walletAmount = (Array.isArray(orderPayload.payments) ? orderPayload.payments : [])
         .filter((payment: any) => payment?.mode === "wallet")
         .reduce((sum: number, payment: any) => sum + Number(payment.amount ?? 0), 0);
@@ -2003,6 +2011,7 @@ export async function registerRoutes(
         discount,
         discountAmount: discount,
         slotCharge,
+        deliveryCharge,
         total: checkoutTotal,
       };
       const requestOrigin = String(req.get("origin") ?? `${req.protocol}://${req.get("host") ?? ""}`);
@@ -3352,14 +3361,15 @@ export async function registerRoutes(
             : sessionCustomerPhone,
         );
         const slotCharge = await getInstantSlotCharge(input, hub);
-        const total = Number(input.subtotal) - coupon.discount + slotCharge;
+        const deliveryCharge = Number(input.deliveryCharge ?? 0);
+        const total = Number(input.subtotal) - coupon.discount + deliveryCharge + slotCharge;
         input = {
           ...input,
           couponCode: coupon.code,
           discount: coupon.discount,
           discountAmount: coupon.discount,
           slotCharge,
-          deliveryCharge: 0,
+          deliveryCharge,
           total,
         };
       }
@@ -3745,9 +3755,12 @@ export async function registerRoutes(
       const discount = input.discount ?? input.discountAmount ?? (resolvedCoupon?.discountAmount ?? 0);
       const slotCharge = Number(input.slotCharge ?? input.instantDeliveryCharge ?? 0);
 
-      // Delivery is free. Only the configured instant timeslot surcharge can remain
-      // in slotCharge; pincode charges are never added to the order total.
-      const total = subtotal - discount + slotCharge;
+      const deliveryCharge = (input.deliveryType ?? "delivery") === "delivery"
+        ? Number(input.deliveryCharge ?? 0)
+        : 0;
+      // The selected area's flat delivery fee is charged once per order.
+      // Instant timeslot surcharges remain separate.
+      const total = subtotal - discount + deliveryCharge + slotCharge;
       if (!isInternalPaymentFinalizer && !sessionCustomerPhone && total > 0) {
         return res.status(400).json({ message: "Complete payment through checkout before placing this order." });
       }
@@ -3907,7 +3920,7 @@ export async function registerRoutes(
         subtotal,
         discount,
         slotCharge,
-        deliveryCharge: 0,
+        deliveryCharge,
         total,
         deliveryType: input.deliveryType ?? "delivery",
         address: input.address,

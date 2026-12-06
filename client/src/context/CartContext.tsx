@@ -292,16 +292,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
   const pricedItems = useMemo(() => items.map((item) => {
     const basePrice = item.basePrice ?? item.price;
-    const cityAreaCharge = item.isPreviewOnly ? 0 : (selectedCityArea?.charge ?? 0);
     return {
       ...item,
       basePrice,
-      price: basePrice == null ? null : basePrice + cityAreaCharge,
-      originalPrice: item.originalPrice == null
-        ? null
-        : item.originalPrice + cityAreaCharge,
+      price: basePrice,
       cityArea: selectedCityArea?.name ?? null,
-      cityAreaCharge,
+      cityAreaCharge: 0,
     };
   }), [items, selectedCityArea]);
   // Track IDs already notified so we only toast once per expiry event

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  addCityAreaChargeToPrice,
   findCityAreaOption,
+  getCityAreaDeliveryCharge,
   priceItemsForCityArea,
   sumPricedItems,
 } from "./cityAreaPricing";
@@ -18,22 +18,25 @@ test("matches a configured area without accepting arbitrary names", () => {
   assert.equal(findCityAreaOption(options, ""), null);
 });
 
-test("adds the area charge per unit and keeps zero-charge areas free", () => {
+test("keeps item prices fixed and separates one area delivery fee per order", () => {
   const ghansoli = findCityAreaOption(options, "Ghansoli")!;
   const priced = priceItemsForCityArea([
     { productId: "p1", price: 200, quantity: 2 },
+    { productId: "p2", price: 75, quantity: 1 },
   ], ghansoli);
   assert.equal(priced[0].basePrice, 200);
-  assert.equal(priced[0].price, 300);
-  assert.equal(sumPricedItems(priced), 600);
+  assert.equal(priced[0].price, 200);
+  assert.equal(priced[0].cityAreaCharge, 0);
+  assert.equal(sumPricedItems(priced), 475);
+  assert.equal(getCityAreaDeliveryCharge(ghansoli), 100);
 
   const airoli = findCityAreaOption(options, "Airoli")!;
-  assert.equal(addCityAreaChargeToPrice(200, airoli.charge), 200);
+  assert.equal(getCityAreaDeliveryCharge(airoli), 0);
 });
 
 test("rejects invalid prices instead of silently applying a zero charge", () => {
-  assert.throws(() => addCityAreaChargeToPrice(200, Number.NaN));
   assert.throws(() => priceItemsForCityArea([
     { productId: "p1", price: null, quantity: 1 },
   ], options[0]));
+  assert.throws(() => getCityAreaDeliveryCharge({ name: "Invalid", charge: Number.NaN }));
 });

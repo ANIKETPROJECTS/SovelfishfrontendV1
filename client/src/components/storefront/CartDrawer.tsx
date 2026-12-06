@@ -209,7 +209,7 @@ function getStockCheckItems(items: CartItem[]): StockCheckItem[] {
     fishBatchId: item.fishBatchId,
     fishWeightKg: item.fishWeightKg,
     price: item.price,
-    basePrice: item.basePrice ?? (item.price == null ? null : item.price - (item.cityAreaCharge ?? 0)),
+    basePrice: item.basePrice ?? item.price,
   }));
 }
 
@@ -1058,7 +1058,10 @@ export function CartDrawer() {
   };
 
   const walletBalance = (customer as any)?.walletBalance ?? 0;
-  const rawTotal = totalPrice;
+  const areaDeliveryCharge = items.some((item) => !item.isPreviewOnly)
+    ? (selectedCityArea?.charge ?? 0)
+    : 0;
+  const rawTotal = totalPrice + areaDeliveryCharge;
   const afterCouponTotal = rawTotal - discountAmount;
   const walletDeduction = useWallet ? Math.min(walletBalance, afterCouponTotal) : 0;
   const finalTotal = afterCouponTotal - walletDeduction;
@@ -1088,9 +1091,9 @@ export function CartDrawer() {
       quantity: i.quantity,
       name: i.name,
       price: i.price,
-      basePrice: i.basePrice ?? (i.price == null ? null : i.price - (i.cityAreaCharge ?? 0)),
+      basePrice: i.basePrice ?? i.price,
       cityArea: selectedCityArea?.name ?? null,
-      cityAreaCharge: selectedCityArea?.charge ?? 0,
+      cityAreaCharge: 0,
       unit: i.unit ?? null,
       weightKgPerUnit: i.weightKgPerUnit ?? null,
       weightMinKgPerUnit: i.weightMinKgPerUnit ?? null,
@@ -1138,7 +1141,7 @@ export function CartDrawer() {
       customerId: customer?.id ?? null,
       deliveryArea: selectedCityArea?.name ?? selected.area,
       cityArea: selectedCityArea?.name ?? null,
-      cityAreaCharge: selectedCityArea?.charge ?? 0,
+      cityAreaCharge: 0,
       address: fullAddress,
       deliveryAddressDetail: {
         _id: customer ? selected.id : null,
@@ -1161,7 +1164,7 @@ export function CartDrawer() {
       subtotal,
       discount: discountAmount,
       slotCharge,
-      deliveryCharge: 0,
+      deliveryCharge: areaDeliveryCharge,
       total: afterCouponTotal,
       payments: orderPayments,
       paidAmount,
@@ -2663,7 +2666,9 @@ export function CartDrawer() {
                         )}
                         <div className="flex justify-between text-sm">
                           <span className="text-[#80634e]">Delivery fee</span>
-                          <span className="font-semibold text-emerald-600">FREE</span>
+                          <span className={areaDeliveryCharge > 0 ? "font-semibold" : "font-semibold text-emerald-600"}>
+                            {areaDeliveryCharge > 0 ? `₹${areaDeliveryCharge}` : "FREE"}
+                          </span>
                         </div>
                         {walletDeduction > 0 && (
                           <div className="flex justify-between text-sm">

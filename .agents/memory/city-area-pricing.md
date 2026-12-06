@@ -3,8 +3,8 @@ name: City-area delivery pricing
 description: Source of truth for how active subhub areas affect catalog prices and checkout totals.
 ---
 
-Use only active entries from the selected subhub's `city_areas` collection. The configured area charge is added to each cart unit, multiplied by quantity, and retained separately from the item's base price for order transparency. Every delivery address requires a six-digit numeric pincode, but never use it to determine serviceability or local pricing. Keep the delivery fee at zero; any instant-slot surcharge remains separate.
+Use only active entries from the selected subhub's `city_areas` collection. Keep product and combo catalog prices identical across delivery areas. Apply the selected area's configured charge once per delivery order as an order-level delivery fee, not as an item-price adjustment. Every delivery address requires a six-digit numeric pincode, but never use it to determine serviceability or the fee. Any instant-slot surcharge remains separate.
 
-**Why:** The user requires pincodes on addresses but explicitly removed pincode-based ordering restrictions; hub-specific area charges must not be replaced by a pincode fee or differ across payment methods.
+**Why:** The user requested that changing a customer's area/city update only the delivery fee, not product prices; they chose a flat fee once per order. Pincodes are required on addresses but do not determine serviceability or fees.
 
-**How to apply:** Recalculate area pricing from the active subhub configuration before COD or payment initiation. Store the normalized area, base price, and per-unit charge with the order. Trusted payment finalizers must reuse the normalized pending checkout rather than recomputing against possibly changed area configuration.
+**How to apply:** Recalculate the order-level delivery fee from the active subhub configuration before COD or payment initiation. Keep item prices and coupon-eligible subtotal area-independent, show the fee separately in checkout and order records, and keep any instant-slot surcharge separate.

@@ -130,11 +130,15 @@ export default function Orders() {
                   </TableCell>
                   <TableCell>
                     <div className="font-medium">{cityArea}</div>
-                    {Number(order.cityAreaCharge ?? 0) > 0 && (
+                    {Number(order.deliveryCharge ?? 0) > 0 ? (
+                      <div className="text-xs text-muted-foreground mt-0.5">
+                        ₹{order.deliveryCharge} delivery fee
+                      </div>
+                    ) : Number(order.cityAreaCharge ?? 0) > 0 ? (
                       <div className="text-xs text-muted-foreground mt-0.5">
                         ₹{order.cityAreaCharge} area charge per item included
                       </div>
-                    )}
+                    ) : null}
                     {order.notes && <div className="text-xs text-muted-foreground mt-0.5 truncate max-w-[150px]">Note: {order.notes}</div>}
                   </TableCell>
                   <TableCell>

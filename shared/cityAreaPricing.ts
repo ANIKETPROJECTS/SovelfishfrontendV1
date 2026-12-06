@@ -23,13 +23,6 @@ export function findCityAreaOption(
   ) ?? null;
 }
 
-export function addCityAreaChargeToPrice(basePrice: number, charge: number): number {
-  if (!Number.isFinite(basePrice) || basePrice < 0 || !Number.isFinite(charge) || charge < 0) {
-    throw new Error("Invalid city-area pricing values.");
-  }
-  return basePrice + charge;
-}
-
 export function priceItemsForCityArea<
   T extends { price: number | null; basePrice?: number | null; quantity: number },
 >(
@@ -44,11 +37,18 @@ export function priceItemsForCityArea<
     return {
       ...item,
       basePrice,
-      price: addCityAreaChargeToPrice(basePrice, cityArea.charge),
+      price: basePrice,
       cityArea: cityArea.name,
-      cityAreaCharge: cityArea.charge,
+      cityAreaCharge: 0,
     };
   });
+}
+
+export function getCityAreaDeliveryCharge(cityArea: CityAreaOption): number {
+  if (!Number.isFinite(cityArea.charge) || cityArea.charge < 0) {
+    throw new Error("Invalid city-area delivery fee.");
+  }
+  return cityArea.charge;
 }
 
 export function sumPricedItems(

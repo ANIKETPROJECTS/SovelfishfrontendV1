@@ -1,7 +1,6 @@
 import { useParams, useLocation } from "wouter";
 import { SeoHead } from "@/components/SeoHead";
 import { useCart } from "@/context/CartContext";
-import { useCityArea } from "@/context/CityAreaContext";
 import { useCustomer } from "@/context/CustomerContext";
 import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 import { useCoupons } from "@/hooks/use-coupons";
@@ -298,11 +297,9 @@ function ComboImages({ images, imageUrl }: { images: string[]; imageUrl?: string
 function ComboCard({
   combo,
   productMap,
-  cityAreaCharge,
 }: {
   combo: Combo;
   productMap: Record<string, Product>;
-  cityAreaCharge: number;
 }) {
   const [, navigate] = useLocation();
   const savings = combo.originalPrice - combo.discountedPrice;
@@ -335,8 +332,8 @@ function ComboCard({
         </p>
         <div className="flex items-center justify-between mt-auto pt-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-lg sm:text-xl font-semibold text-foreground">₹{combo.discountedPrice + cityAreaCharge}</span>
-            <span className="text-sm text-muted-foreground line-through">₹{combo.originalPrice + cityAreaCharge}</span>
+            <span className="text-lg sm:text-xl font-semibold text-foreground">₹{combo.discountedPrice}</span>
+            <span className="text-sm text-muted-foreground line-through">₹{combo.originalPrice}</span>
             {discountPct && <span className="text-sm font-semibold text-green-600">{discountPct}% off</span>}
           </div>
         </div>
@@ -352,8 +349,6 @@ export default function ComboDetail() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
   const { addToCart, setIsCartOpen, appliedCoupon, setAppliedCoupon, computeMaxQty, items } = useCart();
-  const { selectedCityArea } = useCityArea();
-  const cityAreaCharge = selectedCityArea?.charge ?? 0;
   const { customer, openLoginModal } = useCustomer();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -710,8 +705,8 @@ export default function ComboDetail() {
             {/* Price block */}
             <div className="bg-muted/30 border border-border/30 rounded-2xl px-5 py-4">
               <div className="flex items-end gap-3 mb-1">
-                <span className="text-3xl font-bold text-foreground">₹{combo.discountedPrice + cityAreaCharge}</span>
-                <span className="text-base text-muted-foreground line-through mb-0.5">₹{combo.originalPrice + cityAreaCharge}</span>
+                <span className="text-3xl font-bold text-foreground">₹{combo.discountedPrice}</span>
+                <span className="text-base text-muted-foreground line-through mb-0.5">₹{combo.originalPrice}</span>
                 <span className="text-sm font-semibold text-green-600 mb-0.5">{combo.discount}% off</span>
               </div>
               <p className="text-xs text-muted-foreground">Inclusive of all taxes.</p>
@@ -759,7 +754,7 @@ export default function ComboDetail() {
                 {added ? (
                   <><Check className="w-5 h-5" /> Added to Cart!</>
                 ) : (
-                  <><ShoppingBag className="w-5 h-5" /> Add {qty} to Cart — ₹{(combo.discountedPrice + cityAreaCharge) * qty}</>
+                  <><ShoppingBag className="w-5 h-5" /> Add {qty} to Cart — ₹{combo.discountedPrice * qty}</>
                 )}
               </Button>
             </div>
@@ -898,12 +893,7 @@ export default function ComboDetail() {
             <div className="relative">
               <div ref={combosScrollRef} className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide snap-x">
                 {otherCombos.map((c) => (
-                  <ComboCard
-                    key={c.id}
-                    combo={c}
-                    productMap={productMap}
-                    cityAreaCharge={cityAreaCharge}
-                  />
+                  <ComboCard key={c.id} combo={c} productMap={productMap} />
                 ))}
               </div>
             </div>
