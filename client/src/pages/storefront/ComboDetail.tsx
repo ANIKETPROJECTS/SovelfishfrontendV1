@@ -295,7 +295,15 @@ function ComboImages({ images, imageUrl }: { images: string[]; imageUrl?: string
   );
 }
 
-function ComboCard({ combo, productMap }: { combo: Combo; productMap: Record<string, Product> }) {
+function ComboCard({
+  combo,
+  productMap,
+  cityAreaCharge,
+}: {
+  combo: Combo;
+  productMap: Record<string, Product>;
+  cityAreaCharge: number;
+}) {
   const [, navigate] = useLocation();
   const savings = combo.originalPrice - combo.discountedPrice;
   const discountPct = combo.discount > 0 ? combo.discount : null;
@@ -890,7 +898,12 @@ export default function ComboDetail() {
             <div className="relative">
               <div ref={combosScrollRef} className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide snap-x">
                 {otherCombos.map((c) => (
-                  <ComboCard key={c.id} combo={c} productMap={productMap} />
+                  <ComboCard
+                    key={c.id}
+                    combo={c}
+                    productMap={productMap}
+                    cityAreaCharge={cityAreaCharge}
+                  />
                 ))}
               </div>
             </div>
