@@ -633,7 +633,7 @@ export default function ProductDetail() {
 
             {variants.length > 0 && (
               <div ref={variantOptionsRef} id="product-variants" className="scroll-mt-24">
-                <p className="mb-4 text-lg font-bold text-white sm:text-xl">Choose an option</p>
+                <p className="mb-4 text-lg font-bold text-[#1B324D] sm:text-xl">Choose an option</p>
                 <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
                   {variants.map((variant, index) => (
                     <button
@@ -644,10 +644,10 @@ export default function ProductDetail() {
                         setQty(1);
                       }}
                       aria-pressed={index === selectedVariantIndex}
-                      className="flex min-h-12 w-full min-w-0 items-center justify-center rounded-xl border px-3 py-2.5 text-center text-sm font-bold leading-snug transition-colors hover:-translate-y-0.5 sm:text-base"
+                      className="flex min-h-12 w-full min-w-0 items-center justify-center rounded-xl border px-3 py-2.5 text-center text-sm font-bold leading-snug transition-all hover:-translate-y-0.5 hover:shadow-sm sm:text-base"
                       style={index === selectedVariantIndex
-                        ? { borderColor: "#FFFFFF", backgroundColor: "#FFFFFF", color: "#7B3A14" }
-                        : { borderColor: "rgba(255,255,255,.45)", backgroundColor: "rgba(255,255,255,.08)", color: "#FFFFFF" }}
+                        ? { borderColor: "#1B324D", backgroundColor: "#1B324D", color: "#FFFFFF" }
+                        : { borderColor: "#CBD5E1", backgroundColor: "#F3F6FA", color: "#1B324D" }}
                     >
                         <span>
                           {variant.label}
