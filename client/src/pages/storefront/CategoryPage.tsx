@@ -76,10 +76,7 @@ export default function CategoryPage() {
           (p) => p.subCategory?.toLowerCase() === activeSub.toLowerCase()
         )
       : categoryProducts;
-  const displayItemCount = displayProducts.reduce(
-    (count, product) => count + Math.max(product.weightVariants?.length ?? 0, 1),
-    0,
-  );
+  const displayItemCount = displayProducts.length;
 
   // Clear stale ?sub= when its product no longer exists
   useEffect(() => {

@@ -1,6 +1,8 @@
+import { useId, useState } from "react";
 import { Plus, Minus, Info, Fish } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCart } from "@/context/CartContext";
 import { useLocation } from "wouter";
 import type { Product } from "@shared/schema";
@@ -9,7 +11,9 @@ import {
   formatProductWeight,
   formatStorePrice,
   getProductVariantKey,
+  sortProductWeightVariants,
 } from "@/lib/productVariants";
+import type { ProductWeightVariant } from "@/lib/productVariants";
 import noImageImg from "@/assets/coming-soon.png";
 import { normalizePreorderAvailability, findFirstPreorderDateKey } from "@shared/preorderAvailability";
 import { addDaysToDateKey, getIndiaDateKey } from "@shared/nextDayDelivery";
@@ -22,7 +26,12 @@ type ProductCardProps = {
   detailVariantKey?: string;
   brandText?: boolean;
   compactBrandCard?: boolean;
-  variantDisplay?: "separate-cards" | "single-card";
+};
+
+type SingleProductCardProps = ProductCardProps & {
+  weightOptions?: ProductWeightVariant[];
+  selectedVariantKey?: string;
+  onWeightChange?: (variantKey: string) => void;
 };
 
 const DUMMY_DETAILS: Record<string, { pieces: string; serves: string }> = {
@@ -68,27 +77,34 @@ function getPreorderAvailabilityLabel(product: Product): string {
 export function ProductCard(props: ProductCardProps) {
   const variants = props.product.weightVariants ?? [];
   if (variants.length === 0) return <SingleProductCard {...props} />;
-  if (props.variantDisplay === "single-card") {
-    return (
-      <SingleProductCard
-        {...props}
-        product={asVariantCartProduct(props.product, variants[0])}
-        detailVariantKey={undefined}
-      />
-    );
-  }
+  return <WeightVariantProductCard {...props} variants={variants} />;
+}
+
+function WeightVariantProductCard({
+  product,
+  variants,
+  ...props
+}: ProductCardProps & { variants: ProductWeightVariant[] }) {
+  const requestedVariant = variants.find(
+    (variant) => getProductVariantKey(variant) === props.detailVariantKey,
+  );
+  const [selectedVariantKey, setSelectedVariantKey] = useState(() =>
+    getProductVariantKey(requestedVariant ?? variants[0]),
+  );
+  const selectedVariant = variants.find(
+    (variant) => getProductVariantKey(variant) === selectedVariantKey,
+  ) ?? variants[0];
+  const variantKey = getProductVariantKey(selectedVariant);
 
   return (
-    <>
-      {variants.map((variant, index) => (
-        <SingleProductCard
-          key={variant.batchId ?? `${variant.weightKg}-${variant.minWeightKg ?? ""}-${variant.maxWeightKg ?? ""}-${index}`}
-          {...props}
-          product={asVariantCartProduct(props.product, variant)}
-          detailVariantKey={getProductVariantKey(variant)}
-        />
-      ))}
-    </>
+    <SingleProductCard
+      {...props}
+      product={asVariantCartProduct(product, selectedVariant)}
+      detailVariantKey={variantKey}
+      weightOptions={variants}
+      selectedVariantKey={variantKey}
+      onWeightChange={setSelectedVariantKey}
+    />
   );
 }
 
@@ -100,8 +116,11 @@ function SingleProductCard({
   detailVariantKey,
   brandText = false,
   compactBrandCard = false,
-  variantDisplay = "separate-cards",
-}: ProductCardProps) {
+  weightOptions,
+  selectedVariantKey,
+  onWeightChange,
+}: SingleProductCardProps) {
+  const weightSelectId = useId();
   const { addToCart, removeFromCart, updateQuantity, items, computeMaxQty } = useCart();
   const [, setLocation] = useLocation();
   const cartProduct = product;
@@ -121,6 +140,8 @@ function SingleProductCard({
   const hasDiscount = product.originalPrice != null && product.price != null && product.originalPrice > product.price;
   const discountPct = hasDiscount ? Math.round((product.originalPrice! - product.price!) / product.originalPrice! * 100) : null;
   const strikePrice = hasDiscount ? product.originalPrice! : null;
+  const weightOptionList = sortProductWeightVariants(weightOptions ?? []);
+  const showWeightSelector = weightOptionList.length > 1;
 
   const maxQty = computeMaxQty(
     (cartItem ?? { ...cartProduct, quantity: 0 }) as any,
@@ -129,7 +150,7 @@ function SingleProductCard({
     const query = new URLSearchParams();
     if (preorderContext) query.set("preorder", "1");
     if (detailVariantKey) query.set("saleOption", detailVariantKey);
-    if (variantDisplay === "single-card" && product.weightVariants?.length) {
+    if (showWeightSelector) {
       query.set("showOptions", "1");
     }
     const search = query.toString();
@@ -224,13 +245,59 @@ function SingleProductCard({
           {product.name}
         </h3>
 
+        {showWeightSelector && (
+          <div className="mb-2" onClick={(event) => event.stopPropagation()}>
+            <label htmlFor={weightSelectId} className="sr-only">
+              Choose weight for {product.name}
+            </label>
+            <Select
+              value={selectedVariantKey ?? getProductVariantKey(weightOptionList[0])}
+              onValueChange={(value) => onWeightChange?.(value)}
+            >
+              <SelectTrigger
+                id={weightSelectId}
+                onClick={(event) => event.stopPropagation()}
+                aria-label={`Choose weight for ${product.name}`}
+                data-testid={`select-product-weight-${originalProductId}`}
+                className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-medium text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent viewportClassName="h-auto max-h-[136px] overflow-y-auto">
+                {weightOptionList.map((variant, index) => {
+                  const sameLabelVariants = weightOptionList.filter(
+                    (option) => option.label === variant.label,
+                  );
+                  const duplicateIndex = weightOptionList
+                    .slice(0, index)
+                    .filter((option) => option.label === variant.label).length + 1;
+                  const label = variant.averageWeightLabel
+                    ? `${variant.label} (avg. ${variant.averageWeightLabel})`
+                    : variant.label;
+                  const uniqueLabel = sameLabelVariants.length > 1
+                    ? `${label} · ${variant.saleType === "whole_fish" ? "Fish" : "Option"} ${duplicateIndex}`
+                    : label;
+                  return (
+                    <SelectItem
+                      key={`${getProductVariantKey(variant)}-${index}`}
+                      value={getProductVariantKey(variant)}
+                    >
+                      {uniqueLabel}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
         {preorderContext && (
           <p className="mb-2 text-xs font-medium leading-snug text-muted-foreground sm:text-sm" data-testid={`preorder-availability-${product.id}`}>
             {getPreorderAvailabilityLabel(product)}
           </p>
         )}
 
-        {isSaleVariantCard && product.unit && (
+        {isSaleVariantCard && product.unit && !showWeightSelector && (
           <p className="mb-2 text-xs leading-snug text-muted-foreground sm:text-sm">
             {product.unit}
           </p>

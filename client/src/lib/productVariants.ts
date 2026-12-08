@@ -28,6 +28,16 @@ export function getLegacyProductVariantKey(variant: ProductWeightVariant): strin
     : `portion:${variant.weightKg}:${variant.minWeightKg ?? ""}:${variant.maxWeightKg ?? ""}`;
 }
 
+export function sortProductWeightVariants(
+  variants: ProductWeightVariant[],
+): ProductWeightVariant[] {
+  return [...variants].sort((left, right) => {
+    const leftWeight = left.minWeightKg ?? left.weightKg;
+    const rightWeight = right.minWeightKg ?? right.weightKg;
+    return leftWeight - rightWeight || left.weightKg - right.weightKg;
+  });
+}
+
 export function asVariantCartProduct(
   product: Product,
   variant: ProductWeightVariant,

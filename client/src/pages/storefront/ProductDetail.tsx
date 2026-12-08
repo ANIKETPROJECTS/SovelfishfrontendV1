@@ -12,6 +12,7 @@ import { CuttingMethodSelector } from "@/components/storefront/CuttingMethodSele
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   ChevronLeft, Plus, Minus, Copy, Check, ChefHat, ShoppingBasket,
   ChevronDown, ChevronUp, CalendarDays,
@@ -30,6 +31,7 @@ import {
   getLegacyProductVariantKey,
   formatStorePrice,
   getProductVariantKey,
+  sortProductWeightVariants,
 } from "@/lib/productVariants";
 import { getCartLineId } from "@shared/cuttingMethods";
 import { Calendar } from "@/components/ui/calendar";
@@ -180,6 +182,7 @@ export default function ProductDetail() {
   const product = products?.find((p) => p.id === productId && !p.batchExpired && isStorefrontProductVisible(p));
   const isPreorderProduct = Boolean(product && product.preorderMode === "preorder_only");
   const variants = product?.weightVariants ?? [];
+  const sortedVariants = sortProductWeightVariants(variants);
   const selectedVariant = variants[selectedVariantIndex] ?? variants[0];
   const cartProduct = product && selectedVariant
     ? asVariantCartProduct(product, selectedVariant)
@@ -326,26 +329,10 @@ export default function ProductDetail() {
   const sameCategory = availableProducts.filter((p) => p.category === product?.category);
   const otherCategory = availableProducts.filter((p) => p.category !== product?.category);
   const recommended = [...sameCategory, ...otherCategory].slice(0, 10);
-  const recommendedCards = recommended.flatMap((recommendedProduct) => {
-    const weightVariants = recommendedProduct.weightVariants ?? [];
-    if (weightVariants.length === 0) {
-      return [{
-        key: recommendedProduct.id,
-        product: recommendedProduct,
-        detailVariantKey: undefined,
-      }];
-    }
-
-    return weightVariants.map((variant, index) => {
-      const detailVariantKey = getProductVariantKey(variant);
-      const variantProduct = asVariantCartProduct(recommendedProduct, variant);
-      return {
-        key: `${recommendedProduct.id}-${detailVariantKey}-${index}`,
-        product: { ...variantProduct, weightVariants: [] },
-        detailVariantKey,
-      };
-    });
-  });
+  const recommendedCards = recommended.map((recommendedProduct) => ({
+    key: recommendedProduct.id,
+    product: recommendedProduct,
+  }));
 
   if (isLoading) {
     return (
@@ -630,30 +617,40 @@ export default function ProductDetail() {
 
             {variants.length > 0 && (
               <div ref={variantOptionsRef} id="product-variants" className="scroll-mt-24">
-                <p className="mb-4 text-lg font-bold text-[#1B324D] sm:text-xl">Choose an option</p>
-                <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
-                  {variants.map((variant, index) => (
-                    <button
-                      key={variant.batchId ?? `${variant.weightKg}-${variant.minWeightKg ?? ""}-${variant.maxWeightKg ?? ""}-${index}`}
-                      type="button"
-                      onClick={() => {
-                        setSelectedVariantIndex(index);
-                        setQty(1);
-                      }}
-                      aria-pressed={index === selectedVariantIndex}
-                      className="flex min-h-12 w-full min-w-0 items-center justify-center rounded-xl border px-3 py-2.5 text-center text-sm font-bold leading-snug transition-all hover:-translate-y-0.5 hover:shadow-sm sm:text-base"
-                      style={index === selectedVariantIndex
-                        ? { borderColor: "#1B324D", backgroundColor: "#1B324D", color: "#FFFFFF" }
-                        : { borderColor: "#CBD5E1", backgroundColor: "#F3F6FA", color: "#1B324D" }}
-                    >
-                        <span>
-                          {variant.label}
-                          {variant.averageWeightLabel ? ` (avg ${variant.averageWeightLabel})` : ""}
-                          {" · ₹"}{formatStorePrice(variant.price)}
-                        </span>
-                    </button>
-                  ))}
-                </div>
+                <label
+                  htmlFor="product-option-select"
+                  className="mb-2 block text-lg font-bold text-[#1B324D] sm:text-xl"
+                >
+                  Choose an option
+                </label>
+                <Select
+                  value={String(selectedVariantIndex)}
+                  onValueChange={(value) => {
+                    setSelectedVariantIndex(Number(value));
+                    setQty(1);
+                  }}
+                >
+                  <SelectTrigger
+                    id="product-option-select"
+                    data-testid="select-product-option"
+                    aria-label={`Choose an option for ${product.name}`}
+                    className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-[#F3F6FA] px-3 pr-10 text-sm font-bold text-[#1B324D] outline-none transition focus:border-[#1B324D] focus:ring-2 focus:ring-[#1B324D]/20 sm:text-base"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent viewportClassName="h-auto max-h-[136px] overflow-y-auto">
+                    {sortedVariants.map((variant) => {
+                      const originalIndex = variants.indexOf(variant);
+                      return (
+                      <SelectItem key={variant.batchId ?? `${variant.weightKg}-${variant.minWeightKg ?? ""}-${variant.maxWeightKg ?? ""}-${originalIndex}`} value={String(originalIndex)}>
+                        {variant.label}
+                        {variant.averageWeightLabel ? ` (avg ${variant.averageWeightLabel})` : ""}
+                        {" · ₹"}{formatStorePrice(variant.price)}
+                      </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
               </div>
             )}
 
@@ -907,7 +904,6 @@ export default function ProductDetail() {
                 <div key={card.key} className="min-w-0">
                   <ProductCard
                     product={card.product}
-                    detailVariantKey={card.detailVariantKey}
                     brandText
                   />
                 </div>

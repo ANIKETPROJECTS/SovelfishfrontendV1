@@ -33,10 +33,6 @@ function getFallbackImage(category: string) {
   }
 }
 
-function getProductOptionCount(product: Product) {
-  return Math.max(product.weightVariants?.length ?? 0, 1);
-}
-
 function formatItemCount(count: number) {
   return `${count} item${count === 1 ? "" : "s"}`;
 }
@@ -147,15 +143,13 @@ export function CategoryMenuDropdown({ open, onClose }: Props) {
               />
               <span className="text-xs font-semibold sm:text-sm">All</span>
               <span className="text-[10px] text-muted-foreground">
-                {formatItemCount(storefrontProducts.reduce((count, product) => count + getProductOptionCount(product), 0))}
+                {formatItemCount(storefrontProducts.length)}
               </span>
             </button>
 
             {visibleCategories.map((category) => {
               const image = category.imageUrl || getFallbackImage(category.name);
-              const count = storefrontProducts
-                .filter((product) => product.category === category.name)
-                .reduce((total, product) => total + getProductOptionCount(product), 0);
+              const count = storefrontProducts.filter((product) => product.category === category.name).length;
               return (
                 <button
                   key={category.id}
