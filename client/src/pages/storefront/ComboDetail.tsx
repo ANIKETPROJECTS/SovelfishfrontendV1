@@ -28,6 +28,7 @@ import { isStorefrontProductVisible } from "@/lib/storefrontProductVisibility";
 import { getActiveHubDb } from "@/lib/queryClient";
 import { resolveComboIncludedVariant } from "@/lib/comboIncludedVariant";
 import { resolveProductImageUrl } from "@/lib/productImageUrl";
+import { sortAvailableProductsFirst } from "@/lib/sortAvailableProductsFirst";
 
 import weighScaleIcon from "@assets/weight-scale_1774801344716.png";
 import piecesIcon from "@assets/cutlery_1774801395283.png";
@@ -491,12 +492,12 @@ export default function ComboDetail() {
   // Falls back to all available products if not enough same-category ones exist
   const comboProductIds = new Set((combo?.includes ?? []).map((inc) => inc.productId));
   const comboCategories = new Set(includedProducts.map(({ product }) => product?.category).filter(Boolean));
-  const sameCategorySimilar = products.filter(
+  const sameCategorySimilar = sortAvailableProductsFirst(products.filter(
     (p) => !p.isArchived && isNormalStorefrontProduct(p) && isStorefrontProductVisible(p) && !comboProductIds.has(p.id) && comboCategories.has(p.category)
-  );
+  ));
   const similarProducts = sameCategorySimilar.length >= 3
     ? sameCategorySimilar.slice(0, 10)
-    : products.filter((p) => !p.isArchived && isNormalStorefrontProduct(p) && isStorefrontProductVisible(p) && !comboProductIds.has(p.id)).slice(0, 10);
+    : sortAvailableProductsFirst(products.filter((p) => !p.isArchived && isNormalStorefrontProduct(p) && isStorefrontProductVisible(p) && !comboProductIds.has(p.id))).slice(0, 10);
 
   // Build a cart-item representation of this combo (for max-qty calculation)
   const comboCartItem = combo

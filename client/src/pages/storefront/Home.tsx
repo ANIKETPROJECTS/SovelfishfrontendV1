@@ -20,6 +20,7 @@ import { DemoCatalogPreview } from "@/components/storefront/DemoCatalogPreview";
 import { FreshCatchReels } from "@/components/storefront/FreshCatchReels";
 import { WhatsAppFloatingButton } from "@/components/storefront/WhatsAppFloatingButton";
 import { resolveProductImageUrl } from "@/lib/productImageUrl";
+import { sortAvailableProductsFirst } from "@/lib/sortAvailableProductsFirst";
 
 function getFallbackImage(_category: string): string {
   return noImageImg;
@@ -93,13 +94,13 @@ export default function Home() {
     navigate(`/category/${encodeURIComponent(catName)}`);
   };
 
-  const filteredProducts = products?.filter((p) => {
+  const filteredProducts = sortAvailableProductsFirst((products ?? []).filter((p) => {
     if (p.isArchived || p.batchExpired || !isNormalStorefrontProduct(p) || !isStorefrontProductVisible(p)) return false;
     const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          p.category.toLowerCase().includes(searchQuery.toLowerCase());
     if (activeCategory === "All") return matchesSearch;
     return p.category === activeCategory && matchesSearch;
-  }) || [];
+  }));
 
   const productMap = Object.fromEntries((products ?? []).map(p => [p.id, p]));
   const productSectionIds = new Set(
@@ -119,13 +120,13 @@ export default function Home() {
       })
       .map((product) => product.id),
   );
-  const unsectionedCatalogProducts = (products ?? []).filter((product) =>
+  const unsectionedCatalogProducts = sortAvailableProductsFirst((products ?? []).filter((product) =>
     !product.isArchived &&
     !product.batchExpired &&
     isNormalStorefrontProduct(product) &&
     isStorefrontProductVisible(product) &&
     !assignedProductIds.has(product.id),
-  );
+  ));
 
   const filteredCombos = searchQuery
     ? combos.filter(combo =>
@@ -156,17 +157,17 @@ export default function Home() {
     );
 
   const getSectionProducts = (sectionId: string) => {
-    const filtered = products?.filter(p => {
+    const filtered = (products ?? []).filter(p => {
       if (p.isArchived || p.batchExpired || !isNormalStorefrontProduct(p) || !isStorefrontProductVisible(p)) return false;
       if (Array.isArray(p.sectionId)) return p.sectionId.includes(sectionId);
       return p.sectionId === sectionId;
     }) || [];
-    return filtered;
+    return sortAvailableProductsFirst(filtered);
   };
 
-  const preorderProducts = (products ?? []).filter(
+  const preorderProducts = sortAvailableProductsFirst((products ?? []).filter(
     (p) => !p.isArchived && !p.batchExpired && isPreorderStorefrontProduct(p) && isStorefrontProductVisible(p),
-  );
+  ));
 
   const renderPreorderSection = (key: string, title: string) => {
     if (preorderProducts.length === 0) return null;

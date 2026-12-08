@@ -35,6 +35,7 @@ import {
 } from "@/lib/productVariants";
 import { getCartLineId } from "@shared/cuttingMethods";
 import { resolveProductImageUrl } from "@/lib/productImageUrl";
+import { sortAvailableProductsFirst } from "@/lib/sortAvailableProductsFirst";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { format } from "date-fns";
@@ -326,7 +327,9 @@ export default function ProductDetail() {
     : 0;
   const strikePrice = hasDiscount ? product!.originalPrice! : null;
 
-  const availableProducts = products?.filter((p) => !p.isArchived && p.id !== productId && isNormalStorefrontProduct(p) && isStorefrontProductVisible(p)) ?? [];
+  const availableProducts = sortAvailableProductsFirst(
+    products?.filter((p) => !p.isArchived && p.id !== productId && isNormalStorefrontProduct(p) && isStorefrontProductVisible(p)) ?? [],
+  );
   const sameCategory = availableProducts.filter((p) => p.category === product?.category);
   const otherCategory = availableProducts.filter((p) => p.category !== product?.category);
   const recommended = [...sameCategory, ...otherCategory].slice(0, 10);
@@ -433,7 +436,7 @@ export default function ProductDetail() {
               <img
                 src={resolveProductImageUrl(product.imageUrl) || getFallbackImage(product.category)}
                 alt={product.name}
-                className="h-full w-full rounded-[1.25rem] object-cover"
+                className="h-full w-full rounded-[1.25rem] bg-black object-contain"
               />
             </div>
             {product.status === "limited" && (
