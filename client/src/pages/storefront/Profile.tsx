@@ -48,6 +48,7 @@ import { useCityArea } from "@/context/CityAreaContext";
 import { OtpModal } from "@/components/storefront/OtpModal";
 import { CartDrawer } from "@/components/storefront/CartDrawer";
 import { apiRequest } from "@/lib/queryClient";
+import { resolveProductImageUrl } from "@/lib/productImageUrl";
 import type { Customer, CustomerAddress, OrderRequest, Product, UpdateCustomerAddress } from "@shared/schema";
 import { isCustomerOrderVisible } from "@shared/customerOrderVisibility";
 import { getValidAddressCoordinates } from "@shared/addressCoordinates";
@@ -546,7 +547,7 @@ function OrderCard({ order, productImageMap }: { order: OrderRequest; productIma
 
       <div className="px-4 py-3 space-y-2">
         {items.map((item, i) => {
-          const resolvedImage = item.imageUrl || productImageMap[String(item.productId)] || getFallbackImage('');
+          const resolvedImage = resolveProductImageUrl(item.imageUrl || productImageMap[String(item.productId)]) || getFallbackImage('');
           return (
           <div key={i} className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -847,7 +848,7 @@ function OrderGridCard({ order, productImageMap }: { order: OrderRequest; produc
         <p className="text-[10px] text-muted-foreground">{date} · {time}</p>
         <div className="pt-1 space-y-1.5">
           {items.slice(0, 2).map((item, i) => {
-            const resolvedImage = item.imageUrl || productImageMap[String(item.productId)] || getFallbackImage('');
+            const resolvedImage = resolveProductImageUrl(item.imageUrl || productImageMap[String(item.productId)]) || getFallbackImage('');
             return (
             <div key={i} className="flex items-center gap-1.5">
               <div className="w-7 h-7 rounded-lg overflow-hidden bg-slate-100 flex-shrink-0 border border-slate-200">

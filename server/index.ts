@@ -113,6 +113,16 @@ app.use((req, res, next) => {
   next();
 });
 
+const VPS_PRODUCT_IMAGES_DIRECTORY =
+  "/var/www/SovelfishadminV1/Images/freshstock/productimages";
+app.use(
+  "/Images/freshstock/productimages",
+  express.static(VPS_PRODUCT_IMAGES_DIRECTORY, {
+    fallthrough: false,
+    maxAge: "1d",
+  }),
+);
+
 (async () => {
   registerBannerVideoRoutes(app);
   await registerRoutes(httpServer, app);

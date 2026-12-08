@@ -27,6 +27,7 @@ import { isNormalStorefrontProduct } from "@shared/productVisibility";
 import { isStorefrontProductVisible } from "@/lib/storefrontProductVisibility";
 import { getActiveHubDb } from "@/lib/queryClient";
 import { resolveComboIncludedVariant } from "@/lib/comboIncludedVariant";
+import { resolveProductImageUrl } from "@/lib/productImageUrl";
 
 import weighScaleIcon from "@assets/weight-scale_1774801344716.png";
 import piecesIcon from "@assets/cutlery_1774801395283.png";
@@ -48,17 +49,21 @@ function ComboHeroImage({ productImages, productCategories, name, tags, imageUrl
   tags: string[];
   imageUrl?: string | null;
 }) {
-  if (imageUrl?.trim()) {
+  const resolvedImageUrl = resolveProductImageUrl(imageUrl);
+  if (resolvedImageUrl) {
     return (
       <div className="relative">
         <div className="aspect-[4/3] sm:aspect-square rounded-3xl overflow-hidden border border-border/20 shadow-xl bg-muted/10">
-          <img src={imageUrl} alt={name} className="w-full h-full object-cover" />
+          <img src={resolvedImageUrl} alt={name} className="w-full h-full object-cover" />
         </div>
       </div>
     );
   }
-  const images = productImages.length > 0
-    ? productImages
+  const resolvedProductImages = productImages
+    .map(resolveProductImageUrl)
+    .filter((image): image is string => Boolean(image));
+  const images = resolvedProductImages.length > 0
+    ? resolvedProductImages
     : productCategories.map(getFallbackImage);
 
   const n = Math.min(images.length, 3);
@@ -139,7 +144,7 @@ function IncludedProductCard({ item, product, comboName, comboItemPrice }: {
   comboItemPrice: number | null;
 }) {
   const category = product?.category ?? "Fish";
-  const img = product?.imageUrl || getFallbackImage(category);
+  const img = resolveProductImageUrl(product?.imageUrl) || getFallbackImage(category);
 
   // standalone price = what you'd pay buying this product separately
   const standalonePrice = product?.price ?? product?.originalPrice ?? null;
@@ -278,20 +283,24 @@ function IncludedProductCard({ item, product, comboName, comboItemPrice }: {
 }
 
 function ComboImages({ images, imageUrl }: { images: string[]; imageUrl?: string | null }) {
-  if (imageUrl?.trim()) {
+  const resolvedImageUrl = resolveProductImageUrl(imageUrl);
+  if (resolvedImageUrl) {
     return (
       <div className="relative w-full h-full overflow-hidden">
-        <img src={imageUrl} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
+        <img src={resolvedImageUrl} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
       </div>
     );
   }
-  const n = images.length;
+  const resolvedImages = images
+    .map(resolveProductImageUrl)
+    .filter((image): image is string => Boolean(image));
+  const n = resolvedImages.length;
   if (n === 0) return <div className="w-full h-full flex items-center justify-center text-4xl">🎁</div>;
   const slotPct = 100 / n;
   const widthPct = n === 1 ? 100 : slotPct + slotPct * 0.45;
   return (
     <div className="relative w-full h-full overflow-hidden">
-      {images.map((img, i) => (
+      {resolvedImages.map((img, i) => (
         <div
           key={i}
           className="absolute top-0 bottom-0"

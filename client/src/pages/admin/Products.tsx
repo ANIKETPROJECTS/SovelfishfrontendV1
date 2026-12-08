@@ -3,6 +3,7 @@ import { useForm, useFieldArray, Control } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Edit2, Trash2, CheckCircle2, MoreVertical, PlusCircle, X, ChevronDown, ChevronUp, Layers } from "lucide-react";
 import { insertProductSchema } from "@shared/schema";
+import { resolveProductImageUrl } from "@/lib/productImageUrl";
 import type { InsertProduct, Product, Section } from "@shared/schema";
 import { useProducts, useCreateProduct, useUpdateProduct, useBulkUpdateStatus, useDeleteProduct, useInventoryBatches, useAddInventoryBatch, useDeleteInventoryBatch } from "@/hooks/use-products";
 import { useQuery } from "@tanstack/react-query";
@@ -74,7 +75,7 @@ export default function Products() {
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-lg bg-muted overflow-hidden flex-shrink-0">
-                        {p.imageUrl ? <img src={p.imageUrl} className="w-full h-full object-cover" /> : <div className="w-full h-full bg-blue-50 flex items-center justify-center">🐟</div>}
+                        {p.imageUrl ? <img src={resolveProductImageUrl(p.imageUrl) ?? undefined} className="w-full h-full object-cover" /> : <div className="w-full h-full bg-blue-50 flex items-center justify-center">🐟</div>}
                       </div>
                       <span className="font-medium">{p.name}</span>
                     </div>

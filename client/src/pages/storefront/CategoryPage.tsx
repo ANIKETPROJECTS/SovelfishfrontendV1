@@ -17,6 +17,7 @@ import {
   isPreorderStorefrontProduct,
 } from "@shared/productVisibility";
 import { isStorefrontProductVisible } from "@/lib/storefrontProductVisibility";
+import { resolveProductImageUrl } from "@/lib/productImageUrl";
 
 import fishImg from "@assets/Gemini_Generated_Image_w6wqkkw6wqkkw6wq_(1)_1772713077919.png";
 import prawnsImg from "@assets/Gemini_Generated_Image_5xy0sd5xy0sd5xy0_1772713090650.png";
@@ -205,7 +206,7 @@ export default function CategoryPage() {
 
               {subsWithProducts.map((sc) => {
                 const isActive = activeSub.toLowerCase() === sc.name.toLowerCase();
-                const img = sc.imageUrl || heroImage;
+                const img = resolveProductImageUrl(sc.imageUrl) || heroImage;
                 return (
                   <button
                     key={sc.name}

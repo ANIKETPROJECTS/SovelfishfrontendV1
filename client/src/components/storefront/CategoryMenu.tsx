@@ -13,6 +13,7 @@ import masalaImg from "@assets/Gemini_Generated_Image_4e60a64e60a64e60_177271388
 import menuIcon from "@assets/menu_1774777071510.png";
 import bagIcon from "@/assets/bag-icon.png";
 import { isNormalStorefrontProduct } from "@shared/productVisibility";
+import { resolveProductImageUrl } from "@/lib/productImageUrl";
 
 function getFallbackImage(category: string) {
   switch (category) {
@@ -148,7 +149,7 @@ export function CategoryMenuDropdown({ open, onClose }: Props) {
             </button>
 
             {visibleCategories.map((category) => {
-              const image = category.imageUrl || getFallbackImage(category.name);
+              const image = resolveProductImageUrl(category.imageUrl) || getFallbackImage(category.name);
               const count = storefrontProducts.filter((product) => product.category === category.name).length;
               return (
                 <button

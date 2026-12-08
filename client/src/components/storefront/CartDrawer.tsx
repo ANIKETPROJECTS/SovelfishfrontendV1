@@ -21,6 +21,7 @@ import { OrderVoiceNoteRecorder } from "@/components/storefront/OrderVoiceNoteRe
 import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 import { isValidCuttingMethodSelection } from "@shared/cuttingMethods";
 import { formatProductMetadataValue } from "@/lib/productVariants";
+import { resolveProductImageUrl } from "@/lib/productImageUrl";
 import iconWalletImg from "@assets/wallet_1776953301704.png";
 import headerCartImg from "@assets/shopping-bag_1774706595493.png";
 import iconBinImg from "@assets/bin_1776927610776.png";
@@ -2053,7 +2054,7 @@ export function CartDrawer() {
                           <div className="flex items-center gap-3 p-3">
                             <div className="w-20 h-20 overflow-hidden flex-shrink-0 rounded-xl border border-[#f0dfcf]">
                               {item.isCombo && item.imageUrl ? (
-                                <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                                <img src={resolveProductImageUrl(item.imageUrl) ?? undefined} alt={item.name} className="w-full h-full object-cover" />
                               ) : item.isCombo && item.comboImages && item.comboImages.length > 0 ? (
                                 (() => {
                                   const imgs = item.comboImages!;
@@ -2068,7 +2069,7 @@ export function CartDrawer() {
                                           className="absolute top-0 bottom-0"
                                           style={{ left: `${i * slotPct}%`, width: `${widthPct}%`, zIndex: i }}
                                         >
-                                          <img src={img} alt="" className="w-full h-full object-cover" />
+                                          <img src={resolveProductImageUrl(img) ?? undefined} alt="" className="w-full h-full object-cover" />
                                           {i < n - 1 && (
                                             <div className="absolute top-0 right-0 bottom-0 w-4 bg-gradient-to-r from-transparent to-black/20" />
                                           )}
@@ -2078,7 +2079,7 @@ export function CartDrawer() {
                                   );
                                 })()
                               ) : (
-                                <img src={item.imageUrl || getFallbackImage(item.category)} alt={item.name} className="w-full h-full object-cover" />
+                                <img src={resolveProductImageUrl(item.imageUrl) || getFallbackImage(item.category)} alt={item.name} className="w-full h-full object-cover" />
                               )}
                             </div>
                             <div className="flex-1 min-w-0">

@@ -14,6 +14,7 @@ import {
   sortProductWeightVariants,
 } from "@/lib/productVariants";
 import type { ProductWeightVariant } from "@/lib/productVariants";
+import { resolveProductImageUrl } from "@/lib/productImageUrl";
 import noImageImg from "@/assets/coming-soon.png";
 import { normalizePreorderAvailability, findFirstPreorderDateKey } from "@shared/preorderAvailability";
 import { addDaysToDateKey, getIndiaDateKey } from "@shared/nextDayDelivery";
@@ -197,7 +198,7 @@ function SingleProductCard({
           </div>
         ) : (
           <img
-            src={product.imageUrl || getFallbackImage(product.category)}
+            src={resolveProductImageUrl(product.imageUrl) || getFallbackImage(product.category)}
             alt={product.name}
             loading="lazy"
             decoding="async"

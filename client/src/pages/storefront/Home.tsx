@@ -19,26 +19,31 @@ import { isStorefrontProductVisible } from "@/lib/storefrontProductVisibility";
 import { DemoCatalogPreview } from "@/components/storefront/DemoCatalogPreview";
 import { FreshCatchReels } from "@/components/storefront/FreshCatchReels";
 import { WhatsAppFloatingButton } from "@/components/storefront/WhatsAppFloatingButton";
+import { resolveProductImageUrl } from "@/lib/productImageUrl";
 
 function getFallbackImage(_category: string): string {
   return noImageImg;
 }
 
 function ComboImages({ images, imageUrl }: { images: string[]; imageUrl?: string | null }) {
-  if (imageUrl?.trim()) {
+  const resolvedImageUrl = resolveProductImageUrl(imageUrl);
+  if (resolvedImageUrl) {
     return (
       <div className="relative w-full h-full overflow-hidden">
-        <img src={imageUrl} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
+        <img src={resolvedImageUrl} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
       </div>
     );
   }
-  const n = images.length;
+  const resolvedImages = images
+    .map(resolveProductImageUrl)
+    .filter((image): image is string => Boolean(image));
+  const n = resolvedImages.length;
   const slotPct = 100 / n;
   const widthPct = n === 1 ? 100 : slotPct + slotPct * 0.45;
 
   return (
     <div className="relative w-full h-full overflow-hidden">
-      {images.map((img, i) => (
+      {resolvedImages.map((img, i) => (
         <div
           key={i}
           className="absolute top-0 bottom-0"
@@ -144,9 +149,11 @@ export default function Home() {
   ]));
 
   const getCategoryImage = (name: string) =>
-    categories.find((category) => category.name === name)?.imageUrl ||
-    products?.find((product) => product.category === name && product.imageUrl)?.imageUrl ||
-    null;
+    resolveProductImageUrl(
+      categories.find((category) => category.name === name)?.imageUrl ||
+      products?.find((product) => product.category === name && product.imageUrl)?.imageUrl ||
+      null,
+    );
 
   const getSectionProducts = (sectionId: string) => {
     const filtered = products?.filter(p => {

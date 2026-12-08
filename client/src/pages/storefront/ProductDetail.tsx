@@ -34,6 +34,7 @@ import {
   sortProductWeightVariants,
 } from "@/lib/productVariants";
 import { getCartLineId } from "@shared/cuttingMethods";
+import { resolveProductImageUrl } from "@/lib/productImageUrl";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { format } from "date-fns";
@@ -376,7 +377,7 @@ export default function ProductDetail() {
         title={`Buy ${product.name} Online in Mumbai | Fresh & Hygienically Cut`}
         description={`Order ${product.name} online in Mumbai. 100% fresh ${catKeyword}, hygienically cleaned & cut, delivered same-day to your doorstep. Free delivery above ₹500. Order now on Fresh Stock Xchange.`}
         canonical={`/product/${productId}`}
-        ogImage={product.imageUrl ?? undefined}
+        ogImage={resolveProductImageUrl(product.imageUrl) ?? undefined}
         ogType="product"
         jsonLd={[
           {
@@ -392,7 +393,7 @@ export default function ProductDetail() {
             "@context": "https://schema.org",
             "@type": "Product",
             "name": product.name,
-            "image": product.imageUrl ?? "https://fishtokri.com/og-default.png",
+            "image": resolveProductImageUrl(product.imageUrl) ?? "https://fishtokri.com/og-default.png",
             "description": `Fresh ${product.name}, hygienically cleaned and cut, delivered same-day across Mumbai.`,
             "category": product.category,
               "brand": { "@type": "Brand", "name": "Fresh Stock Xchange" },
@@ -430,7 +431,7 @@ export default function ProductDetail() {
           <div className="relative lg:sticky lg:top-24">
             <div className="aspect-square overflow-hidden rounded-3xl border border-[#9e5424] bg-white p-2 shadow-[0_10px_30px_rgba(82,39,15,.18)] sm:p-3">
               <img
-                src={product.imageUrl || getFallbackImage(product.category)}
+                src={resolveProductImageUrl(product.imageUrl) || getFallbackImage(product.category)}
                 alt={product.name}
                 className="h-full w-full rounded-[1.25rem] object-cover"
               />
