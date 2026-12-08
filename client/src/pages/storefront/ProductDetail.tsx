@@ -638,7 +638,10 @@ export default function ProductDetail() {
                   >
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent viewportClassName="h-auto max-h-[136px] overflow-y-auto">
+                  <SelectContent
+                    className="border-slate-200 bg-white text-[#1B324D] shadow-lg"
+                    viewportClassName="h-auto max-h-[136px] overflow-y-auto"
+                  >
                     {sortedVariants.map((variant) => {
                       const originalIndex = variants.indexOf(variant);
                       return (
