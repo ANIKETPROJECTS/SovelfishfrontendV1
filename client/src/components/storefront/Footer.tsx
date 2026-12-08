@@ -110,6 +110,15 @@ export function Footer() {
                 </a>
               </li>
               <li className="flex items-start gap-3">
+                <img src={phoneIcon} alt="" aria-hidden className="mt-0.5 h-5 w-5 shrink-0" style={whiteFilter} />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-white/80">Order inquiry</p>
+                  <a href="tel:+918879514551" className="break-all text-[15px] font-semibold text-white transition-colors hover:text-white">
+                    +91 8879514551
+                  </a>
+                </div>
+              </li>
+              <li className="flex items-start gap-3">
                 <MapPin aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-white" />
                 <span className="text-[15px] font-semibold leading-relaxed text-white">
                   RH 18, Sairaj Society, Plot 22, Sector 6, Airoli, Navi Mumbai, Maharashtra 400708
