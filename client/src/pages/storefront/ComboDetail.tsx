@@ -22,11 +22,11 @@ import iconTimeImg from "@assets/time_1776949603776.png";
 import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import type { Combo, Product } from "@shared/schema";
+import type { Combo, ComboItem, Product } from "@shared/schema";
 import { isNormalStorefrontProduct } from "@shared/productVisibility";
 import { isStorefrontProductVisible } from "@/lib/storefrontProductVisibility";
 import { getActiveHubDb } from "@/lib/queryClient";
-import { getDummyDetail } from "@/lib/productDummyData";
+import { resolveComboIncludedVariant } from "@/lib/comboIncludedVariant";
 
 import weighScaleIcon from "@assets/weight-scale_1774801344716.png";
 import piecesIcon from "@assets/cutlery_1774801395283.png";
@@ -132,9 +132,10 @@ function CouponCard({ code, desc }: { code: string; desc: string; onApply?: () =
   );
 }
 
-function IncludedProductCard({ item, product, comboItemPrice }: {
-  item: { productId: string; label: string };
+function IncludedProductCard({ item, product, comboName, comboItemPrice }: {
+  item: ComboItem;
   product?: Product;
+  comboName: string;
   comboItemPrice: number | null;
 }) {
   const category = product?.category ?? "Fish";
@@ -144,9 +145,21 @@ function IncludedProductCard({ item, product, comboItemPrice }: {
   const standalonePrice = product?.price ?? product?.originalPrice ?? null;
   const showPricing = standalonePrice != null && comboItemPrice != null && comboItemPrice < standalonePrice;
 
-  const dummy = product ? getDummyDetail(product.category) : null;
-  const piecesText = product?.pieces || dummy?.pieces;
-  const servesText = product?.serves || dummy?.serves;
+  const includedVariant = product
+    ? resolveComboIncludedVariant(comboName, item, product)
+    : undefined;
+  const isOptionScoped = Boolean(
+    product?.weightVariants?.length ||
+    product?.fishInventoryMode === "whole_fish" ||
+    product?.fishInventoryMode === "bulk_portions" ||
+    product?.wholeFishInventory,
+  );
+  const piecesText = isOptionScoped
+    ? includedVariant?.pieces || null
+    : product?.pieces || null;
+  const servesText = isOptionScoped
+    ? includedVariant?.serves || null
+    : product?.serves || null;
   const hasGrossOrNet = !!(product?.grossWeight || product?.netWeight);
   const hasStats = !!(piecesText || servesText || hasGrossOrNet);
 
@@ -696,6 +709,7 @@ export default function ComboDetail() {
                     key={i}
                     item={item}
                     product={product}
+                    comboName={combo.name}
                     comboItemPrice={getComboItemPrice(product)}
                   />
                 ))}
