@@ -10,4 +10,4 @@ Disallow: /*?filter=
 Disallow: /*?utm_
 Disallow: /search?
 
-Sitemap: https://fishtokri.com/sitemap.xml
+Sitemap: https://freshstockxchange.com/sitemap.xml

@@ -116,8 +116,8 @@ export default function CategoryPage() {
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",
           "itemListElement": [
-            { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://fishtokri.com/" },
-            { "@type": "ListItem", "position": 2, "name": categoryName, "item": `https://fishtokri.com/category/${encodeURIComponent(categoryName)}` },
+            { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://freshstockxchange.com/" },
+            { "@type": "ListItem", "position": 2, "name": categoryName, "item": `https://freshstockxchange.com/category/${encodeURIComponent(categoryName)}` },
           ],
         }}
       />

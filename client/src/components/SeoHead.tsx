@@ -1,6 +1,6 @@
 import { Helmet } from "react-helmet-async";
 
-const CANONICAL_DOMAIN = "https://fishtokri.com";
+const CANONICAL_DOMAIN = "https://freshstockxchange.com";
 const DEFAULT_OG_IMAGE = `${CANONICAL_DOMAIN}/og-default.png`;
 const SITE_NAME = "Fresh Stock Xchange";
 

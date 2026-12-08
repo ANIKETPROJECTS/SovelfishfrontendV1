@@ -21,7 +21,7 @@ app.use((req, res, next) => {
 // ── sitemap.xml — registered FIRST so Vite cannot intercept it ───────────────
 app.get("/sitemap.xml", async (_req, res) => {
   try {
-    const DOMAIN = "https://fishtokri.com";
+    const DOMAIN = "https://freshstockxchange.com";
     const today = new Date().toISOString().split("T")[0];
 
     const staticUrls = [
