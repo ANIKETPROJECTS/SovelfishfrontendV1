@@ -214,14 +214,19 @@ function SingleProductCard({
 
   return (
     <div
-      className={`group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm flex w-full flex-col transition-all duration-200 hover:shadow-md ${
-        brandText && compactBrandCard ? "h-auto max-w-[320px] self-start" : "h-full"
-      } ${
-        onProductClick || !disableNavigation ? "cursor-pointer" : ""
-      }`}
+      className={`${offerBulk
+        ? "group relative flex w-full flex-row gap-3 bg-transparent"
+        : `group relative flex w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:shadow-md ${
+            brandText && compactBrandCard ? "h-auto max-w-[320px] self-start" : "h-full"
+          }`
+      } ${onProductClick || !disableNavigation ? "cursor-pointer" : ""}`}
       onClick={onProductClick ?? (disableNavigation ? undefined : () => setLocation(getProductDetailPath()))}
     >
-      <div className={`relative w-full bg-slate-100 overflow-hidden ${brandText ? "aspect-square" : "aspect-square"}`}>
+      <div className={`relative overflow-hidden bg-slate-100 ${
+        offerBulk
+          ? "h-24 w-24 shrink-0 rounded-xl sm:h-28 sm:w-28"
+          : "aspect-square w-full"
+      }`}>
         {brandText && preorderContext && !product.imageUrl ? (
           <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-slate-100 px-4 text-center text-[#1B324D]">
             <span className="grid h-16 w-16 place-items-center rounded-full bg-white shadow-sm">
@@ -276,7 +281,11 @@ function SingleProductCard({
         )}
       </div>
 
-      <div className={`flex ${brandText && !compactBrandCard ? "flex-1" : "flex-none"} flex-col bg-white px-3 pb-3 pt-2.5 sm:px-3.5`}>
+      <div className={`flex min-w-0 flex-col ${
+        offerBulk
+          ? "flex-1 bg-transparent px-0 pb-0 pt-0"
+          : `${brandText && !compactBrandCard ? "flex-1" : "flex-none"} bg-white px-3 pb-3 pt-2.5 sm:px-3.5`
+      }`}>
         <h3 className="font-sans text-sm font-semibold leading-snug text-foreground mb-1 line-clamp-2 sm:text-base">
           {product.name}
         </h3>

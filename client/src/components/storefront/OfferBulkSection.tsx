@@ -64,27 +64,39 @@ export function OfferBulkSection({
       ) : offerGroups.length === 0 ? (
         <p className="py-4 text-sm text-muted-foreground">No bulk offers are available right now.</p>
       ) : (
-        <div className="space-y-7">
+        <div className="space-y-5">
           {offerGroups.map(({ offer, products: offerProducts }) => (
-            <div key={offer.id} data-testid={`bulk-offer-${offer.id}`}>
-              <h3 className="mb-3 text-base font-bold text-foreground sm:text-lg">{offer.name}</h3>
-              <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
+            <article
+              key={offer.id}
+              className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+              data-testid={`bulk-offer-${offer.id}`}
+            >
+              <header className="border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-5">
+                <h3 className="text-base font-bold text-foreground sm:text-lg">{offer.name}</h3>
+                {offerProducts.some(({ entry }) => entry.isFree) && (
+                  <p className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">
+                    Free items can be selected with a paid product from this offer.
+                  </p>
+                )}
+              </header>
+              <div className="divide-y divide-slate-100 px-4 sm:px-5">
                 {offerProducts.map(({ product, entry }, index) => (
-                  <ProductCard
-                    key={`${offer.id}:${entry.productId}:${index}`}
-                    product={product}
-                    offerBulk={{
-                      offerId: offer.id,
-                      offerName: offer.name,
-                      sectionId: section.id,
-                      sectionTitle: section.title,
-                      entry,
-                    }}
-                    brandText
-                  />
+                  <div key={`${offer.id}:${entry.productId}:${index}`} className="py-4 first:pt-4 last:pb-4">
+                    <ProductCard
+                      product={product}
+                      offerBulk={{
+                        offerId: offer.id,
+                        offerName: offer.name,
+                        sectionId: section.id,
+                        sectionTitle: section.title,
+                        entry,
+                      }}
+                      brandText
+                    />
+                  </div>
                 ))}
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}
