@@ -16,7 +16,7 @@ import searchImg from "@assets/search-interface-symbol_1774706690468.png";
 import micImg from "@assets/mic_1778182669857.png";
 import homeNavIcon from "@assets/home_1796104349171.png";
 import categoriesNavIcon from "@assets/category_(1)_1796104377292.png";
-import preorderNavIcon from "@assets/pre-order_1796827281454.png";
+import preorderNavIcon from "@assets/pre-order_(1)_1796827739744.png";
 import ordersNavIcon from "@assets/order_1796104417787.png";
 import accountNavIcon from "@assets/user_(3)_1796105716151.png";
 
