@@ -141,6 +141,7 @@ The 401s logged by the browser on `/api/auth/me` for unauthenticated users are e
 - Instant Delivery option (via Porter) with ₹49 extra charge shown clearly in cart and bill
 - Scheduled delivery slots (Morning, Midday, Afternoon, Evening) stored in per-hub `timeslots` collection
 - Availability badges, combo specials
+- Preorder shows active, non-expired products regardless of current stock; it does not show sold-out labels or combos
 - Homepage sections driven by MongoDB `sections` collection — products, combos, preorder, and Offer|Bulk
 
 ### Admin Panel

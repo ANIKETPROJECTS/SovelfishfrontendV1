@@ -12,10 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronLeft } from "lucide-react";
 import type { Category } from "@shared/schema";
-import {
-  isNormalStorefrontProduct,
-  isPreorderStorefrontProduct,
-} from "@shared/productVisibility";
+import { isNormalStorefrontProduct } from "@shared/productVisibility";
 import { isStorefrontProductVisible } from "@/lib/storefrontProductVisibility";
 import { resolveProductImageUrl } from "@/lib/productImageUrl";
 import { sortAvailableProductsFirst } from "@/lib/sortAvailableProductsFirst";
@@ -59,8 +56,8 @@ export default function CategoryPage() {
   // Keep preorder inventory out of the normal category product grid, but
   // surface it first in its own section for the selected category.
   const preorderProducts = sortAvailableProductsFirst(isAll
-    ? (products?.filter((p) => !p.isArchived && !p.batchExpired && isPreorderStorefrontProduct(p) && isStorefrontProductVisible(p)) || [])
-    : (products?.filter((p) => !p.isArchived && !p.batchExpired && isPreorderStorefrontProduct(p) && isStorefrontProductVisible(p) && p.category === categoryName) || []));
+    ? (products?.filter((p) => !p.isArchived && !p.batchExpired && isStorefrontProductVisible(p)) || [])
+    : (products?.filter((p) => !p.isArchived && !p.batchExpired && isStorefrontProductVisible(p) && p.category === categoryName) || []));
 
   const currentCategory = categories.find((c) => c.name === categoryName);
   const subCategories = currentCategory?.subCategories ?? [];

@@ -243,7 +243,7 @@ function SingleProductCard({
               Limited
             </Badge>
           )}
-          {product.status === "unavailable" && (
+          {!preorderContext && product.status === "unavailable" && (
             <Badge
               variant="outline"
               className={brandText

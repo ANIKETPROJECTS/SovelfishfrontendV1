@@ -503,7 +503,9 @@ export default function ProductDetail() {
               "@type": "Offer",
               "priceCurrency": "INR",
               "price": String(product.price ?? 0),
-              "availability": product.status === "unavailable" ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
+              "availability": !isPreorderProduct && product.status === "unavailable"
+                ? "https://schema.org/OutOfStock"
+                : "https://schema.org/InStock",
               "url": `https://freshstockxchange.com/product/${productId}`,
             },
           },
@@ -541,7 +543,7 @@ export default function ProductDetail() {
             {product.status === "limited" && (
               <Badge className="absolute left-5 top-5 rounded-full border border-white bg-white px-3 py-1 font-bold text-[#7B3A14] shadow-md">Limited Stock</Badge>
             )}
-            {product.status === "unavailable" && (
+            {!isPreorderProduct && product.status === "unavailable" && (
               <Badge className="absolute left-5 top-5 rounded-full border border-white bg-white px-3 py-1 font-bold text-[#7B3A14] shadow-md">Sold Out</Badge>
             )}
           </div>

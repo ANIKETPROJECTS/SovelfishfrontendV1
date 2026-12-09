@@ -15,7 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { Category, Section, Combo } from "@shared/schema";
 import noImageImg from "@/assets/coming-soon.png";
 import { SeoHead } from "@/components/SeoHead";
-import { isNormalStorefrontProduct, isPreorderStorefrontProduct } from "@shared/productVisibility";
+import { isNormalStorefrontProduct } from "@shared/productVisibility";
 import { isStorefrontProductVisible } from "@/lib/storefrontProductVisibility";
 import { DemoCatalogPreview } from "@/components/storefront/DemoCatalogPreview";
 import { FreshCatchReels } from "@/components/storefront/FreshCatchReels";
@@ -167,7 +167,7 @@ export default function Home() {
   };
 
   const preorderProducts = sortAvailableProductsFirst((products ?? []).filter(
-    (p) => !p.isArchived && !p.batchExpired && isPreorderStorefrontProduct(p) && isStorefrontProductVisible(p),
+    (p) => !p.isArchived && !p.batchExpired && isStorefrontProductVisible(p),
   ));
 
   const renderPreorderSection = (key: string, title: string) => {
