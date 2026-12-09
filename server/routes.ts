@@ -147,7 +147,7 @@ async function validateCuttingMethodsForHub(hub: any, items: any[]): Promise<str
   return null;
 }
 
-async function resolveOrderItemDetailsForHub(hub: any, items: any[]) {
+async function resolveOrderItemDetailsForHub(hub: any, items: any[], isPreorder = false) {
   const ids = [...new Set(items
     .map((item) => String(item.productId ?? "").trim())
     .filter((id) => /^[a-f\d]{24}$/i.test(id)))];
@@ -159,7 +159,7 @@ async function resolveOrderItemDetailsForHub(hub: any, items: any[]) {
         hub.Combo.find({ _id: { $in: ids } }).select("_id serves includes.productId includes.label includes.quantity").lean() as Promise<any[]>,
       ])
     : [[], []];
-  return resolveOrderItemOptionDetails(items, products, combos);
+  return resolveOrderItemOptionDetails(items, products, combos, { isPreorder });
 }
 
 function parseTimeslotStartMinutes(timeslot: any): number | null {
@@ -672,7 +672,7 @@ export async function registerRoutes(
       const product = productsById.get(id);
       const combo = combosById.get(id);
       if (product) {
-        if (product.isArchived || product.status === "unavailable") {
+        if (product.isArchived || (product.status === "unavailable" && payload.orderType !== "preorder")) {
           throw Object.assign(new Error(`"${product.name}" is no longer available.`), { statusCode: 400 });
         }
         const weighted = item.weightKgPerUnit != null || Boolean(item.fishBatchId);
@@ -1806,7 +1806,11 @@ export async function registerRoutes(
         if (cuttingMethodsError) {
           return res.status(400).json({ message: cuttingMethodsError });
         }
-        const itemDetails = await resolveOrderItemDetailsForHub(hub, orderPayload.items ?? []);
+        const itemDetails = await resolveOrderItemDetailsForHub(
+          hub,
+          orderPayload.items ?? [],
+          orderPayload.orderType === "preorder",
+        );
         if (itemDetails.error) {
           return res.status(400).json({ message: itemDetails.error });
         }
@@ -2060,7 +2064,11 @@ export async function registerRoutes(
       if (cuttingMethodsError) {
         return res.status(400).json({ message: cuttingMethodsError });
       }
-      const itemDetails = await resolveOrderItemDetailsForHub(hub, orderPayload.items ?? []);
+      const itemDetails = await resolveOrderItemDetailsForHub(
+        hub,
+        orderPayload.items ?? [],
+        orderPayload.orderType === "preorder",
+      );
       if (itemDetails.error) {
         return res.status(400).json({ message: itemDetails.error });
       }
@@ -3589,7 +3597,11 @@ export async function registerRoutes(
             return res.status(400).json({ message: cuttingMethodsError });
           }
           if (!isInternalPaymentFinalizer) {
-            const itemDetails = await resolveOrderItemDetailsForHub(cuttingHub, input.items as any[]);
+            const itemDetails = await resolveOrderItemDetailsForHub(
+              cuttingHub,
+              input.items as any[],
+              input.orderType === "preorder",
+            );
             if (itemDetails.error) {
               return res.status(400).json({ message: itemDetails.error });
             }

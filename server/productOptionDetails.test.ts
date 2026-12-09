@@ -116,6 +116,28 @@ test("missing option details stay empty rather than falling back to parent value
   assert.equal(result.items[0].serves, null);
 });
 
+test("whole fish preorders succeed even when no current batch exists", () => {
+  const result = resolveOrderItemOptionDetails(
+    [{ productId: "fish-empty", quantity: 1 }],
+    [{
+      _id: "fish-empty",
+      name: "Rawas",
+      fishInventoryMode: "whole_fish",
+      status: "unavailable",
+      pieces: "1 whole fish",
+      serves: "Serves 3",
+      batches: [],
+    }],
+    [],
+    { isPreorder: true },
+  );
+  assert.equal(result.error, null);
+  assert.equal(result.items[0].fishBatchId, null);
+  assert.equal(result.items[0].inventoryBatchId, null);
+  assert.equal(result.items[0].pieces, "1 whole fish");
+  assert.equal(result.items[0].serves, "Serves 3");
+});
+
 test("combo snapshots preserve configured included item identity and quantity", () => {
   const result = resolveOrderItemOptionDetails(
     [{ productId: "combo-1", quantity: 1 }],

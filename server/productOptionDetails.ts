@@ -66,7 +66,9 @@ export function resolveOrderItemOptionDetails(
   items: any[],
   products: any[],
   combos: any[] = [],
+  options: { isPreorder?: boolean } = {},
 ): ProductOptionDetailsResult {
+  const isPreorder = options.isPreorder === true;
   const productsById = new Map(products.map((product) => [String(product._id), product]));
   const combosById = new Map(combos.map((combo) => [String(combo._id), combo]));
 
@@ -97,6 +99,18 @@ export function resolveOrderItemOptionDetails(
         String(entry?._id ?? entry?.batchId ?? "") === selectedBatchId,
       );
       if (!selectedBatchId || !batch) {
+        if (isPreorder) {
+          resolvedItems.push({
+            ...item,
+            fishBatchId: null,
+            inventoryBatchId: null,
+            batchNumber: null,
+            pieces: cleanText(product.pieces),
+            serves: cleanText(product.serves),
+            bulkOptionId: null,
+          });
+          continue;
+        }
         return {
           items,
           error: `The selected fish batch for "${product.name}" is no longer available. Please choose another weight.`,
