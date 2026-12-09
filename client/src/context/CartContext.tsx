@@ -46,6 +46,8 @@ export interface CartItem extends Omit<Product, 'id'> {
   cityAreaCharge?: number | null;
   cartBaseId?: string;
   availableCuttingMethods?: string[];
+  offerId?: string | null;
+  offerName?: string | null;
   offerSectionId?: string | null;
   offerSectionTitle?: string | null;
   offerCatalogPrice?: number | null;
@@ -119,6 +121,7 @@ function calcMaxQty(
   liveProductsLoaded: boolean,
 ): number {
   if (item.isPreviewOnly) return 999;
+  if (item.offerIsFree === true) return 1;
   if (item.isPreorderCheckout) return 999;
 
   if (item.isCombo) {
@@ -250,6 +253,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
             Number.isInteger(Number(item.quantity)) &&
             Number(item.quantity) > 0 &&
             item.isPreviewOnly !== true,
+          ).map((item: CartItem) =>
+            item.offerIsFree === true ? { ...item, quantity: 1 } : item,
           ) as CartItem[]
         : [];
       setItems(restored);
@@ -300,7 +305,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [liveProducts],
   );
   const pricedItems = useMemo(() => items.map((item) => {
-    const basePrice = item.offerSectionId
+    const basePrice = item.offerId
       ? Number(item.offerEffectivePrice ?? 0) + Number(item.offerCuttingOption?.price ?? 0)
       : item.basePrice ?? item.price;
     return {
@@ -331,14 +336,29 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (
       (product as CartItem).offerIsFree === true &&
       !items.some((item) =>
-        item.offerSectionId === (product as CartItem).offerSectionId &&
+        item.offerId === (product as CartItem).offerId &&
         item.offerIsFree !== true &&
         Number(item.offerEffectivePrice ?? item.basePrice ?? item.price) > 0,
       )
     ) {
       toast({
-        title: "Add a paid Offer|Bulk product first",
+        title: "Add a paid bulk-offer product first",
         description: "A free item is available only with a paid product from the same section.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (
+      (product as CartItem).offerIsFree === true &&
+      items.some((item) =>
+        item.offerId === (product as CartItem).offerId &&
+        item.offerIsFree === true &&
+        getCartProductId(item) === getCartProductId(product as CartItem),
+      )
+    ) {
+      toast({
+        title: "Free product already selected",
+        description: "Remove it from the cart before choosing a different option.",
         variant: "destructive",
       });
       return;
@@ -481,16 +501,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems((current) => {
       const removed = current.find((item) => String(item.id) === String(productId));
       const next = current.filter((item) => String(item.id) !== String(productId));
-      if (!removed?.offerSectionId || removed.offerIsFree === true) return next;
+      if (!removed?.offerId || removed.offerIsFree === true) return next;
       const hasPaidOfferItem = next.some((item) =>
-        item.offerSectionId === removed.offerSectionId &&
+        item.offerId === removed.offerId &&
         item.offerIsFree !== true &&
         Number(item.offerEffectivePrice ?? item.basePrice ?? item.price) > 0,
       );
       return hasPaidOfferItem
         ? next
         : next.filter((item) =>
-            !(item.offerSectionId === removed.offerSectionId && item.offerIsFree === true),
+            !(item.offerId === removed.offerId && item.offerIsFree === true),
           );
     });
   };
@@ -504,7 +524,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const item = current.find((i) => String(i.id) === String(productId));
       if (!item) return current;
 
-      let nextQuantity = Math.floor(quantity);
+      let nextQuantity = item.offerIsFree === true ? 1 : Math.floor(quantity);
       if (nextQuantity > item.quantity) {
         const maxTotal = calcMaxQty(
           item,

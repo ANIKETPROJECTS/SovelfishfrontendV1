@@ -24,7 +24,13 @@ import { addDaysToDateKey, getIndiaDateKey } from "@shared/nextDayDelivery";
 type ProductCardProps = {
   product: Product;
   preorderContext?: boolean;
-  offerBulk?: { sectionId: string; sectionTitle: string; entry: OfferBulkItem };
+  offerBulk?: {
+    offerId: string;
+    offerName: string;
+    sectionId: string;
+    sectionTitle: string;
+    entry: OfferBulkItem;
+  };
   disableNavigation?: boolean;
   onProductClick?: () => void;
   detailVariantKey?: string;
@@ -178,7 +184,7 @@ function SingleProductCard({
   const getProductDetailPath = () => {
     const query = new URLSearchParams();
     if (preorderContext) query.set("preorder", "1");
-    if (offerBulk) query.set("offerSection", offerBulk.sectionId);
+    if (offerBulk) query.set("offerId", offerBulk.offerId);
     if (detailVariantKey) query.set("saleOption", detailVariantKey);
     if (showWeightSelector) {
       query.set("showOptions", "1");

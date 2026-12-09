@@ -21,6 +21,7 @@ import { useState, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
 import type { OfferBulkCuttingOption, Product, Section } from "@shared/schema";
+import { useBulkOffers } from "@/hooks/use-bulk-offers";
 import { isNormalStorefrontProduct } from "@shared/productVisibility";
 import { isStorefrontProductVisible } from "@/lib/storefrontProductVisibility";
 import { isValidCuttingMethodSelection } from "@shared/cuttingMethods";
@@ -169,11 +170,20 @@ export default function ProductDetail() {
   const { toast } = useToast();
   const { data: products, isLoading } = useProducts();
   const search = useSearch();
-  const requestedOfferSectionId = new URLSearchParams(search).get("offerSection");
-  const { data: sections = [], isLoading: isOfferSectionsLoading } = useQuery<Section[]>({
+  const requestedOfferId = new URLSearchParams(search).get("offerId");
+  const {
+    data: sections = [],
+    isLoading: isOfferSectionsLoading,
+    isError: isOfferSectionsError,
+  } = useQuery<Section[]>({
     queryKey: ["/api/sections"],
-    enabled: Boolean(requestedOfferSectionId),
+    enabled: Boolean(requestedOfferId),
   });
+  const {
+    data: bulkOffers = [],
+    isLoading: isBulkOffersLoading,
+    isError: isBulkOffersError,
+  } = useBulkOffers(Boolean(requestedOfferId));
   const { addToCart, updateQuantity, updatePreorderDeliveryDate, appliedCoupon, setAppliedCoupon, items: cartItems, computeMaxQty } = useCart();
   const { customer, openLoginModal } = useCustomer();
   const [qty, setQty] = useState(1);
@@ -194,20 +204,24 @@ export default function ProductDetail() {
     !p.batchExpired &&
     (preorderRequested || isStorefrontProductVisible(p)),
   );
-  const offerSection = requestedOfferSectionId
+  const offer = requestedOfferId
+    ? bulkOffers.find((item) => item.id === requestedOfferId) ?? null
+    : null;
+  const offerSection = offer
     ? sections.find((section) =>
-        section.id === requestedOfferSectionId &&
+        section.id === offer.sectionId &&
         section.type === "offer_bulk" &&
         section.isActive !== false,
       ) ?? null
     : null;
-  const offerEntry = offerSection?.offerItems?.find((entry) => entry.productId === productId) ?? null;
+  const offerEntry = offer?.items.find((entry) => entry.productId === productId) ?? null;
   const invalidOfferReference = Boolean(
-    requestedOfferSectionId &&
+    requestedOfferId &&
     !isLoading &&
     products !== undefined &&
+    !isBulkOffersLoading &&
     !isOfferSectionsLoading &&
-    (!offerSection || !offerEntry),
+    (isBulkOffersError || isOfferSectionsError || !offer || !offerSection || !offerEntry),
   );
   const isWholeFishProduct = Boolean(
     product?.fishInventoryMode === "whole_fish" || product?.wholeFishInventory === true,
@@ -245,12 +259,14 @@ export default function ProductDetail() {
   const displayPrice = offerEntry
     ? offerEffectivePrice + offerCuttingFee
     : Number(selectedVariant?.price ?? product?.price ?? 0);
-  const offerCartProduct = cartProduct && offerSection && offerEntry
+  const offerCartProduct = cartProduct && offer && offerSection && offerEntry
     ? {
         ...cartProduct,
-        id: `${String(cartProduct.id)}::offer::${offerSection.id}::cut::${selectedOfferCuttingOption?.id ?? "none"}`,
-        cartBaseId: `${String(cartProduct.id)}::offer::${offerSection.id}::cut::${selectedOfferCuttingOption?.id ?? "none"}`,
+        id: `${String(cartProduct.id)}::offer::${offer.id}::cut::${selectedOfferCuttingOption?.id ?? "none"}`,
+        cartBaseId: `${String(cartProduct.id)}::offer::${offer.id}::cut::${selectedOfferCuttingOption?.id ?? "none"}`,
         originalId: product?.id,
+        offerId: offer.id,
+        offerName: offer.name,
         offerSectionId: offerSection.id,
         offerSectionTitle: offerSection.title,
         offerCatalogPrice,
@@ -263,7 +279,7 @@ export default function ProductDetail() {
       } as any
     : cartProduct;
   const hasPaidOfferItemInCart = Boolean(offerSection && cartItems.some((item) =>
-    item.offerSectionId === offerSection.id &&
+    item.offerId === offer?.id &&
     item.offerIsFree !== true &&
     Number(item.offerEffectivePrice ?? item.basePrice ?? item.price) > 0,
   ));
@@ -346,12 +362,16 @@ export default function ProductDetail() {
   useEffect(() => {
     if (!invalidOfferReference) return;
     toast({
-      title: "This Offer|Bulk item is no longer available",
-      description: "The offer changed. You have been redirected to the store.",
+      title: isBulkOffersError || isOfferSectionsError
+        ? "Could not load this bulk offer"
+        : "This bulk-offer product is no longer available",
+      description: isBulkOffersError || isOfferSectionsError
+        ? "Refresh and try again. You have been redirected to the store."
+        : "The offer changed. You have been redirected to the store.",
       variant: "destructive",
     });
     setLocation("/");
-  }, [invalidOfferReference, setLocation, toast]);
+  }, [invalidOfferReference, isBulkOffersError, isOfferSectionsError, setLocation, toast]);
 
   // Inventory cap — same logic as home screen and ComboDetail
   const cartLineId = offerCartProduct
@@ -437,7 +457,7 @@ export default function ProductDetail() {
     product: recommendedProduct,
   }));
 
-  if (isLoading || (requestedOfferSectionId && isOfferSectionsLoading) || invalidOfferReference) {
+  if (isLoading || (requestedOfferId && (isBulkOffersLoading || isOfferSectionsLoading)) || invalidOfferReference) {
     return (
       <div className="min-h-screen home-storefront-page">
         <Header
@@ -846,7 +866,7 @@ export default function ProductDetail() {
 
             {offerEntry?.isFree && !hasPaidOfferItemInCart && (
               <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900" role="status">
-                Add a paid product from {offerSection?.title ?? "this Offer|Bulk section"} first to select this free item.
+                Add a paid product from {offer?.name ?? "this bulk offer"} first to select this free item.
               </p>
             )}
 
@@ -902,8 +922,8 @@ export default function ProductDetail() {
                       }
                       if (offerEntry?.isFree && !hasPaidOfferItemInCart) {
                         toast({
-                          title: "Add a paid Offer|Bulk product first",
-                          description: "A free item is available only with a paid product from the same section.",
+                          title: "Add a paid bulk-offer product first",
+                          description: "A free item is available only with a paid product from the same offer.",
                           variant: "destructive",
                         });
                         return;

@@ -37,7 +37,7 @@ to MongoDB or shown by the production build.
   - `routes.ts` — API route definitions (all data routes are hub-aware via X-Hub-DB header)
   - `db.ts` — Minimal placeholder (no default DB connection)
   - `adminDb.ts` — `fishtokri_admin` DB connection; stores SuperHub, SubHub, admin Users, sessions
-  - `hubConnections.ts` — Per-location DB connection cache; provides Product, Section, Carousel, Category, Combo models per hub
+   - `hubConnections.ts` — Per-location DB connection cache; provides Product, Section, Carousel, Category, Combo, and BulkOffer models per hub
   - `ordersDb.ts` — Shared `orders` DB connection
   - `customerDb.ts` — Shared `customers` DB connection
   - `storage.ts` — Data access layer for user auth, orders, and customers
@@ -57,11 +57,11 @@ The app uses **multiple MongoDB databases** — one per hub (location), plus sha
 | `fishtokri_admin` | Admin users, sessions, SuperHub & SubHub config |
 | `orders` | All customer orders (shared across hubs) |
 | `customers` | Customer profiles and addresses (shared) |
-| `<hub-dbName>` | Per-location products, sections, carousel, categories, combos |
+| `<hub-dbName>` | Per-location products, sections, carousel, categories, combos, and bulk offers |
 
 Each storefront API request includes an `X-Hub-DB` header (set by the frontend based on the selected location) to route reads and writes to the correct hub database. No shared default database is created.
 
-Per-hub collections include: products, sections, carousel, categories, combos, and **timeslots**. Timeslots are auto-seeded with defaults on first fetch if the hub DB has none.
+Per-hub collections include: products, sections, carousel, categories, combos, **bulkOffers**, and **timeslots**. Timeslots are auto-seeded with defaults on first fetch if the hub DB has none.
 
 ## Environment Variables
 
@@ -142,7 +142,7 @@ The 401s logged by the browser on `/api/auth/me` for unauthenticated users are e
 - Scheduled delivery slots (Morning, Midday, Afternoon, Evening) stored in per-hub `timeslots` collection
 - Availability badges, combo specials
 - Preorder is available only on its dedicated `/preorder` page, with active non-expired products regardless of current stock; it does not show sold-out labels or combos
-- Homepage sections driven by MongoDB `sections` collection — products, combos, and Offer|Bulk
+- Homepage sections driven by MongoDB `sections` collection — products, combos, and Offer|Bulk. Bulk offers are separate records in the selected hub's `bulkOffers` collection.
 
 ### Admin Panel
 - Secure login (session-based auth)
@@ -150,5 +150,5 @@ The 401s logged by the browser on `/api/auth/me` for unauthenticated users are e
 - Full CRUD for products and categories
 - Order management (pending/confirmed)
 - Carousel slide management
-- **Sections management** (`/admin/sections`) — create/edit/delete homepage sections; section types include products, combos, preorder, and Offer|Bulk, with configured Offer|Bulk product pricing and cutting choices. Preorder sections are not rendered in the regular storefront.
+- **Sections management** (`/admin/sections`) — create/edit/delete homepage sections; section types include products, combos, preorder, and Offer|Bulk. An Offer|Bulk section is only a container; offers and their product settings live in separate `bulkOffers` records. Preorder sections are not rendered in the regular storefront.
 - Products have a `sectionId` field to assign them to a specific homepage section

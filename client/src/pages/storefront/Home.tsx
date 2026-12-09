@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { Header } from "@/components/storefront/Header";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { OfferBulkSection } from "@/components/storefront/OfferBulkSection";
+import { useBulkOffers } from "@/hooks/use-bulk-offers";
 import { CartDrawer } from "@/components/storefront/CartDrawer";
 import { Footer } from "@/components/storefront/Footer";
 import { useProducts } from "@/hooks/use-products";
@@ -69,6 +70,11 @@ export default function Home() {
   const { data: products, isLoading, isSuccess: productsLoaded } = useProducts();
   const { data: categories = [], isSuccess: categoriesLoaded } = useQuery<Category[]>({ queryKey: ["/api/categories"] });
   const { data: sections = [], isSuccess: sectionsLoaded } = useQuery<Section[]>({ queryKey: ["/api/sections"] });
+  const {
+    data: bulkOffers = [],
+    isLoading: bulkOffersLoading,
+    isError: bulkOffersError,
+  } = useBulkOffers();
   const { data: combos = [], isSuccess: combosLoaded } = useQuery<Combo[]>({ queryKey: ["/api/combos"] });
   const { addToCart, removeFromCart, updateQuantity, items: cartItems, computeMaxQty } = useCart();
   const [activeCategory, setActiveCategory] = useState("All");
@@ -374,6 +380,9 @@ export default function Home() {
               <OfferBulkSection
                 key={section.id}
                 section={section}
+                offers={bulkOffers}
+                offersLoading={bulkOffersLoading}
+                offersError={bulkOffersError}
                 products={products ?? []}
               />
             );

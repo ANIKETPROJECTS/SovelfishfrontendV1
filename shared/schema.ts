@@ -170,7 +170,6 @@ export type Section = {
   type: "products" | "combos" | "preorder" | "offer_bulk";
   sortOrder: number;
   isActive: boolean;
-  offerItems?: OfferBulkItem[];
 };
 
 export type OfferBulkCuttingOption = {
@@ -186,12 +185,20 @@ export type OfferBulkItem = {
   cuttingOptions: OfferBulkCuttingOption[];
 };
 
+export type BulkOffer = {
+  id: string;
+  name: string;
+  sectionId: string;
+  sortOrder: number;
+  isActive: boolean;
+  items: OfferBulkItem[];
+};
+
 export type InsertSection = {
   title: string;
   type?: "products" | "combos" | "preorder" | "offer_bulk";
   sortOrder?: number;
   isActive?: boolean;
-  offerItems?: OfferBulkItem[];
 };
 
 export type OrderItem = {
@@ -215,6 +222,8 @@ export type OrderItem = {
   serves?: string | null;
   imageUrl?: string | null;
   cuttingMethods?: string[];
+  offerId?: string | null;
+  offerName?: string | null;
   offerSectionId?: string | null;
   offerSectionTitle?: string | null;
   offerCatalogPrice?: number | null;
@@ -424,16 +433,6 @@ export const insertSectionSchema = z.object({
   type: z.enum(["products", "combos", "preorder", "offer_bulk"]).optional(),
   sortOrder: z.number().optional(),
   isActive: z.boolean().optional(),
-  offerItems: z.array(z.object({
-    productId: z.string().min(1),
-    priceOverride: z.number().finite().min(0).nullable().optional(),
-    isFree: z.boolean().optional().default(false),
-    cuttingOptions: z.array(z.object({
-      id: z.string().min(1),
-      name: z.string().min(1),
-      price: z.number().finite().min(0),
-    })).optional().default([]),
-  })).optional(),
 });
 
 const deliveryAddressDetailSchema = z.object({
@@ -492,6 +491,8 @@ export const insertOrderRequestSchema = z.object({
     serves: z.string().nullable().optional(),
     imageUrl: z.string().nullable().optional(),
     cuttingMethods: z.array(z.string().trim().min(1)).max(1, "Choose one cutting method").optional(),
+    offerId: z.string().nullable().optional(),
+    offerName: z.string().nullable().optional(),
     offerSectionId: z.string().nullable().optional(),
     offerSectionTitle: z.string().nullable().optional(),
     offerCatalogPrice: z.number().finite().min(0).nullable().optional(),

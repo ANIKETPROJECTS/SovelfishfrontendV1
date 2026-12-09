@@ -10,7 +10,16 @@ type OfferBulkSection = {
   title?: unknown;
   type?: unknown;
   isActive?: unknown;
-  offerItems?: unknown;
+};
+
+type BulkOfferRecord = {
+  _id?: unknown;
+  id?: unknown;
+  name?: unknown;
+  sectionId?: unknown;
+  sortOrder?: unknown;
+  isActive?: unknown;
+  items?: unknown;
 };
 
 type OfferBulkProduct = {
@@ -25,6 +34,9 @@ type OfferBulkProduct = {
 };
 
 const OFFER_ITEM_FIELDS = [
+  "offerId",
+  "offerName",
+  "offerSectionId",
   "offerSectionTitle",
   "offerCatalogPrice",
   "offerEffectivePrice",
@@ -51,7 +63,7 @@ function configuredCuttingOptions(value: unknown): OfferCuttingOption[] {
 }
 
 function isOfferLine(item: Record<string, any>): boolean {
-  return item.offerSectionId != null && idOf(item.offerSectionId) !== "";
+  return idOf(item.offerId) !== "" && idOf(item.offerSectionId) !== "";
 }
 
 function hasOfferData(item: Record<string, any>): boolean {
@@ -59,13 +71,14 @@ function hasOfferData(item: Record<string, any>): boolean {
 }
 
 /**
- * Resolves section-specific prices and cutting choices from the current menu.
+ * Resolves offer-specific prices and cutting choices from the current menu.
  * This is intentionally separate from product catalog data: the offer never
  * mutates the product's normal price or cutting methods.
  */
 export function resolveOfferBulkOrderItems(
   rawItems: readonly Record<string, any>[],
   sections: readonly OfferBulkSection[],
+  offers: readonly BulkOfferRecord[],
   products: readonly OfferBulkProduct[],
 ): { items?: Record<string, any>[]; error?: string } {
   const items = rawItems.map((item) => ({ ...item }));
@@ -73,13 +86,18 @@ export function resolveOfferBulkOrderItems(
   if (!offerLinesExist) return { items };
 
   if (items.some((item) => hasOfferData(item) && !isOfferLine(item))) {
-    return { error: "Offer pricing is missing its section reference. Please refresh the cart." };
+    return { error: "Offer pricing is missing its offer or section reference. Please refresh the cart." };
   }
 
   const sectionsById = new Map(
     sections
       .filter((section) => section.type === "offer_bulk" && section.isActive !== false)
       .map((section) => [idOf(section._id ?? section.id), section]),
+  );
+  const offersById = new Map(
+    offers
+      .filter((offer) => offer.isActive !== false)
+      .map((offer) => [idOf(offer._id ?? offer.id), offer]),
   );
   const productsById = new Map(products.map((product) => [idOf(product._id ?? product.id), product]));
   const resolved: Record<string, any>[] = [];
@@ -91,14 +109,16 @@ export function resolveOfferBulkOrderItems(
     }
 
     const sectionId = idOf(item.offerSectionId);
+    const offerId = idOf(item.offerId);
     const section = sectionsById.get(sectionId);
+    const offer = offersById.get(offerId);
     const productId = idOf(item.productId);
     const product = productsById.get(productId);
-    if (!section || !product || product.isArchived === true) {
+    if (!section || !offer || idOf(offer.sectionId) !== sectionId || !product || product.isArchived === true) {
       return { error: "An Offer|Bulk item is no longer available. Please refresh your cart." };
     }
 
-    const configuredItems = Array.isArray(section.offerItems) ? section.offerItems : [];
+    const configuredItems = Array.isArray(offer.items) ? offer.items : [];
     const entry = configuredItems.find((rawEntry) =>
       rawEntry && typeof rawEntry === "object" &&
       idOf((rawEntry as Record<string, unknown>).productId) === productId,
@@ -142,10 +162,16 @@ export function resolveOfferBulkOrderItems(
     const effectivePrice = isFree ? 0 : priceOverride ?? catalogPrice;
     const cuttingFee = cuttingOption?.price ?? 0;
     const lineBasePrice = effectivePrice + cuttingFee;
+    if (isFree && Number(item.quantity) > 1) {
+      return { error: "Only one free product can be selected from an Offer|Bulk offer." };
+    }
+    const offerName = String(offer.name ?? "").trim();
     const sectionTitle = String(section.title ?? "").trim();
     resolved.push({
       ...item,
       name: String(product.name ?? item.name ?? "Product"),
+      offerId,
+      offerName: offerName || "Bulk offer",
       offerSectionId: sectionId,
       offerSectionTitle: sectionTitle || "Offer|Bulk",
       offerCatalogPrice: catalogPrice,
@@ -158,21 +184,34 @@ export function resolveOfferBulkOrderItems(
     });
   }
 
-  const sectionIdsWithFreeItems = new Set(
+  const freeQuantitiesByOfferProduct = new Map<string, number>();
+  for (const item of resolved) {
+    if (item.offerIsFree !== true) continue;
+    const key = `${idOf(item.offerId)}:${idOf(item.productId)}`;
+    freeQuantitiesByOfferProduct.set(
+      key,
+      (freeQuantitiesByOfferProduct.get(key) ?? 0) + Number(item.quantity ?? 0),
+    );
+  }
+  if ([...freeQuantitiesByOfferProduct.values()].some((quantity) => quantity > 1)) {
+    return { error: "Only one free unit of each product can be selected from an Offer|Bulk offer." };
+  }
+
+  const offerIdsWithFreeItems = new Set(
     resolved
       .filter((item) => item.offerIsFree === true)
-      .map((item) => idOf(item.offerSectionId)),
+      .map((item) => idOf(item.offerId)),
   );
-  for (const sectionId of sectionIdsWithFreeItems) {
+  for (const offerId of offerIdsWithFreeItems) {
     const hasPaidProduct = resolved.some((item) =>
-      idOf(item.offerSectionId) === sectionId &&
+      idOf(item.offerId) === offerId &&
       item.offerIsFree !== true &&
       Number(item.offerEffectivePrice) > 0 &&
       Number(item.quantity) > 0,
     );
     if (!hasPaidProduct) {
       return {
-        error: "Add at least one paid product from the same Offer|Bulk section to keep its free item.",
+        error: "Add at least one paid product from the same Offer|Bulk offer to keep its free item.",
       };
     }
   }

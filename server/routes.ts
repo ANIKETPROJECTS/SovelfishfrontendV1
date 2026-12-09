@@ -572,44 +572,49 @@ export async function registerRoutes(
     if (!Array.isArray(rawItems)) {
       throw Object.assign(new Error("Invalid checkout items."), { statusCode: 400 });
     }
-    const offerLines = rawItems.filter((item: any) =>
-      item && typeof item === "object" && item.offerSectionId != null,
-    ) as any[];
-    const hasOfferMetadataWithoutSection = rawItems.some((item: any) =>
-      item && typeof item === "object" && item.offerSectionId == null && [
+    const hasOfferMetadata = (item: any) =>
+      item && typeof item === "object" && [
+        "offerId",
+        "offerName",
+        "offerSectionId",
         "offerSectionTitle",
         "offerCatalogPrice",
         "offerEffectivePrice",
         "offerIsFree",
         "offerCuttingOptionId",
         "offerCuttingOption",
-      ].some((field) => item[field] !== undefined),
-    );
-    if (hasOfferMetadataWithoutSection) {
+      ].some((field) => item[field] !== undefined && item[field] !== null);
+    const offerLines = rawItems.filter(hasOfferMetadata) as any[];
+    if (offerLines.some((item) => item.offerId == null || item.offerSectionId == null)) {
       throw Object.assign(
-        new Error("Offer pricing is missing its section reference. Please refresh the cart."),
+        new Error("Offer pricing is missing its offer reference. Please refresh the cart."),
         { statusCode: 400 },
       );
     }
     if (offerLines.length === 0) return rawItems as any[];
 
+    const offerIds = [...new Set(offerLines.map((item) => String(item.offerId).trim()))];
     const sectionIds = [...new Set(offerLines.map((item) => String(item.offerSectionId).trim()))];
     const productIds = [...new Set(offerLines.map((item) => String(item.productId ?? "").trim()))];
     if (
+      offerIds.some((id) => !/^[a-f\d]{24}$/i.test(id)) ||
       sectionIds.some((id) => !/^[a-f\d]{24}$/i.test(id)) ||
       productIds.some((id) => !/^[a-f\d]{24}$/i.test(id))
     ) {
       throw Object.assign(new Error("An Offer|Bulk item has an invalid menu reference."), { statusCode: 400 });
     }
-    const [sections, products] = await Promise.all([
-      hub.Section.find({ _id: { $in: sectionIds } })
-        .select("_id title type isActive offerItems")
+    const [sections, offers, products] = await Promise.all([
+      hub.Section.find({ _id: { $in: sectionIds }, type: "offer_bulk", isActive: true })
+        .select("_id title type isActive")
+        .lean() as Promise<any[]>,
+      hub.BulkOffer.find({ _id: { $in: offerIds }, isActive: true })
+        .select("_id name sectionId isActive items")
         .lean() as Promise<any[]>,
       hub.Product.find({ _id: { $in: productIds } })
         .select("_id name price fishPricePerKg fishInventoryMode wholeFishInventory isArchived")
         .lean() as Promise<any[]>,
     ]);
-    const result = resolveOfferBulkOrderItems(rawItems as any[], sections, products);
+    const result = resolveOfferBulkOrderItems(rawItems as any[], sections, offers, products);
     if (result.error || !result.items) {
       throw Object.assign(new Error(result.error ?? "Could not verify Offer|Bulk items."), { statusCode: 400 });
     }
@@ -675,7 +680,7 @@ export async function registerRoutes(
         const catalogPrice = fishMode
           ? Number(product.fishPricePerKg ?? product.price)
           : Number(product.price);
-        const basePrice = item.offerSectionId != null
+        const basePrice = item.offerId != null
           ? Number(item.basePrice ?? item.price)
           : weighted ? Number(item.basePrice ?? item.price) : catalogPrice;
         if (!Number.isFinite(basePrice) || basePrice < 0) {
@@ -835,10 +840,10 @@ export async function registerRoutes(
         bulkOptionId: rawItem?.bulkOptionId == null ? null : String(rawItem.bulkOptionId).trim(),
         fishBatchId: rawItem?.fishBatchId == null ? null : String(rawItem.fishBatchId).trim(),
         fishWeightKg,
-        offerCatalogPrice: rawItem?.offerSectionId != null
+        offerCatalogPrice: rawItem?.offerId != null
           ? rawItem?.offerCatalogPrice == null ? null : Number(rawItem.offerCatalogPrice)
           : null,
-        price: rawItem?.offerSectionId != null
+        price: rawItem?.offerId != null
           ? rawItem?.offerCatalogPrice == null ? null : Number(rawItem.offerCatalogPrice)
           : rawItem?.basePrice != null
           ? Number(rawItem.basePrice)
@@ -1304,28 +1309,33 @@ export async function registerRoutes(
   const toSection = (doc: any) => ({
     id: doc._id.toString(), title: doc.title, type: doc.type ?? "products",
     sortOrder: doc.sortOrder ?? 0, isActive: doc.isActive ?? true,
-    ...(doc.type === "offer_bulk" ? {
-      offerItems: (Array.isArray(doc.offerItems) ? doc.offerItems : []).flatMap((raw: any) => {
-        const productId = String(raw?.productId ?? "").trim();
-        if (!productId) return [];
-        const rawOverride = raw?.priceOverride;
-        const priceOverride = rawOverride == null ? null : Number(rawOverride);
-        if (priceOverride != null && (!Number.isFinite(priceOverride) || priceOverride < 0)) return [];
-        return [{
-          productId,
-          priceOverride,
-          isFree: raw?.isFree === true,
-          cuttingOptions: (Array.isArray(raw?.cuttingOptions) ? raw.cuttingOptions : []).flatMap((option: any) => {
-            const id = String(option?.id ?? "").trim();
-            const name = String(option?.name ?? "").trim();
-            const price = Number(option?.price);
-            return id && name && Number.isFinite(price) && price >= 0
-              ? [{ id, name, price }]
-              : [];
-          }),
-        }];
-      }),
-    } : {}),
+  });
+  const toBulkOffer = (doc: any) => ({
+    id: String(doc._id),
+    name: String(doc.name ?? "").trim(),
+    sectionId: String(doc.sectionId ?? ""),
+    sortOrder: Number.isFinite(Number(doc.sortOrder)) ? Number(doc.sortOrder) : 0,
+    isActive: doc.isActive !== false,
+    items: (Array.isArray(doc.items) ? doc.items : []).flatMap((raw: any) => {
+      const productId = String(raw?.productId ?? "").trim();
+      if (!productId) return [];
+      const rawOverride = raw?.priceOverride;
+      const priceOverride = rawOverride == null ? null : Number(rawOverride);
+      if (priceOverride != null && (!Number.isFinite(priceOverride) || priceOverride < 0)) return [];
+      return [{
+        productId,
+        priceOverride,
+        isFree: raw?.isFree === true,
+        cuttingOptions: (Array.isArray(raw?.cuttingOptions) ? raw.cuttingOptions : []).flatMap((option: any) => {
+          const id = String(option?.id ?? "").trim();
+          const name = String(option?.name ?? "").trim();
+          const price = Number(option?.price);
+          return id && name && Number.isFinite(price) && price >= 0
+            ? [{ id, name, price }]
+            : [];
+        }),
+      }];
+    }),
   });
   const toCategory = (doc: any) => ({
     id: doc._id.toString(), name: doc.name, imageUrl: doc.imageUrl ?? null,
@@ -1677,7 +1687,7 @@ export async function registerRoutes(
         : null;
       if (
         !checkoutHub &&
-        (orderPayload.items ?? []).some((item: any) => item?.offerSectionId != null)
+        (orderPayload.items ?? []).some((item: any) => item?.offerId != null || item?.offerSectionId != null)
       ) {
         return res.status(400).json({ message: "Please select a valid delivery hub for Offer|Bulk products." });
       }
@@ -1724,7 +1734,7 @@ export async function registerRoutes(
         };
       } else if (
         checkoutHub &&
-        (orderPayload.items ?? []).some((item: any) => item?.offerSectionId != null)
+        (orderPayload.items ?? []).some((item: any) => item?.offerId != null || item?.offerSectionId != null)
       ) {
         const subtotal = sumPricedItems(orderPayload.items ?? []);
         const coupon = await calculateCouponDiscount(
@@ -2077,7 +2087,7 @@ export async function registerRoutes(
         if (product) {
         const hasValidatedSaleOption = item.weightKgPerUnit != null ||
           Boolean(item.fishBatchId) ||
-          item.offerSectionId != null;
+          item.offerId != null || item.offerSectionId != null;
           const fishMode = ["whole_fish", "bulk_portions"].includes(
             String(product.fishInventoryMode ?? "").toLowerCase(),
           ) || product.wholeFishInventory === true;
@@ -3516,7 +3526,7 @@ export async function registerRoutes(
       if (input.orderType === "preorder" && !input.hubDbName) {
         return res.status(400).json({ message: "Please select a delivery hub for this preorder." });
       }
-      if (!input.hubDbName && (input.items as any[]).some((item) => item?.offerSectionId != null)) {
+      if (!input.hubDbName && (input.items as any[]).some((item) => item?.offerId != null || item?.offerSectionId != null)) {
         return res.status(400).json({ message: "Please select a valid delivery hub for Offer|Bulk products." });
       }
       if (input.hubDbName) {
@@ -3565,7 +3575,7 @@ export async function registerRoutes(
       if (
         !isInternalPaymentFinalizer &&
         (input.deliveryType ?? "delivery") !== "delivery" &&
-        (input.items as any[]).some((item) => item?.offerSectionId != null)
+        (input.items as any[]).some((item) => item?.offerId != null || item?.offerSectionId != null)
       ) {
         input = {
           ...input,
@@ -4014,6 +4024,8 @@ export async function registerRoutes(
         serves,
         imageUrl,
         cuttingMethods,
+        offerId,
+        offerName,
         offerSectionId,
         offerSectionTitle,
         offerCatalogPrice,
@@ -4043,7 +4055,9 @@ export async function registerRoutes(
         serves: serves ?? null,
         imageUrl: imageUrl ?? null,
         cuttingMethods: Array.isArray(cuttingMethods) ? cuttingMethods : [],
-        ...(offerSectionId ? {
+        ...(offerId ? {
+          offerId,
+          offerName: offerName ?? null,
           offerSectionId,
           offerSectionTitle: offerSectionTitle ?? null,
           offerCatalogPrice: offerCatalogPrice ?? null,
@@ -4767,6 +4781,31 @@ export async function registerRoutes(
     if (!hub) return res.json([]);
     const docs = await hub.Section.find({ isActive: true }).sort({ sortOrder: 1 }).lean();
     res.json(docs.map(toSection));
+  });
+
+  app.get("/api/bulk-offers", async (req, res) => {
+    try {
+      const hub = await getReqHubModels(req);
+      if (!hub) return res.json([]);
+      const sections = await hub.Section.find({
+        type: "offer_bulk",
+        isActive: true,
+      }).select("_id").lean() as any[];
+      if (!sections.length) return res.json([]);
+
+      const sectionIds = sections.flatMap((section) => [
+        section._id,
+        String(section._id),
+      ]);
+      const offers = await hub.BulkOffer.find({
+        isActive: true,
+        sectionId: { $in: sectionIds },
+      }).sort({ sortOrder: 1, _id: 1 }).lean();
+      res.json(offers.map(toBulkOffer));
+    } catch (error) {
+      console.error("[bulk offers] Failed to load active offers:", error);
+      res.status(500).json({ message: "Failed to load bulk offers." });
+    }
   });
 
   app.post("/api/sections", requireAuth, async (req, res) => {

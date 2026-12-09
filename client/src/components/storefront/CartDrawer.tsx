@@ -1114,7 +1114,9 @@ export function CartDrawer() {
       serves: i.serves ?? null,
       imageUrl: i.imageUrl ?? null,
       cuttingMethods: i.cuttingMethods ?? [],
-      ...(i.offerSectionId ? {
+      ...(i.offerId ? {
+        offerId: i.offerId,
+        offerName: i.offerName ?? null,
         offerSectionId: i.offerSectionId,
         offerSectionTitle: i.offerSectionTitle ?? null,
         offerCatalogPrice: i.offerCatalogPrice ?? null,
@@ -1221,18 +1223,35 @@ export function CartDrawer() {
       });
       return;
     }
+    if (items.some((item) => item.offerSectionId && !item.offerId)) {
+      toast({
+        title: "Bulk offer changed",
+        description: "Remove the outdated item and add it again from the current offer.",
+        variant: "destructive",
+      });
+      return;
+    }
     const invalidFreeOfferItem = items.find((item) =>
       item.offerIsFree === true &&
-      !items.some((candidate) =>
-        candidate.offerSectionId === item.offerSectionId &&
-        candidate.offerIsFree !== true &&
-        Number(candidate.offerEffectivePrice ?? candidate.basePrice ?? candidate.price) > 0,
+      (
+        item.quantity > 1 ||
+        items.filter((candidate) =>
+          candidate.offerId === item.offerId &&
+          candidate.offerIsFree === true &&
+          String(candidate.originalId ?? candidate.id).split("::offer::")[0] ===
+            String(item.originalId ?? item.id).split("::offer::")[0],
+        ).reduce((total, candidate) => total + candidate.quantity, 0) > 1 ||
+        !items.some((candidate) =>
+          candidate.offerId === item.offerId &&
+          candidate.offerIsFree !== true &&
+          Number(candidate.offerEffectivePrice ?? candidate.basePrice ?? candidate.price) > 0,
+        )
       ),
     );
     if (invalidFreeOfferItem) {
       toast({
-        title: "Add a paid Offer|Bulk product first",
-        description: "A free item is available only with a paid product from the same section.",
+        title: "Add a paid bulk-offer product first",
+        description: "A free item is available only with a paid product from the same offer, once per offer.",
         variant: "destructive",
       });
       return;
@@ -2119,9 +2138,14 @@ export function CartDrawer() {
                             <div className="flex-1 min-w-0">
                               <h4 className="font-bold text-[#542813] text-sm truncate">{item.name}</h4>
                               <p className="text-xs font-medium text-[#8b6a53]">{item.unit}</p>
-                              {item.offerSectionId && (
+                              {item.offerId && (
                                 <p className="mt-1 text-[11px] font-semibold text-[#1B324D]">
-                                  {item.offerIsFree ? "Free item" : "Offer|Bulk"} · {item.offerSectionTitle ?? "Offer"}
+                                  {item.offerIsFree ? "Free item" : "Bulk offer"} · {item.offerName ?? "Offer"}
+                                </p>
+                              )}
+                              {item.offerSectionId && !item.offerId && (
+                                <p className="mt-1 text-[11px] font-semibold text-amber-700">
+                                  Offer changed — remove and add it again
                                 </p>
                               )}
                               {item.offerCuttingOption && (
@@ -2697,7 +2721,7 @@ export function CartDrawer() {
                             ) : null}
                             {item.offerIsFree && (
                               <span className="block truncate text-[11px] font-semibold text-emerald-700">
-                                Offer free item{item.offerCuttingOption?.price ? ` · cutting +₹${formatStorePrice(item.offerCuttingOption.price)}` : ""}
+                                Free from {item.offerName ?? "bulk offer"}{item.offerCuttingOption?.price ? ` · cutting +₹${formatStorePrice(item.offerCuttingOption.price)}` : ""}
                               </span>
                             )}
                           </span>

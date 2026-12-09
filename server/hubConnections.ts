@@ -127,8 +127,18 @@ const sectionSchema = new mongoose.Schema({
   type: { type: String, default: "products" },
   sortOrder: { type: Number, default: 0 },
   isActive: { type: Boolean, default: true },
-  offerItems: { type: [mongoose.Schema.Types.Mixed], default: [] },
 });
+
+const bulkOfferSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true },
+    sectionId: { type: mongoose.Schema.Types.Mixed, required: true },
+    sortOrder: { type: Number, default: 0 },
+    isActive: { type: Boolean, default: true },
+    items: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  },
+  { collection: "bulkOffers", strict: false },
+);
 
 const carouselSchema = new mongoose.Schema({
   imageUrl: { type: String, required: true },
@@ -234,6 +244,7 @@ export interface HubModels {
   Carousel: mongoose.Model<any>;
   Category: mongoose.Model<any>;
   Combo: mongoose.Model<any>;
+  BulkOffer: mongoose.Model<any>;
   Timeslot: mongoose.Model<any>;
   Pincode: mongoose.Model<any>;
   CityArea: mongoose.Model<any>;
@@ -261,6 +272,7 @@ export async function getHubModels(dbName: string): Promise<HubModels> {
     Carousel: getModel("Carousel", carouselSchema),
     Category: getModel("Category", categorySchema),
     Combo: getModel("Combo", comboSchema),
+    BulkOffer: getModel("BulkOffer", bulkOfferSchema),
     Timeslot: getModel("Timeslot", timeslotSchema),
     Pincode: getModel("Pincode", pincodeSchema),
     CityArea: getModel("CityArea", cityAreaSchema),
