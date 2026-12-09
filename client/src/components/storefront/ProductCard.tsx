@@ -214,19 +214,12 @@ function SingleProductCard({
 
   return (
     <div
-      className={`${offerBulk
-        ? "group relative flex w-full flex-row gap-3 bg-transparent"
-        : `group relative flex w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:shadow-md ${
-            brandText && compactBrandCard ? "h-auto max-w-[320px] self-start" : "h-full"
-          }`
+      className={`group relative flex w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:shadow-md ${
+        brandText && compactBrandCard ? "h-auto max-w-[320px] self-start" : "h-full"
       } ${onProductClick || !disableNavigation ? "cursor-pointer" : ""}`}
       onClick={onProductClick ?? (disableNavigation ? undefined : () => setLocation(getProductDetailPath()))}
     >
-      <div className={`relative overflow-hidden bg-slate-100 ${
-        offerBulk
-          ? "h-24 w-24 shrink-0 rounded-xl sm:h-28 sm:w-28"
-          : "aspect-square w-full"
-      }`}>
+      <div className="relative aspect-square w-full overflow-hidden bg-slate-100">
         {brandText && preorderContext && !product.imageUrl ? (
           <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-slate-100 px-4 text-center text-[#1B324D]">
             <span className="grid h-16 w-16 place-items-center rounded-full bg-white shadow-sm">
@@ -282,19 +275,11 @@ function SingleProductCard({
       </div>
 
       <div className={`flex min-w-0 flex-col ${
-        offerBulk
-          ? "flex-1 bg-transparent px-0 pb-0 pt-0"
-          : `${brandText && !compactBrandCard ? "flex-1" : "flex-none"} bg-white px-3 pb-3 pt-2.5 sm:px-3.5`
-      }`}>
+        brandText && !compactBrandCard ? "flex-1" : "flex-none"
+      } bg-white px-3 pb-3 pt-2.5 sm:px-3.5`}>
         <h3 className="font-sans text-sm font-semibold leading-snug text-foreground mb-1 line-clamp-2 sm:text-base">
           {product.name}
         </h3>
-        {offerBulk?.entry.weightOptions?.length ? (
-          <p className="mb-1 text-[11px] font-medium text-muted-foreground">
-            Offer weight choices available
-          </p>
-        ) : null}
-
         {showWeightSelector && (
           <div className="mb-2" onClick={(event) => event.stopPropagation()}>
             <label htmlFor={weightSelectId} className="sr-only">
@@ -411,7 +396,7 @@ function SingleProductCard({
                   : "h-9 min-w-[56px] px-3 text-sm font-semibold text-white bg-primary hover:brightness-110"
               }`}
             >
-              {offerBulk ? "Select" : "Buy"}
+              Buy
             </Button>
           ) : (
             <div

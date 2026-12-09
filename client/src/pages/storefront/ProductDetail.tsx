@@ -221,6 +221,39 @@ export default function ProductDetail() {
       ) ?? null
     : null;
   const offerEntry = offer?.items.find((entry) => entry.productId === productId) ?? null;
+  const offerContents = (offer?.items ?? []).flatMap((entry) => {
+    const includedProduct = products?.find((item) => item.id === entry.productId);
+    if (
+      !includedProduct ||
+      includedProduct.isArchived ||
+      includedProduct.batchExpired ||
+      !isNormalStorefrontProduct(includedProduct) ||
+      !isStorefrontProductVisible(includedProduct)
+    ) {
+      return [];
+    }
+
+    const catalogVariants = includedProduct.weightVariants ?? [];
+    const itemPrice = entry.priceOverride ?? includedProduct.price ?? catalogVariants[0]?.price ?? 0;
+    const priceOptions = entry.weightOptions?.length
+      ? entry.weightOptions.map((option) => ({
+          label: option.weight,
+          price: entry.isFree
+            ? 0
+            : option.priceOverride ?? entry.priceOverride ?? catalogVariants[0]?.price ?? includedProduct.price ?? 0,
+        }))
+      : catalogVariants.length
+        ? catalogVariants.map((variant) => ({
+            label: variant.label,
+            price: entry.isFree ? 0 : entry.priceOverride ?? variant.price,
+          }))
+        : [{ label: includedProduct.unit ?? "", price: entry.isFree ? 0 : itemPrice }];
+
+    return [{ entry, product: includedProduct, priceOptions }];
+  });
+  const paidOfferProductNames = offerContents
+    .filter(({ entry }) => !entry.isFree)
+    .map(({ product: includedProduct }) => includedProduct.name);
   const offerWeightOptions = offerEntry?.weightOptions ?? [];
   const selectedOfferWeightOption: OfferBulkWeightOption | null = offerWeightOptions.find(
     (option) => option.id === selectedOfferWeightOptionId,
@@ -625,6 +658,69 @@ export default function ProductDetail() {
             {/* Description */}
             {product.description && (
               <p className="text-base font-medium leading-relaxed text-white/85 sm:text-lg">{product.description}</p>
+            )}
+
+            {offer && offerContents.length > 0 && (
+              <section
+                className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-[#1B324D] sm:p-5"
+                aria-labelledby="bulk-offer-contents-heading"
+                data-testid="bulk-offer-contents"
+              >
+                <div className="mb-3">
+                  <h2 id="bulk-offer-contents-heading" className="text-base font-bold sm:text-lg">
+                    Included in {offer.name}
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    This offer contains the products listed below. Each item has its own offer price.
+                  </p>
+                </div>
+                <div className="divide-y divide-slate-200">
+                  {offerContents.map(({ entry, product: includedProduct, priceOptions }, index) => (
+                    <div
+                      key={`${offer.id}:${entry.productId}:${index}`}
+                      className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
+                    >
+                      <img
+                        src={resolveProductImageUrl(includedProduct.imageUrl) || getFallbackImage(includedProduct.category)}
+                        alt=""
+                        className="h-14 w-14 shrink-0 rounded-lg border border-slate-200 object-cover sm:h-16 sm:w-16"
+                        loading="lazy"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-semibold leading-snug">{includedProduct.name}</h3>
+                          {includedProduct.id === productId && (
+                            <Badge variant="secondary" className="rounded-full text-[10px]">Current product</Badge>
+                          )}
+                        </div>
+                        <p className="mt-1 text-xs font-medium leading-relaxed text-slate-700 sm:text-sm">
+                          {entry.isFree
+                            ? "Free with a paid product from this offer"
+                            : priceOptions.map(({ label, price }) =>
+                                `${label ? `${label} · ` : ""}₹${formatStorePrice(price)}`,
+                              ).join(" / ")}
+                        </p>
+                        {entry.isFree && paidOfferProductNames.length > 0 && (
+                          <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                            Select with: {paidOfferProductNames.join(", ")}
+                          </p>
+                        )}
+                      </div>
+                      {includedProduct.id !== productId && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="shrink-0 rounded-full border-slate-300 bg-white text-[#1B324D]"
+                          onClick={() => setLocation(`/product/${includedProduct.id}?offerId=${encodeURIComponent(offer.id)}`)}
+                        >
+                          View
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
             )}
 
             {isPreorderProduct && (
