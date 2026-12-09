@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { normalizePreorderMode } from "../shared/productVisibility";
-import { isPreorderDateAvailable, isPreorderDateAvailableForAll, normalizePreorderAvailability } from "../shared/preorderAvailability";
+import { normalizePreorderAvailability } from "../shared/preorderAvailability";
 import { validatePreorderOrderInput } from "../shared/preorderOrderValidation";
 import passport from "passport";
 import { setupAuth } from "./auth";
@@ -54,6 +54,7 @@ import {
 } from "../shared/cuttingMethods";
 import { getBulkOptionId } from "../shared/bulkOptionIdentity";
 import { resolveOrderItemOptionDetails } from "./productOptionDetails";
+import { getBulkPortionPreorderPrice, getWholeFishPreorderPrice } from "./preorderPricing";
 import Razorpay from "razorpay";
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { getPhonePeClient } from "./phonepe";
@@ -154,7 +155,7 @@ async function resolveOrderItemDetailsForHub(hub: any, items: any[]) {
         hub.Product.find({ _id: { $in: ids } })
           .select("_id name fishInventoryMode wholeFishInventory pieces serves batches bulkPortionOptions bulkPortionWeightsKg")
           .lean() as Promise<any[]>,
-        hub.Combo.find({ _id: { $in: ids } }).select("_id serves").lean() as Promise<any[]>,
+        hub.Combo.find({ _id: { $in: ids } }).select("_id serves includes.productId includes.label includes.quantity").lean() as Promise<any[]>,
       ])
     : [[], []];
   return resolveOrderItemOptionDetails(items, products, combos);
@@ -246,16 +247,30 @@ async function validateStorefrontOrderMode(hub: any, input: any): Promise<string
         .select("_id name preorderMode preOrderMode preorderAvailability isArchived status")
         .lean() as Promise<any[]>,
       hub.Combo.find({ _id: { $in: productIds } })
-        .select("_id name includes.productId")
+        .select("_id name isActive includes.productId")
         .lean() as Promise<any[]>,
     ])
     : [[], []];
 
   if (input.orderType === "preorder") {
     const comboIds = new Set(combos.map((combo) => String(combo._id)));
-    if ((input.items ?? []).some((item: any) => comboIds.has(String(item.productId)))) {
-      return "Combos cannot be added to a preorder order. Choose preorder products individually.";
+    const comboProductIds = combos
+      .filter((combo) => (input.items ?? []).some((item: any) => String(item.productId) === String(combo._id)))
+      .flatMap((combo) => (combo.includes ?? []).map((item: any) => String(item.productId)))
+      .filter((id: string) => /^[a-f\d]{24}$/i.test(id));
+    const missingIncludedIds = comboProductIds.filter((id) => !productIds.includes(id));
+    if (missingIncludedIds.length) {
+      const includedProducts = await hub.Product.find({ _id: { $in: missingIncludedIds } })
+        .select("_id name preorderAvailability isArchived")
+        .lean() as any[];
+      products.push(...includedProducts);
     }
+    const preorderCombos = combos.filter((combo) => comboIds.has(String(combo._id)));
+    const directError = validatePreorderOrderInput(input, products, getIndiaDateKey(), preorderCombos);
+    if (directError) return directError;
+  } else {
+    const directError = validatePreorderOrderInput(input, products, getIndiaDateKey());
+    if (directError) return directError;
   }
 
   const allPreorderIncludedIds = [...new Set(
@@ -268,8 +283,6 @@ async function validateStorefrontOrderMode(hub: any, input: any): Promise<string
       .lean() as any[]
     : [];
   const allProducts = [...products, ...extraProducts];
-  const directError = validatePreorderOrderInput(input, products, getIndiaDateKey());
-  if (directError) return directError;
 
   if (input.orderType !== "preorder") {
     const productsById = new Map(allProducts.map((product) => [String(product._id), product]));
@@ -727,7 +740,7 @@ export async function registerRoutes(
     return timeslot?.isInstant ? Number(timeslot.extraCharge ?? 0) : 0;
   };
 
-  const validateCheckoutStock = async (hub: any, rawItems: unknown) => {
+  const validateCheckoutStock = async (hub: any, rawItems: unknown, skipAvailability = false) => {
     if (!Array.isArray(rawItems) || rawItems.length === 0 || rawItems.length > 100) {
       throw new Error("Invalid checkout items");
     }
@@ -830,21 +843,30 @@ export async function registerRoutes(
           requested,
           available: batchQuantity,
         });
-        if (!activeBatch) continue;
+        if (!activeBatch && !skipAvailability) continue;
+        if (!batch) {
+          throw new Error("Invalid checkout item");
+        }
+        if (batchExpiry && batchExpiry <= new Date()) {
+          throw new Error("Invalid checkout item");
+        }
 
         const batchWeightKg = Number(batch.fishWeightKg);
-        const pricePerKg = Number(batch.fishPricePerKg ?? product.fishPricePerKg ?? product.price);
-        const storedFishPrice = batch.fishPrice == null ? Number.NaN : Number(batch.fishPrice);
-        const expectedPrice = Number.isFinite(pricePerKg) && pricePerKg > 0
-          ? Math.round(batchWeightKg * pricePerKg)
-          : Math.round(storedFishPrice);
+        const expectedPrice = skipAvailability
+          ? getWholeFishPreorderPrice(product, batch)
+          : (() => {
+              const pricePerKg = Number(batch.fishPricePerKg ?? product.fishPricePerKg ?? product.price);
+              const storedFishPrice = batch.fishPrice == null ? Number.NaN : Number(batch.fishPrice);
+              return Number.isFinite(pricePerKg) && pricePerKg > 0
+                ? Math.round(batchWeightKg * pricePerKg)
+                : Math.round(storedFishPrice);
+            })();
         const suppliedPrice = item.price == null ? Number.NaN : Number(item.price);
         if (
           !Number.isFinite(batchWeightKg) ||
           batchWeightKg <= 0 ||
           (item.fishWeightKg != null && Math.abs(item.fishWeightKg - batchWeightKg) > 0.000001) ||
-          !Number.isFinite(expectedPrice) ||
-          expectedPrice < 0 ||
+          (expectedPrice === null || !Number.isFinite(expectedPrice)) ||
           !Number.isFinite(suppliedPrice) ||
           Math.abs(expectedPrice - suppliedPrice) > 0.01
         ) {
@@ -894,12 +916,13 @@ export async function registerRoutes(
         return sameWeight && sameMin && sameMax;
       });
       const pricePerKg = Number(product?.fishPricePerKg ?? product?.price);
-      const expectedPrice = Math.round(pricePerKg * item.stockPerUnit);
+      const expectedPrice = getBulkPortionPreorderPrice(product, item.stockPerUnit);
       const suppliedPrice = item.price == null ? Number.NaN : Number(item.price);
       if (
         !matchingOption ||
         !Number.isFinite(pricePerKg) ||
         pricePerKg <= 0 ||
+        expectedPrice === null ||
         !Number.isFinite(suppliedPrice) ||
         Math.abs(expectedPrice - suppliedPrice) > 0.01
       ) {
@@ -977,7 +1000,10 @@ export async function registerRoutes(
       }
     }
 
-    return { inStock: unavailableItems.length === 0, unavailableItems };
+    return {
+      inStock: skipAvailability || unavailableItems.length === 0,
+      unavailableItems: skipAvailability ? [] : unavailableItems,
+    };
   };
 
   // ── Inline mappers ──────────────────────────────────────────────────────
@@ -1126,6 +1152,33 @@ export async function registerRoutes(
             ...option,
             saleType: "bulk_portion" as const,
           }));
+    const preorderWeightVariants = isWholeFish
+      ? activeExtBatches
+          .map((batch: any) => {
+            const weightKg = Number(batch.fishWeightKg);
+            const batchRate = Number(batch.fishPricePerKg ?? pricePerKg);
+            const price = Number.isFinite(batchRate) && batchRate > 0
+              ? Math.round(weightKg * batchRate)
+              : Number(batch.fishPrice);
+            const batchId = batch._id ?? batch.batchId;
+            if (!batchId || !Number.isFinite(weightKg) || weightKg <= 0 || !Number.isFinite(price) || price < 0) return null;
+            return {
+              weightKg,
+              label: formatWeightKg(weightKg),
+              price,
+              batchId: String(batchId),
+              batchNumber: batch.batchNumber == null ? null : String(batch.batchNumber),
+              availableQuantity: Math.max(0, Number(batch.quantity ?? 0)),
+              saleType: "whole_fish" as const,
+              pieces: typeof batch.pieces === "string" && batch.pieces.trim() ? batch.pieces.trim() : null,
+              serves: typeof batch.serves === "string" && batch.serves.trim() ? batch.serves.trim() : null,
+            };
+          })
+          .filter((batch: any) => batch != null)
+      : bulkSaleOptions.map((option: any) => ({
+          ...option,
+          saleType: "bulk_portion" as const,
+        }));
     const noSellableOptions = (isWholeFish && fishBatches.length === 0) ||
       (isBulkPortions && weightVariants.length === 0);
     const effectiveStatus = batchExpired || availableQty <= 0 || noSellableOptions
@@ -1160,6 +1213,7 @@ export async function registerRoutes(
         ? (doc.variantLabel == null ? null : String(doc.variantLabel))
         : String(doc.netWeight),
       weightVariants,
+      preorderWeightVariants,
       pieces: doc.pieces ?? null, serves: doc.serves ?? null,
       discountPct: doc.discountPct ?? null, quantity: doc.quantity ?? null,
       availableQty, batchExpired,
@@ -1469,7 +1523,11 @@ export async function registerRoutes(
       if (!hub) {
         return res.status(400).json({ message: "Please select a valid delivery hub." });
       }
-      const result = await validateCheckoutStock(hub, req.body?.items);
+      const result = await validateCheckoutStock(
+        hub,
+        req.body?.items,
+        req.body?.orderType === "preorder",
+      );
       return res.json(result);
     } catch (err: any) {
       if (err?.message?.startsWith("Invalid ")) {
@@ -1599,7 +1657,11 @@ export async function registerRoutes(
         orderPayload = { ...orderPayload, items: itemDetails.items };
         let stockResult;
         try {
-          stockResult = await validateCheckoutStock(hub, orderPayload.items);
+          stockResult = await validateCheckoutStock(
+            hub,
+            orderPayload.items,
+            orderPayload.orderType === "preorder",
+          );
         } catch (stockValidationErr: any) {
           if (stockValidationErr?.message?.startsWith("Invalid ")) {
             return res.status(400).json({ message: stockValidationErr.message });
@@ -1840,7 +1902,11 @@ export async function registerRoutes(
       if ((orderPayload.deliveryType ?? "delivery") === "delivery") {
         orderPayload = await priceDeliveryOrderForCityArea(orderPayload, hub);
       }
-      const stockResult = await validateCheckoutStock(hub, orderPayload.items);
+      const stockResult = await validateCheckoutStock(
+        hub,
+        orderPayload.items,
+        orderPayload.orderType === "preorder",
+      );
       if (!stockResult.inStock) {
         const names = stockResult.unavailableItems.map((item: any) => item.name).join(", ");
         return res.status(409).json({
@@ -1894,7 +1960,7 @@ export async function registerRoutes(
           const price = basePrice + legacyItemAreaCharge;
           if (
             product.isArchived ||
-            product.status === "unavailable" ||
+            (product.status === "unavailable" && orderPayload.orderType !== "preorder") ||
             !Number.isFinite(basePrice) ||
             basePrice < 0 ||
             !Number.isFinite(price) ||
@@ -1924,6 +1990,11 @@ export async function registerRoutes(
             name: String(combo.name),
             basePrice,
             price,
+            comboIncludes: (combo.includes ?? []).map((include: any) => ({
+              productId: String(include.productId),
+              label: String(include.label ?? "Combo item"),
+              quantity: Math.max(1, Number(include.quantity ?? 1)),
+            })),
             cityArea: orderPayload.cityArea ?? null,
             cityAreaCharge: legacyItemAreaCharge,
             imageUrl: combo.imageUrl ?? item.imageUrl ?? null,
@@ -3495,41 +3566,19 @@ export async function registerRoutes(
 
         const hub = input.hubDbName ? await getHubModels(input.hubDbName) : null;
         if (!hub) return res.status(400).json({ message: "No hub selected for preorder validation." });
-        const productIds = (input.items as any[]).map((item) => item.productId);
-        const products = await hub.Product.find({ _id: { $in: productIds } })
-          .select("_id name preorderMode preOrderMode preorderAvailability")
-          .lean() as any[];
-        const productsById = new Map(products.map((product) => [String(product._id), product]));
-
-          const unavailableProductNames = (input.items as any[])
-            .map((item) => productsById.get(String(item.productId)))
-            .filter((product): product is any => !!product)
-            .filter((product) => !isPreorderDateAvailable(dateText, product.preorderAvailability))
-            .map((product) => product.name);
-
-          if (!isPreorderDateAvailableForAll(
-            dateText,
-            products.map((product) => product.preorderAvailability),
-          )) {
-            const unavailableName = unavailableProductNames[0];
-            return res.status(400).json({
-              message: unavailableName
-                ? `"${unavailableName}" is not available on ${dateText}. Please choose another preorder date.`
-                : "Some preorder products are not available on the selected date. Please choose another preorder date.",
-            });
-          }
-
-          for (const item of input.items as any[]) {
-            const product = productsById.get(String(item.productId));
-            if (!product) {
-              return res.status(400).json({ message: `Product "${item.name}" is no longer available.` });
-            }
-            const mode = normalizePreorderMode(product.preorderMode ?? product.preOrderMode);
-            if (mode !== "preorder_only") {
-              return res.status(400).json({ message: `"${product.name}" is not marked as preorder-only.` });
-            }
-          }
+        const orderModeError = await validateStorefrontOrderMode(hub, input);
+        if (orderModeError) return res.status(400).json({ message: orderModeError });
           if (input.timeslotId) {
+            const productIds = (input.items as any[]).map((item) => String(item.productId));
+            const combos = await hub.Combo.find({ _id: { $in: productIds } })
+              .select("_id includes.productId")
+              .lean() as any[];
+            const includedIds = combos.flatMap((combo) =>
+              (combo.includes ?? []).map((include: any) => String(include.productId)),
+            );
+            const products = await hub.Product.find({
+              _id: { $in: [...productIds, ...includedIds] },
+            }).select("_id name preorderAvailability").lean() as any[];
             const weekday = String(parsedDate.getUTCDay());
             const selectedSlot = await hub.Timeslot.findById(input.timeslotId)
               .select("_id isActive").lean() as any;
@@ -3667,7 +3716,7 @@ export async function registerRoutes(
 
       // The Admin panel owns inventory deduction. Validate current stock here,
       // but never decrement quantity or batches while punching a storefront order.
-      if (input.hubDbName && !isPaidWebhookRecovery) {
+      if (input.hubDbName && input.orderType !== "preorder" && !isPaidWebhookRecovery) {
         const inventoryHub = await getHubModels(input.hubDbName);
         const stockResult = await validateCheckoutStock(inventoryHub, input.items);
         if (!stockResult.inStock) {
@@ -3810,6 +3859,7 @@ export async function registerRoutes(
         serves,
         imageUrl,
         cuttingMethods,
+        comboIncludes,
       }) => ({
         productId,
         name,
@@ -3831,6 +3881,7 @@ export async function registerRoutes(
         serves: serves ?? null,
         imageUrl: imageUrl ?? null,
         cuttingMethods: Array.isArray(cuttingMethods) ? cuttingMethods : [],
+        ...(Array.isArray(comboIncludes) ? { comboIncludes } : {}),
       }));
 
       // Fetch customer email from DB if not provided in payload

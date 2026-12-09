@@ -1,9 +1,10 @@
-import { useParams, useLocation } from "wouter";
+import { useParams, useLocation, useSearch } from "wouter";
 import { SeoHead } from "@/components/SeoHead";
 import { useCart } from "@/context/CartContext";
 import { useCustomer } from "@/context/CustomerContext";
 import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 import { useCoupons } from "@/hooks/use-coupons";
+import { useToast } from "@/hooks/use-toast";
 import { Header } from "@/components/storefront/Header";
 import { Footer } from "@/components/storefront/Footer";
 import { CartDrawer } from "@/components/storefront/CartDrawer";
@@ -12,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  ChevronLeft, ShoppingBag, Check, ChefHat,
+  ChevronLeft, ShoppingBag, Check, ChefHat, CalendarDays,
   ExternalLink, Star, Sparkles, ShoppingBasket,
 } from "lucide-react";
 import Lottie from "lottie-react";
@@ -29,6 +30,11 @@ import { getActiveHubDb } from "@/lib/queryClient";
 import { resolveComboIncludedVariant } from "@/lib/comboIncludedVariant";
 import { resolveProductImageUrl } from "@/lib/productImageUrl";
 import { sortAvailableProductsFirst } from "@/lib/sortAvailableProductsFirst";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { format } from "date-fns";
+import { findFirstPreorderDateKey, isPreorderDateAvailableForAll } from "@shared/preorderAvailability";
+import { addDaysToDateKey, getIndiaDateKey } from "@shared/nextDayDelivery";
 
 import weighScaleIcon from "@assets/weight-scale_1774801344716.png";
 import piecesIcon from "@assets/cutlery_1774801395283.png";
@@ -41,6 +47,15 @@ import noImageImg from "@/assets/coming-soon.png";
 
 function getFallbackImage(_category: string) {
   return noImageImg;
+}
+
+function calendarDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function calendarDateFromKey(dateKey: string): Date {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(year, month - 1, day);
 }
 
 function ComboHeroImage({ productImages, productCategories, name, tags, imageUrl }: {
@@ -138,11 +153,12 @@ function CouponCard({ code, desc }: { code: string; desc: string; onApply?: () =
   );
 }
 
-function IncludedProductCard({ item, product, comboName, comboItemPrice }: {
+function IncludedProductCard({ item, product, comboName, comboItemPrice, preorderContext = false }: {
   item: ComboItem;
   product?: Product;
   comboName: string;
   comboItemPrice: number | null;
+  preorderContext?: boolean;
 }) {
   const category = product?.category ?? "Fish";
   const img = resolveProductImageUrl(product?.imageUrl) || getFallbackImage(category);
@@ -170,7 +186,7 @@ function IncludedProductCard({ item, product, comboName, comboItemPrice }: {
   const hasStats = !!(piecesText || servesText || hasGrossOrNet);
 
   return (
-    <Link href={product ? `/product/${product.id}` : "#"}>
+    <Link href={product ? `/product/${product.id}${preorderContext ? "?preorder=1" : ""}` : "#"}>
       <div className="flex items-start gap-4 py-4 group cursor-pointer">
         <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden shrink-0 bg-muted/30 border border-border/30">
           <img src={img} alt={item.label} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
@@ -371,11 +387,24 @@ function ComboCard({
 export default function ComboDetail() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
-  const { addToCart, setIsCartOpen, appliedCoupon, setAppliedCoupon, computeMaxQty, items } = useCart();
+  const search = useSearch();
+  const preorderRequested = new URLSearchParams(search).get("preorder") === "1";
+  const {
+    addToCart,
+    setIsCartOpen,
+    appliedCoupon,
+    setAppliedCoupon,
+    computeMaxQty,
+    updatePreorderDeliveryDate,
+    items,
+  } = useCart();
   const { customer, openLoginModal } = useCustomer();
+  const { toast } = useToast();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
   const [showAllCoupons, setShowAllCoupons] = useState(false);
+  const [selectedPreorderDateKey, setSelectedPreorderDateKey] = useState("");
+  const [preorderCalendarOpen, setPreorderCalendarOpen] = useState(false);
   const productRecipesScrollRef = useRef<HTMLDivElement>(null);
   const combosScrollRef = useRef<HTMLDivElement>(null);
   const similarScrollRef = useRef<HTMLDivElement>(null);
@@ -408,6 +437,32 @@ export default function ComboDetail() {
     item: inc,
     product: productMap[inc.productId] as Product | undefined,
   }));
+  const existingPreorderItems = items.filter((item) => item.isPreorderCheckout);
+  const preorderAvailabilityRules = [
+    ...existingPreorderItems.flatMap((item) =>
+      item.preorderAvailabilityRules ?? [item.preorderAvailability],
+    ),
+    ...includedProducts.map(({ product }) => product?.preorderAvailability),
+  ];
+  const savedPreorderDateKey = existingPreorderItems.find((item) => item.preorderDeliveryDate)?.preorderDeliveryDate ?? "";
+  const firstFuturePreorderDateKey = addDaysToDateKey(getIndiaDateKey(), 1);
+  const firstEligiblePreorderDateKey = preorderRequested
+    ? findFirstPreorderDateKey(firstFuturePreorderDateKey, preorderAvailabilityRules)
+    : null;
+  const isPreorderDateEligible = (dateKey: string) =>
+    dateKey >= firstFuturePreorderDateKey &&
+    preorderAvailabilityRules.length > 0 &&
+    isPreorderDateAvailableForAll(dateKey, preorderAvailabilityRules);
+
+  useEffect(() => {
+    if (!preorderRequested) {
+      setSelectedPreorderDateKey("");
+      return;
+    }
+    setSelectedPreorderDateKey((current) =>
+      current || savedPreorderDateKey || firstEligiblePreorderDateKey || "",
+    );
+  }, [preorderRequested, savedPreorderDateKey, firstEligiblePreorderDateKey]);
 
   const productImages = includedProducts
     .map(({ product }) => product?.imageUrl)
@@ -515,6 +570,9 @@ export default function ComboDetail() {
         limitedStockNote: null,
         sectionId: null,
         isCombo: true,
+        isPreorderCheckout: preorderRequested,
+        preorderAvailabilityRules: includedProducts.map(({ product }) => product?.preorderAvailability),
+        preorderDeliveryDate: preorderRequested ? selectedPreorderDateKey : null,
         comboImages: [],
         comboCategories: [],
         availableQty: null,
@@ -536,6 +594,14 @@ export default function ComboDetail() {
   const handleAddToCart = () => {
     if (!combo || !comboCartItem) return;
     if (!customer && !TEMPORARY_GUEST_CHECKOUT_ENABLED) { openLoginModal(); return; }
+    if (preorderRequested && (!selectedPreorderDateKey || !isPreorderDateEligible(selectedPreorderDateKey))) {
+      toast({
+        title: "Choose an available preorder date",
+        description: "Select a future date that works for every product in this combo and your preorder cart.",
+        variant: "destructive",
+      });
+      return;
+    }
     const quantityToAdd = Math.min(qty, maxComboQty);
     if (quantityToAdd <= 0) return;
     const comboImagesForCart = includedProducts
@@ -549,6 +615,9 @@ export default function ComboDetail() {
         ...comboCartItem,
         comboImages: comboImagesForCart,
         comboCategories: comboCategoriesForCart,
+        isPreorderCheckout: preorderRequested,
+        preorderAvailabilityRules: includedProducts.map(({ product }) => product?.preorderAvailability),
+        preorderDeliveryDate: preorderRequested ? selectedPreorderDateKey : null,
       } as any,
       quantityToAdd
     );
@@ -596,7 +665,7 @@ export default function ComboDetail() {
     );
   }
 
-  if (comboHasPreorderOnlyProduct) {
+  if (comboHasPreorderOnlyProduct && !preorderRequested) {
     return (
       <div className="home-storefront-page min-h-screen flex flex-col font-sans">
         <Header
@@ -693,6 +762,67 @@ export default function ComboDetail() {
               <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">{combo.fullDescription}</p>
             )}
 
+            {preorderRequested && (
+              <section className="rounded-2xl border border-[#1B324D]/15 bg-[#1B324D]/5 p-4" aria-labelledby="combo-preorder-date-heading">
+                <div className="mb-2 flex items-center gap-2">
+                  <CalendarDays className="h-5 w-5 shrink-0 text-[#1B324D]" aria-hidden="true" />
+                  <h2 id="combo-preorder-date-heading" className="text-base font-bold text-[#1B324D] sm:text-lg">
+                    Choose preorder delivery date
+                  </h2>
+                </div>
+                <p className="mb-3 text-sm font-medium text-slate-600">
+                  Choose a future delivery date allowed by every item in this combo and your preorder cart.
+                </p>
+                {!firstEligiblePreorderDateKey ? (
+                  <p className="rounded-xl bg-white px-3 py-2.5 text-sm font-semibold text-amber-900" role="alert">
+                    No common future delivery date is available for this combo.
+                  </p>
+                ) : (
+                  <>
+                    {savedPreorderDateKey && !isPreorderDateEligible(savedPreorderDateKey) && (
+                      <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900" role="alert">
+                        Your saved preorder date is no longer available. Choose another future date.
+                      </p>
+                    )}
+                    <Popover open={preorderCalendarOpen} onOpenChange={setPreorderCalendarOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="h-12 w-full justify-between rounded-xl border-2 border-[#1B324D]/20 bg-white px-4 text-left font-bold text-[#1B324D]"
+                          aria-label="Choose preorder delivery date"
+                          data-testid="combo-preorder-date"
+                        >
+                          <span>
+                            {selectedPreorderDateKey
+                              ? format(calendarDateFromKey(selectedPreorderDateKey), "EEE, dd MMM yyyy")
+                              : "Choose a delivery date"}
+                          </span>
+                          <CalendarDays className="h-5 w-5" aria-hidden="true" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent align="start" className="w-auto rounded-xl p-0">
+                        <Calendar
+                          mode="single"
+                          selected={selectedPreorderDateKey ? calendarDateFromKey(selectedPreorderDateKey) : undefined}
+                          disabled={(date) => !isPreorderDateEligible(calendarDateKey(date))}
+                          onSelect={(date) => {
+                            if (!date) return;
+                            const dateKey = calendarDateKey(date);
+                            if (!isPreorderDateEligible(dateKey)) return;
+                            setSelectedPreorderDateKey(dateKey);
+                            if (existingPreorderItems.length > 0) updatePreorderDeliveryDate(dateKey);
+                            setPreorderCalendarOpen(false);
+                          }}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </>
+                )}
+              </section>
+            )}
+
             {/* What's Included */}
             <div>
               <h3 className="text-base sm:text-lg font-bold text-foreground mb-3 flex items-center gap-2">
@@ -721,6 +851,7 @@ export default function ComboDetail() {
                     product={product}
                     comboName={combo.name}
                     comboItemPrice={getComboItemPrice(product)}
+                    preorderContext={preorderRequested}
                   />
                 ))}
               </div>
@@ -769,7 +900,13 @@ export default function ComboDetail() {
               </div>
               <Button
                 onClick={handleAddToCart}
-                disabled={maxComboQty <= 0}
+                disabled={
+                  maxComboQty <= 0 ||
+                  (preorderRequested && (
+                    !selectedPreorderDateKey ||
+                    !isPreorderDateEligible(selectedPreorderDateKey)
+                  ))
+                }
                 className={`flex-1 h-12 rounded-full font-bold text-base flex items-center justify-center gap-2 transition-all ${
                   added ? "bg-emerald-500 hover:bg-emerald-500 text-white" : "bg-primary text-white shadow-lg shadow-primary/20 disabled:opacity-40 disabled:cursor-not-allowed"
                 }`}

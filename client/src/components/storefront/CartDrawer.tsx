@@ -121,12 +121,16 @@ function dateFromKey(dateKey: string): Date {
 }
 
 function formatPreorderAvailability(item: any): string {
+  if (item.isCombo && item.preorderAvailabilityRules?.length) {
+    return "Dates depend on included products";
+  }
+  const rules = item.preorderAvailabilityRules ?? [item.preorderAvailability];
   const earliestDate = findFirstPreorderDateKey(
     addDaysToDateKey(getIndiaDateKey(), 1),
-    [item.preorderAvailability],
+    rules,
   );
   if (!earliestDate) return "No eligible future delivery dates";
-  const rule = normalizePreorderAvailability(item.preorderAvailability);
+  const rule = normalizePreorderAvailability(rules[0]);
   if (rule.type === "all") return "Available on all future dates";
   if (rule.type === "weekdays") {
     const days = (rule.weekdays ?? [0, 1, 2, 3, 4, 5, 6])
@@ -200,7 +204,7 @@ async function checkCheckoutStock(
 }
 
 function getStockCheckItems(items: CartItem[]): StockCheckItem[] {
-  return items.filter((item) => !item.isPreviewOnly).map((item) => ({
+  return items.filter((item) => !item.isPreviewOnly && !item.isPreorderCheckout).map((item) => ({
     productId: item.originalId ?? String(item.id),
     quantity: item.quantity,
     name: item.name,
@@ -706,7 +710,9 @@ export function CartDrawer() {
     const dateKey = getDateKey(date);
     return isPreorderDateAvailableForAll(
       dateKey,
-      preorderItems.map((item) => item.preorderAvailability),
+      preorderItems.flatMap((item) =>
+        item.preorderAvailabilityRules ?? [item.preorderAvailability],
+      ),
     );
   }, [getDateKey, preorderItems]);
 
@@ -1108,6 +1114,7 @@ export function CartDrawer() {
       serves: i.serves ?? null,
       imageUrl: i.imageUrl ?? null,
       cuttingMethods: i.cuttingMethods ?? [],
+      ...(i.isCombo ? { comboIncludes: i.comboIncludes ?? [] } : {}),
     }));
     const slotCharge = 0;
     const subtotal = totalPrice;
@@ -1249,7 +1256,7 @@ export function CartDrawer() {
     const plannedOrderPayload = buildOrderPayload(selected);
     pendingDeliveryDateRef.current = plannedOrderPayload.deliveryDate ?? null;
     const isUpiCheckout = paymentMethod === "online" && finalTotal > 0;
-    if (isUpiCheckout && isHubReady) {
+    if (isUpiCheckout && isHubReady && !isPreorderCart) {
       setIsProcessingPayment(true);
       try {
         // Check inventory before other checkout validation so an unavailable item
@@ -1443,33 +1450,35 @@ export function CartDrawer() {
 
       // Recheck after the Razorpay order is prepared and immediately before
       // opening its payment UI, closing the small race after the initial tap check.
-      let latestStock: StockCheckResult;
-      try {
-        latestStock = await checkCheckoutStock(stockCheckItems, selectedSubHub?.dbName);
-      } catch (stockError: any) {
-        void requestPendingRazorpayOrderCleanup(order_id, cancelToken);
-        pendingRzpOrderIdRef.current = null;
-        pendingRzpCancelTokenRef.current = null;
-        pendingSelectedAddressRef.current = null;
-        toast({
-          title: "Could not check current stock",
-          description: stockError?.message || "Please try again before paying.",
-          variant: "destructive",
-        });
-        setIsProcessingPayment(false);
-        setIsCartOpen(true);
-        return;
-      }
-      if (!latestStock.inStock) {
-        void requestPendingRazorpayOrderCleanup(order_id, cancelToken);
-        pendingRzpOrderIdRef.current = null;
-        pendingRzpCancelTokenRef.current = null;
-        pendingSelectedAddressRef.current = null;
-        openStockIssueDialog(latestStock);
-        queryClient.invalidateQueries({ queryKey: ["/api/products"] });
-        setIsProcessingPayment(false);
-        setIsCartOpen(true);
-        return;
+      if (!isPreorderCart) {
+        let latestStock: StockCheckResult;
+        try {
+          latestStock = await checkCheckoutStock(stockCheckItems, selectedSubHub?.dbName);
+        } catch (stockError: any) {
+          void requestPendingRazorpayOrderCleanup(order_id, cancelToken);
+          pendingRzpOrderIdRef.current = null;
+          pendingRzpCancelTokenRef.current = null;
+          pendingSelectedAddressRef.current = null;
+          toast({
+            title: "Could not check current stock",
+            description: stockError?.message || "Please try again before paying.",
+            variant: "destructive",
+          });
+          setIsProcessingPayment(false);
+          setIsCartOpen(true);
+          return;
+        }
+        if (!latestStock.inStock) {
+          void requestPendingRazorpayOrderCleanup(order_id, cancelToken);
+          pendingRzpOrderIdRef.current = null;
+          pendingRzpCancelTokenRef.current = null;
+          pendingSelectedAddressRef.current = null;
+          openStockIssueDialog(latestStock);
+          queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+          setIsProcessingPayment(false);
+          setIsCartOpen(true);
+          return;
+        }
       }
 
       const options = {

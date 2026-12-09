@@ -46,6 +46,23 @@ export type Coupon = {
   updatedAt: Date;
 };
 
+export type ProductWeightVariant = {
+  weightKg: number;
+  label: string;
+  weightLabel?: string;
+  price: number;
+  minWeightKg?: number | null;
+  maxWeightKg?: number | null;
+  averageWeightLabel?: string | null;
+  optionId?: string | null;
+  batchId?: string | null;
+  batchNumber?: string | null;
+  availableQuantity?: number;
+  saleType?: "bulk_portion" | "whole_fish";
+  pieces?: string | null;
+  serves?: string | null;
+};
+
 export type Product = {
   id: string;
   name: string;
@@ -103,22 +120,9 @@ export type Product = {
   recipes: Recipe[];
   preorderMode: PreorderMode;
   preorderAvailability?: PreorderAvailability | null;
-  weightVariants?: Array<{
-    weightKg: number;
-    label: string;
-    weightLabel?: string;
-    price: number;
-    minWeightKg?: number | null;
-    maxWeightKg?: number | null;
-    averageWeightLabel?: string | null;
-    optionId?: string | null;
-    batchId?: string | null;
-    batchNumber?: string | null;
-    availableQuantity?: number;
-    saleType?: "bulk_portion" | "whole_fish";
-    pieces?: string | null;
-    serves?: string | null;
-  }>;
+  weightVariants?: ProductWeightVariant[];
+  /** All configured sale options, including zero-stock options, for preorder mode. */
+  preorderWeightVariants?: ProductWeightVariant[];
   marketMovement?: {
     direction: "up" | "down" | "steady";
     changeAmount: number;
@@ -189,8 +193,18 @@ export type OrderItem = {
   weightMaxKgPerUnit?: number | null;
   fishBatchId?: string | null;
   fishWeightKg?: number | null;
+  bulkOptionId?: string | null;
+  inventoryBatchId?: string | null;
+  batchNumber?: string | null;
+  pieces?: string | null;
+  serves?: string | null;
   imageUrl?: string | null;
   cuttingMethods?: string[];
+  comboIncludes?: Array<{
+    productId: string;
+    label: string;
+    quantity: number;
+  }>;
 };
 
 export type TimeslotActiveDay = {
@@ -446,6 +460,11 @@ export const insertOrderRequestSchema = z.object({
     serves: z.string().nullable().optional(),
     imageUrl: z.string().nullable().optional(),
     cuttingMethods: z.array(z.string().trim().min(1)).max(1, "Choose one cutting method").optional(),
+    comboIncludes: z.array(z.object({
+      productId: z.string(),
+      label: z.string(),
+      quantity: z.number().positive(),
+    })).optional(),
   })).min(1, "At least one item is required"),
   subtotal: z.number().nullable().optional(),
   discount: z.number().nullable().optional(),

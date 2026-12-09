@@ -180,10 +180,19 @@ export default function ProductDetail() {
   const productId = params?.id;
   const requestedSaleOption = new URLSearchParams(search).get("saleOption");
   const showOptions = new URLSearchParams(search).get("showOptions") === "1";
+  const preorderRequested = new URLSearchParams(search).get("preorder") === "1";
   const variantOptionsRef = useRef<HTMLDivElement>(null);
-  const product = products?.find((p) => p.id === productId && !p.batchExpired && isStorefrontProductVisible(p));
-  const isPreorderProduct = Boolean(product && product.preorderMode === "preorder_only");
-  const variants = product?.weightVariants ?? [];
+  const product = products?.find((p) =>
+    p.id === productId &&
+    !p.batchExpired &&
+    (preorderRequested || isStorefrontProductVisible(p)),
+  );
+  const isPreorderProduct = Boolean(
+    product && (preorderRequested || product.preorderMode === "preorder_only"),
+  );
+  const variants = isPreorderProduct
+    ? product?.preorderWeightVariants ?? product?.weightVariants ?? []
+    : product?.weightVariants ?? [];
   const sortedVariants = sortProductWeightVariants(variants);
   const selectedVariant = variants[selectedVariantIndex] ?? variants[0];
   const cartProduct = product && selectedVariant
@@ -207,13 +216,15 @@ export default function ProductDetail() {
     selectedCuttingMethods,
     availableCuttingMethods,
   );
-  const isUnavailable = product?.status === "unavailable";
+  const isUnavailable = product?.status === "unavailable" && !isPreorderProduct;
   const existingPreorderItems = cartItems.filter((item) => item.isPreorderCheckout);
   const liveProductById = new Map((products ?? []).map((item) => [item.id, item]));
   const preorderAvailabilityRules = [
-    ...existingPreorderItems.map((item) => {
+    ...existingPreorderItems.flatMap((item) => {
+      if (item.preorderAvailabilityRules?.length) return item.preorderAvailabilityRules;
       const liveProductId = String((item as any).originalId ?? item.cartBaseId ?? item.id);
-      return liveProductById.get(liveProductId)?.preorderAvailability ?? item.preorderAvailability;
+      const availability = liveProductById.get(liveProductId)?.preorderAvailability ?? item.preorderAvailability;
+      return Array.isArray(availability) ? availability : [availability];
     }),
     ...(isPreorderProduct && product ? [product.preorderAvailability] : []),
   ];
@@ -237,9 +248,7 @@ export default function ProductDetail() {
     }
     setSelectedPreorderDateKey((current) => {
       if (current && isPreorderDateEligible(current)) return current;
-      if (existingPreorderDateKey && isPreorderDateEligible(existingPreorderDateKey)) {
-        return existingPreorderDateKey;
-      }
+      if (existingPreorderDateKey) return existingPreorderDateKey;
       return firstEligiblePreorderDateKey ?? "";
     });
   }, [
@@ -272,7 +281,9 @@ export default function ProductDetail() {
     : null;
   const cartItem = cartItems.find(i => String(i.id) === cartLineId);
   const currentCartQty = cartItem?.quantity ?? 0;
-  const stockCandidate = cartItem ?? (cartProduct ? { ...cartProduct, quantity: 0 } as any : null);
+  const stockCandidate = cartItem ?? (cartProduct
+    ? { ...cartProduct, quantity: 0, ...(isPreorderProduct ? { isPreorderCheckout: true } : {}) } as any
+    : null);
   const totalMax = stockCandidate ? computeMaxQty(stockCandidate) : 0;
   const [offersExpanded, setOffersExpanded] = useState(false);
 
@@ -499,6 +510,12 @@ export default function ProductDetail() {
                     There are no available future dates for this product and your current preorder items.
                   </p>
                 ) : (
+                  <>
+                  {existingPreorderDateKey && !isPreorderDateEligible(existingPreorderDateKey) && (
+                    <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900" role="alert">
+                      Your saved preorder date is no longer available. Choose another future date.
+                    </p>
+                  )}
                   <Popover open={preorderCalendarOpen} onOpenChange={setPreorderCalendarOpen}>
                     <PopoverTrigger asChild>
                       <Button
@@ -533,6 +550,7 @@ export default function ProductDetail() {
                       />
                     </PopoverContent>
                   </Popover>
+                  </>
                 )}
               </section>
             )}

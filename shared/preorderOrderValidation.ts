@@ -14,6 +14,15 @@ export type PreorderOrderProduct = {
   preorderAvailability?: unknown;
   isArchived?: boolean;
   status?: string;
+  availableQty?: number | null;
+  batchExpired?: boolean;
+};
+
+export type PreorderOrderCombo = {
+  _id: string | { toString(): string };
+  name?: string;
+  isActive?: boolean;
+  includes?: Array<{ productId: string }>;
 };
 
 export type PreorderOrderInput = {
@@ -38,8 +47,10 @@ export function validatePreorderOrderInput(
   input: PreorderOrderInput,
   products: PreorderOrderProduct[],
   todayKey: string,
+  combos: PreorderOrderCombo[] = [],
 ): string | null {
   const productsById = new Map(products.map((product) => [String(product._id), product]));
+  const combosById = new Map(combos.map((combo) => [String(combo._id), combo]));
   const items = input.items ?? [];
 
   if (input.orderType === "preorder") {
@@ -53,18 +64,37 @@ export function validatePreorderOrderInput(
 
     for (const item of items) {
       const product = productsById.get(String(item.productId));
-      if (!product) {
-        return `Product "${item.name || item.productId}" is not available for preorder.`;
+      if (product) {
+        if (product.isArchived || product.batchExpired) {
+          return `"${product.name ?? item.name ?? "This product"}" is not currently available.`;
+        }
+        if (!isPreorderDateAvailable(input.deliveryDate, product.preorderAvailability)) {
+          return `"${product.name ?? item.name ?? "This product"}" is not available on ${input.deliveryDate}.`;
+        }
+        continue;
       }
-      const mode = normalizePreorderMode(product.preorderMode ?? product.preOrderMode);
-      if (mode !== "preorder_only") {
-        return `"${product.name ?? item.name ?? "This product"}" is not marked as preorder-only.`;
+
+      const combo = combosById.get(String(item.productId));
+      if (!combo || combo.isActive === false) {
+        return `Product or combo "${item.name || item.productId}" is not available for preorder.`;
       }
-      if (product.isArchived || product.status === "unavailable") {
-        return `"${product.name ?? item.name ?? "This product"}" is not currently available.`;
+      const includedProducts = (combo.includes ?? []).map((include) =>
+        productsById.get(String(include.productId)),
+      );
+      if (includedProducts.length === 0 || includedProducts.some((included) => !included)) {
+        return `"${combo.name ?? item.name ?? "This combo"}" has an item that is no longer available.`;
       }
-      if (!isPreorderDateAvailable(input.deliveryDate, product.preorderAvailability)) {
-        return `"${product.name ?? item.name ?? "This product"}" is not available on ${input.deliveryDate}.`;
+      const unavailableProduct = includedProducts.find((included) =>
+        included?.isArchived || included?.batchExpired,
+      );
+      if (unavailableProduct) {
+        return `"${unavailableProduct.name ?? "A combo item"}" is not currently available.`;
+      }
+      const unavailableDateProduct = includedProducts.find((included) =>
+        !isPreorderDateAvailable(input.deliveryDate, included?.preorderAvailability),
+      );
+      if (unavailableDateProduct) {
+        return `"${unavailableDateProduct.name ?? combo.name ?? "This combo"}" is not available on ${input.deliveryDate}.`;
       }
     }
     return null;

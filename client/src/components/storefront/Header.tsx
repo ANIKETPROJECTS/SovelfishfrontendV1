@@ -6,7 +6,7 @@ import { useCustomer } from "@/context/CustomerContext";
 import { useHub } from "@/context/HubContext";
 import { useCityArea } from "@/context/CityAreaContext";
 import { Button } from "@/components/ui/button";
-import { MicOff } from "lucide-react";
+import { CalendarDays, MicOff } from "lucide-react";
 import { CategoryMenuDropdown } from "@/components/storefront/CategoryMenu";
 import { OtpModal } from "@/components/storefront/OtpModal";
 import { LocationPicker } from "@/components/storefront/LocationPicker";
@@ -127,10 +127,11 @@ export function Header({
     : "Select Area");
   const homeNavActive = currentPath === "/";
   const categoriesNavActive = categoryMenuOpen || currentPath.startsWith("/category/");
+  const preorderNavActive = currentPath === "/preorder";
   const ordersNavActive = currentPath === "/profile" && new URLSearchParams(window.location.search).get("tab") === "orders";
   const accountNavActive = currentPath === "/profile" && !ordersNavActive;
   const showMobileAccount = !TEMPORARY_GUEST_CHECKOUT_ENABLED || !!customer;
-  const mobileNavColumns = customer ? "grid-cols-5" : showMobileAccount ? "grid-cols-4" : "grid-cols-3";
+  const mobileNavColumns = customer ? "grid-cols-6" : showMobileAccount ? "grid-cols-5" : "grid-cols-4";
 
   useEffect(() => {
     document.body.classList.add("fsx-fresh-theme");
@@ -174,6 +175,15 @@ export function Header({
             </span>
             {categoriesNavActive && <DesktopNavigationIndicator />}
           </button>
+          <Link
+            href="/preorder"
+            aria-current={preorderNavActive ? "page" : undefined}
+            className={desktopNavItemClass(preorderNavActive)}
+            data-testid="link-preorder-navigation"
+          >
+            Preorder
+            {preorderNavActive && <DesktopNavigationIndicator />}
+          </Link>
           {customer && (
             <>
               <Link href="/profile?tab=orders" aria-current={ordersNavActive ? "page" : undefined} className={desktopNavItemClass(ordersNavActive)}>
@@ -364,6 +374,15 @@ export function Header({
           <NavigationIcon src={categoriesNavIcon} />
           Categories
         </button>
+        <Link
+          href="/preorder"
+          aria-current={preorderNavActive ? "page" : undefined}
+          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${preorderNavActive ? "text-[#1B324D]" : "text-[#1B324D]/65"}`}
+          data-testid="mobile-nav-preorder"
+        >
+          <CalendarDays className="h-5 w-5" aria-hidden="true" />
+          Preorder
+        </Link>
         <button
           type="button"
           onClick={() => setIsCartOpen(true)}

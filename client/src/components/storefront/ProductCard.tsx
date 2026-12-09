@@ -127,7 +127,7 @@ function SingleProductCard({
   const cartProduct = product;
   const originalProductId = (product as Product & { originalId?: string }).originalId ?? product.id;
   const isSaleVariantCard = Boolean((product as Product & { originalId?: string }).originalId);
-  const isUnavailable = product.status === "unavailable";
+  const isUnavailable = product.status === "unavailable" && !preorderContext;
 
   const cartItem = items.find(i => String(i.id) === String(cartProduct.id));
   const qty = cartItem?.quantity ?? 0;
@@ -145,7 +145,11 @@ function SingleProductCard({
   const showWeightSelector = weightOptionList.length > 1;
 
   const maxQty = computeMaxQty(
-    (cartItem ?? { ...cartProduct, quantity: 0 }) as any,
+    (cartItem ?? {
+      ...cartProduct,
+      quantity: 0,
+      ...(preorderContext ? { isPreorderCheckout: true } : {}),
+    }) as any,
   );
   const getProductDetailPath = () => {
     const query = new URLSearchParams();

@@ -79,6 +79,11 @@ export function resolveOrderItemOptionDetails(
         ...item,
         pieces: null,
         serves: cleanText(combo?.serves),
+        comboIncludes: (combo?.includes ?? []).map((include: any) => ({
+          productId: String(include.productId),
+          label: cleanText(include.label) ?? "Combo item",
+          quantity: Math.max(1, Number(include.quantity ?? 1)),
+        })),
         inventoryBatchId: null,
         batchNumber: null,
         bulkOptionId: null,

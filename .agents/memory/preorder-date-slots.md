@@ -14,3 +14,9 @@ When catalog schedule changes make a saved preorder date invalid, keep the custo
 **Why:** The uploaded preorder requirements explicitly require revalidation without changing a customer's saved delivery choice behind their back.
 
 **How to apply:** Recheck eligibility after cart edits and against live catalog data at checkout and payment initiation; block submission until the customer selects a valid shared date.
+
+Preorder listings include every active, non-expired product and published combo regardless of current stock or the product's normal/preorder sales mode. Preserve configured bulk portions and whole-fish pricing, snapshot selected options and combo contents, and never deduct current inventory for preorder orders. Normal checkout still enforces stock and sales-mode restrictions.
+
+**Why:** The user explicitly requested preordering across the active catalog, including zero-stock items, while preserving normal order behavior.
+
+**How to apply:** Keep preorder discovery, cart state, checkout validation, and payment finalization aligned on this distinction; verify only configured options and saved per-kilogram rates.

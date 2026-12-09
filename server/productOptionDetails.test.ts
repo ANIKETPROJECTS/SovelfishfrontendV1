@@ -42,6 +42,41 @@ test("bulk options use exact option identity, not the parent product values", ()
   assert.equal(result.items[0].inventoryBatchId, null);
 });
 
+test("configured bulk options remain valid for preorder when their stock is zero", () => {
+  const product = {
+    _id: "prawns-zero-stock",
+    name: "Prawns",
+    fishInventoryMode: "bulk_portions",
+    bulkPortionOptions: [
+      { weightKg: 0.5, price: 350, availableQuantity: 0, pieces: "10 pieces", serves: "2" },
+    ],
+  };
+  const result = resolveOrderItemOptionDetails(
+    [{
+      productId: "prawns-zero-stock",
+      weightKgPerUnit: 0.5,
+      bulkOptionId: getBulkOptionId(product.bulkPortionOptions[0], 0),
+    }],
+    [product],
+  );
+  assert.equal(result.error, null);
+  assert.equal(result.items[0].bulkOptionId, getBulkOptionId(product.bulkPortionOptions[0], 0));
+  assert.equal(result.items[0].pieces, "10 pieces");
+  assert.equal(result.items[0].serves, "2");
+});
+
+test("individual-fish products keep their configured per-piece line without invented weight choices", () => {
+  const result = resolveOrderItemOptionDetails(
+    [{ productId: "fish-piece", quantity: 2, price: 120 }],
+    [{ _id: "fish-piece", name: "Mandeli", pieces: "8 pieces", serves: "3" }],
+  );
+  assert.equal(result.error, null);
+  assert.equal(result.items[0].weightKgPerUnit, undefined);
+  assert.equal(result.items[0].bulkOptionId, null);
+  assert.equal(result.items[0].pieces, "8 pieces");
+  assert.equal(result.items[0].serves, "3");
+});
+
 test("whole fish snapshots details and ID from the selected batch", () => {
   const result = resolveOrderItemOptionDetails(
     [{ productId: "fish-2", fishBatchId: "batch-b" }],
@@ -79,4 +114,20 @@ test("missing option details stay empty rather than falling back to parent value
   assert.equal(result.error, null);
   assert.equal(result.items[0].pieces, null);
   assert.equal(result.items[0].serves, null);
+});
+
+test("combo snapshots preserve configured included item identity and quantity", () => {
+  const result = resolveOrderItemOptionDetails(
+    [{ productId: "combo-1", quantity: 1 }],
+    [],
+    [{
+      _id: "combo-1",
+      serves: "4",
+      includes: [{ productId: "fish-1", label: "Pomfret", quantity: 2 }],
+    }],
+  );
+  assert.equal(result.error, null);
+  assert.deepEqual(result.items[0].comboIncludes, [
+    { productId: "fish-1", label: "Pomfret", quantity: 2 },
+  ]);
 });

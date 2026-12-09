@@ -26,6 +26,7 @@ export interface CartItem extends Omit<Product, 'id'> {
   isPreorderCheckout?: boolean;
   /** Shared India-calendar delivery date chosen for the preorder cart. */
   preorderDeliveryDate?: string | null;
+  preorderAvailabilityRules?: unknown[];
   isCombo?: boolean;
   originalId?: string;
   weightKgPerUnit?: number;
@@ -111,6 +112,7 @@ function calcMaxQty(
   liveProductsLoaded: boolean,
 ): number {
   if (item.isPreviewOnly) return 999;
+  if (item.isPreorderCheckout) return 999;
 
   if (item.isCombo) {
     // ── Combo with full per-product data ──────────────────────────────────
@@ -353,8 +355,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const preorderAvailability = [
         ...items
           .filter((item) => item.isPreorderCheckout)
-          .map((item) => item.preorderAvailability),
-        product.preorderAvailability,
+          .flatMap((item) => item.preorderAvailabilityRules ?? [item.preorderAvailability]),
+        ...((product as CartItem).preorderAvailabilityRules ?? [product.preorderAvailability]),
       ];
       if (
         !selectedPreorderDate ||
