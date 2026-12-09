@@ -15,8 +15,8 @@ When catalog schedule changes make a saved preorder date invalid, keep the custo
 
 **How to apply:** Recheck eligibility after cart edits and against live catalog data at checkout and payment initiation; block submission until the customer selects a valid shared date.
 
-Preorder listings include every active, non-expired product and published combo regardless of current stock or the product's normal/preorder sales mode. Preserve configured bulk portions and whole-fish pricing, snapshot selected options and combo contents, and never deduct current inventory for preorder orders. Normal checkout still enforces stock and sales-mode restrictions.
+Preorder listings include every active, non-expired product and published combo regardless of current stock or the product's normal/preorder sales mode. Only products configured for bulk-by-kg may expose preorder weight choices; whole fish and other per-piece products are ordered as units, without a customer-facing weight selector. Preserve the existing per-fish price calculation using saved fish weight and per-kg rate, snapshot bulk options and combo contents, and never deduct current inventory for preorder orders. Normal checkout still enforces stock and sales-mode restrictions.
 
-**Why:** The user explicitly requested preordering across the active catalog, including zero-stock items, while preserving normal order behavior.
+**Why:** The user explicitly requested preordering across the active catalog, including zero-stock items, and clarified that weight selection belongs only to bulk-by-kg products.
 
-**How to apply:** Keep preorder discovery, cart state, checkout validation, and payment finalization aligned on this distinction; verify only configured options and saved per-kilogram rates.
+**How to apply:** Keep preorder discovery, cart state, checkout validation, and payment finalization aligned on this distinction; verify bulk options and saved per-kilogram rates while treating each individual fish as one unit.

@@ -14,6 +14,14 @@ export type VariantCartProduct = Product & {
   batchNumber?: string | null;
 };
 
+export function canChoosePreorderWeight(
+  product: Pick<Product, "fishInventoryMode" | "wholeFishInventory" | "bulkSaleOptions">,
+): boolean {
+  if (product.wholeFishInventory || product.fishInventoryMode === "whole_fish") return false;
+  return product.fishInventoryMode === "bulk_portions" ||
+    Boolean(product.bulkSaleOptions?.length);
+}
+
 export function getProductVariantKey(variant: ProductWeightVariant): string {
   return variant.batchId
     ? `fish:${variant.batchId}`

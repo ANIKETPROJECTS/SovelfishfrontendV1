@@ -26,6 +26,7 @@ import { isStorefrontProductVisible } from "@/lib/storefrontProductVisibility";
 import { isValidCuttingMethodSelection } from "@shared/cuttingMethods";
 import {
   asVariantCartProduct,
+  canChoosePreorderWeight,
   formatProductMetadataValue,
   formatProductWeight,
   getLegacyProductVariantKey,
@@ -187,16 +188,28 @@ export default function ProductDetail() {
     !p.batchExpired &&
     (preorderRequested || isStorefrontProductVisible(p)),
   );
+  const isWholeFishProduct = Boolean(
+    product?.fishInventoryMode === "whole_fish" || product?.wholeFishInventory === true,
+  );
   const isPreorderProduct = Boolean(
     product && (preorderRequested || product.preorderMode === "preorder_only"),
   );
   const variants = isPreorderProduct
-    ? product?.preorderWeightVariants ?? product?.weightVariants ?? []
+    ? isWholeFishProduct
+      ? product?.preorderWeightVariants ?? product?.weightVariants ?? []
+      : canChoosePreorderWeight(product!)
+        ? product?.preorderWeightVariants ?? product?.weightVariants ?? []
+        : []
     : product?.weightVariants ?? [];
   const sortedVariants = sortProductWeightVariants(variants);
-  const selectedVariant = variants[selectedVariantIndex] ?? variants[0];
+  const selectedVariant = isPreorderProduct && isWholeFishProduct
+    ? variants[0]
+    : variants[selectedVariantIndex] ?? variants[0];
   const cartProduct = product && selectedVariant
-    ? asVariantCartProduct(product, selectedVariant)
+    ? {
+        ...asVariantCartProduct(product, selectedVariant),
+        ...(isPreorderProduct && isWholeFishProduct ? { unit: "Per fish" } : {}),
+      }
     : product;
   const availableCuttingMethods = product?.cuttingMethods ?? EMPTY_CUTTING_METHODS;
   const optionScopedProduct = selectedVariant?.saleType === "whole_fish" ||
@@ -204,6 +217,8 @@ export default function ProductDetail() {
     product?.fishInventoryMode === "whole_fish" ||
     product?.fishInventoryMode === "bulk_portions" ||
     product?.wholeFishInventory === true;
+  const canShowVariantSelector = variants.length > 0 &&
+    !(isPreorderProduct && isWholeFishProduct);
   const displayPieces = formatProductMetadataValue(
     optionScopedProduct ? selectedVariant?.pieces : cartProduct?.pieces,
     "Pieces",
@@ -301,21 +316,25 @@ export default function ProductDetail() {
   }, [availableCuttingMethods, selectedVariantIndex]);
 
   useEffect(() => {
-    if (!requestedSaleOption || variants.length === 0) return;
+    if (
+      !requestedSaleOption ||
+      variants.length === 0 ||
+      (isPreorderProduct && isWholeFishProduct)
+    ) return;
     const index = variants.findIndex((variant) =>
       getProductVariantKey(variant) === requestedSaleOption ||
       getLegacyProductVariantKey(variant) === requestedSaleOption,
     );
     if (index >= 0) setSelectedVariantIndex(index);
-  }, [productId, requestedSaleOption, variants]);
+  }, [productId, requestedSaleOption, variants, isPreorderProduct, isWholeFishProduct]);
 
   useEffect(() => {
-    if (!showOptions || isLoading || variants.length === 0) return;
+    if (!showOptions || isLoading || !canShowVariantSelector) return;
     const timer = window.setTimeout(() => {
       variantOptionsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 120);
     return () => window.clearTimeout(timer);
-  }, [productId, showOptions, isLoading, variants.length]);
+  }, [productId, showOptions, isLoading, canShowVariantSelector]);
 
   useEffect(() => {
     if (!cartItem) {
@@ -332,6 +351,9 @@ export default function ProductDetail() {
   const liveCoupons = rawProductCoupons.filter(c => c.visibleOnWebsite !== false && !(!!customer && userCouponUsage[c.code]?.isExhausted));
 
   const displayPrice = selectedVariant?.price ?? product?.price ?? 0;
+  const displayPriceUnit = isPreorderProduct && isWholeFishProduct
+    ? "Per fish"
+    : selectedVariant?.label ?? product?.unit ?? "Inclusive of all taxes.";
   const hasDiscount = !selectedVariant && product?.originalPrice != null && product?.price != null && product.originalPrice > product.price;
   const effectiveDiscountPct = hasDiscount
     ? Math.round((product!.originalPrice! - product!.price!) / product!.originalPrice! * 100)
@@ -637,7 +659,7 @@ export default function ProductDetail() {
             </div>
             )}
 
-            {variants.length > 0 && (
+            {canShowVariantSelector && (
               <div ref={variantOptionsRef} id="product-variants" className="scroll-mt-24">
                 <label
                   htmlFor="product-option-select"
@@ -694,7 +716,7 @@ export default function ProductDetail() {
                 {effectiveDiscountPct > 0 && <span className="mb-0.5 rounded-full bg-[#fff1df] px-3 py-1.5 text-sm font-bold text-[#a84d12]">{effectiveDiscountPct}% off</span>}
               </div>
               <p className="text-sm font-semibold text-[#80634e] sm:text-base">
-                {selectedVariant?.label ?? product.unit ?? "Inclusive of all taxes."}
+                {displayPriceUnit}
                 {(selectedVariant || product.unit) ? " · Inclusive of all taxes." : ""}
               </p>
             </div>

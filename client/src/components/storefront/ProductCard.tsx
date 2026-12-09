@@ -8,6 +8,7 @@ import { useLocation } from "wouter";
 import type { Product } from "@shared/schema";
 import {
   asVariantCartProduct,
+  canChoosePreorderWeight,
   formatProductWeight,
   formatStorePrice,
   getProductVariantKey,
@@ -76,7 +77,27 @@ function getPreorderAvailabilityLabel(product: Product): string {
 }
 
 export function ProductCard(props: ProductCardProps) {
-  const variants = props.product.weightVariants ?? [];
+  const isWholeFish = props.product.fishInventoryMode === "whole_fish" ||
+    props.product.wholeFishInventory === true;
+  if (props.preorderContext && isWholeFish) {
+    const defaultFish = props.product.preorderWeightVariants?.[0] ??
+      props.product.weightVariants?.[0];
+    if (defaultFish) {
+      return (
+        <SingleProductCard
+          {...props}
+          product={{ ...asVariantCartProduct(props.product, defaultFish), unit: "Per fish" }}
+          detailVariantKey={undefined}
+        />
+      );
+    }
+  }
+
+  const variants = props.preorderContext
+    ? canChoosePreorderWeight(props.product)
+      ? props.product.preorderWeightVariants ?? []
+      : []
+    : props.product.weightVariants ?? [];
   if (variants.length === 0) return <SingleProductCard {...props} />;
   return <WeightVariantProductCard {...props} variants={variants} />;
 }
