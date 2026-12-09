@@ -141,8 +141,8 @@ The 401s logged by the browser on `/api/auth/me` for unauthenticated users are e
 - Instant Delivery option (via Porter) with ₹49 extra charge shown clearly in cart and bill
 - Scheduled delivery slots (Morning, Midday, Afternoon, Evening) stored in per-hub `timeslots` collection
 - Availability badges, combo specials
-- Preorder shows active, non-expired products regardless of current stock; it does not show sold-out labels or combos
-- Homepage sections driven by MongoDB `sections` collection — products, combos, preorder, and Offer|Bulk
+- Preorder is available only on its dedicated `/preorder` page, with active non-expired products regardless of current stock; it does not show sold-out labels or combos
+- Homepage sections driven by MongoDB `sections` collection — products, combos, and Offer|Bulk
 
 ### Admin Panel
 - Secure login (session-based auth)
@@ -150,5 +150,5 @@ The 401s logged by the browser on `/api/auth/me` for unauthenticated users are e
 - Full CRUD for products and categories
 - Order management (pending/confirmed)
 - Carousel slide management
-- **Sections management** (`/admin/sections`) — create/edit/delete homepage sections; section types include products, combos, preorder, and Offer|Bulk, with configured Offer|Bulk product pricing and cutting choices
+- **Sections management** (`/admin/sections`) — create/edit/delete homepage sections; section types include products, combos, preorder, and Offer|Bulk, with configured Offer|Bulk product pricing and cutting choices. Preorder sections are not rendered in the regular storefront.
 - Products have a `sectionId` field to assign them to a specific homepage section

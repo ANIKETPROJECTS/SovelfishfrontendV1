@@ -166,37 +166,6 @@ export default function Home() {
     return sortAvailableProductsFirst(filtered);
   };
 
-  const preorderProducts = sortAvailableProductsFirst((products ?? []).filter(
-    (p) => !p.isArchived && !p.batchExpired && isStorefrontProductVisible(p),
-  ));
-
-  const renderPreorderSection = (key: string, title: string) => {
-    if (preorderProducts.length === 0) return null;
-    return (
-      <section key={key} className="home-content-section mb-7" data-testid="section-preorder">
-        <div className="mb-4 sm:mb-5">
-          <h2 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            {title}
-          </h2>
-          <p className="mt-1 text-sm font-medium text-muted-foreground">
-            Reserve these items for a future delivery date
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-          {preorderProducts.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              preorderContext
-              brandText
-              compactBrandCard
-            />
-          ))}
-        </div>
-      </section>
-    );
-  };
-
   const handleLogoClick = () => {
     setView("home");
     setSearchQuery("");
@@ -396,16 +365,9 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Preserve the existing preorder placement for hubs that have not
-            configured a ranked preorder section yet. */}
-        {!sections.some((section) => section.type === "preorder") &&
-          renderPreorderSection("preorder-default", "Preorder")}
-
-        {/* Dynamic Sections from DB — products, combos, preorder, and Offer|Bulk */}
+        {/* Dynamic Sections from DB — products, combos, and Offer|Bulk */}
         {sections.map((section) => {
-          if (section.type === "preorder") {
-            return renderPreorderSection(section.id, section.title);
-          }
+          if (section.type === "preorder") return null;
 
           if (section.type === "offer_bulk") {
             return (

@@ -53,12 +53,6 @@ export default function CategoryPage() {
     ? (products?.filter((p) => !p.isArchived && !p.batchExpired && isNormalStorefrontProduct(p) && isStorefrontProductVisible(p)) || [])
     : (products?.filter((p) => !p.isArchived && !p.batchExpired && isNormalStorefrontProduct(p) && isStorefrontProductVisible(p) && p.category === categoryName) || []));
 
-  // Keep preorder inventory out of the normal category product grid, but
-  // surface it first in its own section for the selected category.
-  const preorderProducts = sortAvailableProductsFirst(isAll
-    ? (products?.filter((p) => !p.isArchived && !p.batchExpired && isStorefrontProductVisible(p)) || [])
-    : (products?.filter((p) => !p.isArchived && !p.batchExpired && isStorefrontProductVisible(p) && p.category === categoryName) || []));
-
   const currentCategory = categories.find((c) => c.name === categoryName);
   const subCategories = currentCategory?.subCategories ?? [];
 
@@ -142,28 +136,6 @@ export default function CategoryPage() {
             )}
           </div>
         </div>
-
-        {preorderProducts.length > 0 && (
-          <section className="mb-7" data-testid="section-category-preorder">
-            <div className="mb-3 flex items-center justify-between">
-              <div>
-                <h2 className="font-display text-xl font-bold text-[#7B3A14] sm:text-2xl">
-                  Preorder
-                </h2>
-                <p className="mt-1 text-xs font-medium text-[#7B3A14]/75 sm:text-sm">
-                  Reserve these items for a future delivery date
-                </p>
-              </div>
-            </div>
-            <DragScrollDiv className="flex overflow-x-auto gap-4 sm:gap-6 scrollbar-hide">
-              {preorderProducts.map((product) => (
-                <div key={product.id} className="w-[240px] sm:w-[280px] flex-none">
-                  <ProductCard product={product} preorderContext brandText />
-                </div>
-              ))}
-            </DragScrollDiv>
-          </section>
-        )}
 
         {/* Sub-category scrollable strip */}
         {!isAll && subsWithProducts.length > 0 && (

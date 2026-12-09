@@ -19,4 +19,4 @@ Preorder listings show every active, non-expired product regardless of current s
 
 **Why:** The user explicitly requested preordering across the active catalog, including zero-stock items, clarified that weight selection belongs only to bulk-by-kg products, and said preorder must be product-only without availability labels.
 
-**How to apply:** Keep the dedicated preorder page, homepage/category preorder sections, product cards, cart state, and checkout aligned on this distinction; verify bulk options and saved per-kilogram rates while treating each individual fish as one unit.
+**How to apply:** Keep preorder listings on the dedicated `/preorder` page only, separate from regular home and category ordering pages. Keep product cards, cart state, and checkout aligned on the preorder distinction; verify bulk options and saved per-kilogram rates while treating each individual fish as one unit.
