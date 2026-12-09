@@ -20,7 +20,12 @@ import {
 import { useState, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
-import type { OfferBulkCuttingOption, Product, Section } from "@shared/schema";
+import type {
+  OfferBulkCuttingOption,
+  OfferBulkWeightOption,
+  Product,
+  Section,
+} from "@shared/schema";
 import { useBulkOffers } from "@/hooks/use-bulk-offers";
 import { isNormalStorefrontProduct } from "@shared/productVisibility";
 import { isStorefrontProductVisible } from "@/lib/storefrontProductVisibility";
@@ -190,6 +195,7 @@ export default function ProductDetail() {
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
   const [selectedCuttingMethods, setSelectedCuttingMethods] = useState<string[]>([]);
   const [selectedOfferCuttingOptionId, setSelectedOfferCuttingOptionId] = useState<string | null>(null);
+  const [selectedOfferWeightOptionId, setSelectedOfferWeightOptionId] = useState<string | null>(null);
   const [selectedPreorderDateKey, setSelectedPreorderDateKey] = useState("");
   const [preorderCalendarOpen, setPreorderCalendarOpen] = useState(false);
   const recipeScrollRef = useRef<HTMLDivElement>(null);
@@ -215,6 +221,10 @@ export default function ProductDetail() {
       ) ?? null
     : null;
   const offerEntry = offer?.items.find((entry) => entry.productId === productId) ?? null;
+  const offerWeightOptions = offerEntry?.weightOptions ?? [];
+  const selectedOfferWeightOption: OfferBulkWeightOption | null = offerWeightOptions.find(
+    (option) => option.id === selectedOfferWeightOptionId,
+  ) ?? null;
   const invalidOfferReference = Boolean(
     requestedOfferId &&
     !isLoading &&
@@ -247,11 +257,13 @@ export default function ProductDetail() {
       }
     : product;
   const offerCatalogPrice = Number(selectedVariant?.price ?? product?.price ?? 0);
-  const offerEffectivePrice = offerEntry
-    ? offerEntry.isFree
-      ? 0
-      : offerEntry.priceOverride ?? offerCatalogPrice
-    : offerCatalogPrice;
+  const offerItemPrice = offerEntry?.priceOverride ?? offerCatalogPrice;
+  const offerSelectedWeightPrice = selectedOfferWeightOption?.priceOverride ?? offerItemPrice;
+  const offerEffectivePrice = offerEntry?.isFree
+    ? 0
+    : offerEntry
+      ? offerSelectedWeightPrice
+      : offerCatalogPrice;
   const selectedOfferCuttingOption: OfferBulkCuttingOption | null = offerEntry
     ? offerEntry.cuttingOptions.find((option) => option.id === selectedOfferCuttingOptionId) ?? null
     : null;
@@ -262,8 +274,8 @@ export default function ProductDetail() {
   const offerCartProduct = cartProduct && offer && offerSection && offerEntry
     ? {
         ...cartProduct,
-        id: `${String(cartProduct.id)}::offer::${offer.id}::cut::${selectedOfferCuttingOption?.id ?? "none"}`,
-        cartBaseId: `${String(cartProduct.id)}::offer::${offer.id}::cut::${selectedOfferCuttingOption?.id ?? "none"}`,
+        id: `${String(cartProduct.id)}::offer::${offer.id}::weight::${selectedOfferWeightOption?.id ?? "item"}::cut::${selectedOfferCuttingOption?.id ?? "none"}`,
+        cartBaseId: `${String(cartProduct.id)}::offer::${offer.id}::weight::${selectedOfferWeightOption?.id ?? "item"}::cut::${selectedOfferCuttingOption?.id ?? "none"}`,
         originalId: product?.id,
         offerId: offer.id,
         offerName: offer.name,
@@ -272,6 +284,16 @@ export default function ProductDetail() {
         offerCatalogPrice,
         offerEffectivePrice,
         offerIsFree: offerEntry.isFree,
+        offerWeightOptionId: selectedOfferWeightOption?.id ?? null,
+        offerWeightOption: selectedOfferWeightOption
+          ? {
+              id: selectedOfferWeightOption.id,
+              weight: selectedOfferWeightOption.weight,
+              price: offerEffectivePrice,
+              pieces: selectedOfferWeightOption.pieces ?? null,
+              serves: selectedOfferWeightOption.serves ?? null,
+            }
+          : null,
         offerCuttingOptionId: selectedOfferCuttingOption?.id ?? null,
         offerCuttingOption: selectedOfferCuttingOption,
         basePrice: offerEffectivePrice + offerCuttingFee,
@@ -292,11 +314,11 @@ export default function ProductDetail() {
   const canShowVariantSelector = variants.length > 0 &&
     !(isPreorderProduct && isWholeFishProduct);
   const displayPieces = formatProductMetadataValue(
-    optionScopedProduct ? selectedVariant?.pieces : cartProduct?.pieces,
+    selectedOfferWeightOption?.pieces || (optionScopedProduct ? selectedVariant?.pieces : cartProduct?.pieces),
     "Pieces",
   );
   const displayServes = formatProductMetadataValue(
-    optionScopedProduct ? selectedVariant?.serves : cartProduct?.serves,
+    selectedOfferWeightOption?.serves || (optionScopedProduct ? selectedVariant?.serves : cartProduct?.serves),
     "Serves",
   );
   const cuttingMethodSelected = isValidCuttingMethodSelection(
@@ -394,7 +416,8 @@ export default function ProductDetail() {
     setSelectedVariantIndex(0);
     setSelectedCuttingMethods([]);
     setSelectedOfferCuttingOptionId(null);
-  }, [productId]);
+    setSelectedOfferWeightOptionId(null);
+  }, [productId, requestedOfferId]);
 
   useEffect(() => {
     setSelectedCuttingMethods((current) =>
@@ -666,7 +689,7 @@ export default function ProductDetail() {
             )}
 
             {/* Pieces / Serves / Weight — wraps gracefully when text is long */}
-            {(displayPieces || displayServes || product.grossWeight || product.netWeight) && (
+            {(displayPieces || displayServes || selectedOfferWeightOption?.weight || product.grossWeight || product.netWeight) && (
             <div className="grid grid-cols-1 gap-2 rounded-2xl border border-white/15 bg-white/5 p-3 text-white sm:grid-cols-2">
               {/* Pieces */}
               {displayPieces && <div className="flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
@@ -711,7 +734,7 @@ export default function ProductDetail() {
               </div>}
 
               {/* Weight */}
-              {(product.grossWeight || product.netWeight) && (
+              {(selectedOfferWeightOption?.weight || product.grossWeight || product.netWeight) && (
                 <div className="flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
                   <span
                     aria-hidden
@@ -728,23 +751,86 @@ export default function ProductDetail() {
                     }}
                   />
                   <div className="flex min-w-0 flex-row flex-wrap items-baseline gap-x-1 leading-tight text-base font-semibold sm:text-lg">
-                    {product.grossWeight && (
-                      <span className="whitespace-nowrap">
-                        {formatProductWeight(product.grossWeight, "gross")}
-                      </span>
-                    )}
-                    {product.grossWeight && product.netWeight && (
-                      <span className="font-normal opacity-50">/</span>
-                    )}
-                    {product.netWeight && (
-                      <span className="whitespace-nowrap">
-                        {formatProductWeight(product.netWeight, "net")}
-                      </span>
+                    {selectedOfferWeightOption?.weight ? (
+                      <span className="whitespace-nowrap">{selectedOfferWeightOption.weight}</span>
+                    ) : (
+                      <>
+                        {product.grossWeight && (
+                          <span className="whitespace-nowrap">
+                            {formatProductWeight(product.grossWeight, "gross")}
+                          </span>
+                        )}
+                        {product.grossWeight && product.netWeight && (
+                          <span className="font-normal opacity-50">/</span>
+                        )}
+                        {product.netWeight && (
+                          <span className="whitespace-nowrap">
+                            {formatProductWeight(product.netWeight, "net")}
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
               )}
             </div>
+            )}
+
+            {offerEntry && offerWeightOptions.length > 0 && (
+              <div className="scroll-mt-24">
+                <label
+                  htmlFor="offer-weight-option-select"
+                  className="mb-2 block text-lg font-bold text-[#1B324D] sm:text-xl"
+                >
+                  Choose an offer weight
+                </label>
+                <Select
+                  value={selectedOfferWeightOptionId ?? "__offer-item-price__"}
+                  onValueChange={(value) => {
+                    setSelectedOfferWeightOptionId(
+                      value === "__offer-item-price__" ? null : value,
+                    );
+                    setQty(1);
+                  }}
+                >
+                  <SelectTrigger
+                    id="offer-weight-option-select"
+                    data-testid="select-offer-weight-option"
+                    aria-label={`Choose an offer weight for ${product.name}`}
+                    className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-[#F3F6FA] px-3 pr-10 text-sm font-bold text-[#1B324D] outline-none transition focus:border-[#1B324D] focus:ring-2 focus:ring-[#1B324D]/20 sm:text-base"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent
+                    className="border-slate-200 bg-white text-[#1B324D] shadow-lg"
+                    viewportClassName="h-auto max-h-[180px] overflow-y-auto"
+                  >
+                    <SelectItem value="__offer-item-price__">
+                      Product offer price · {offerEntry.isFree ? "Free" : `₹${formatStorePrice(offerItemPrice)}`}
+                    </SelectItem>
+                    {offerWeightOptions.map((option) => {
+                      const optionPrice = offerEntry.isFree
+                        ? 0
+                        : option.priceOverride ?? offerItemPrice;
+                      const metadata = [
+                        option.pieces?.trim() ? `Pieces: ${option.pieces.trim()}` : "",
+                        option.serves?.trim() ? option.serves.trim() : "",
+                      ].filter(Boolean).join(" · ");
+                      return (
+                        <SelectItem key={option.id} value={option.id}>
+                          {option.weight} · {offerEntry.isFree ? "Free" : `₹${formatStorePrice(optionPrice)}`}
+                          {metadata ? ` · ${metadata}` : ""}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+                <p className="mt-1 text-xs text-[#80634e]">
+                  {selectedOfferWeightOption
+                    ? `Selected: ${selectedOfferWeightOption.weight}`
+                    : "No weight selected; the product offer price applies."}
+                </p>
+              </div>
             )}
 
             {canShowVariantSelector && (
@@ -783,7 +869,7 @@ export default function ProductDetail() {
                         {" · "}
                         {offerEntry?.isFree
                           ? "Free"
-                          : `₹${formatStorePrice(offerEntry?.priceOverride ?? variant.price)}`}
+                          : `₹${formatStorePrice(selectedOfferWeightOption?.priceOverride ?? offerEntry?.priceOverride ?? variant.price)}`}
                       </SelectItem>
                       );
                     })}

@@ -1122,6 +1122,8 @@ export function CartDrawer() {
         offerCatalogPrice: i.offerCatalogPrice ?? null,
         offerEffectivePrice: i.offerEffectivePrice ?? null,
         offerIsFree: i.offerIsFree === true,
+        offerWeightOptionId: i.offerWeightOptionId ?? null,
+        offerWeightOption: i.offerWeightOption ?? null,
         offerCuttingOptionId: i.offerCuttingOptionId ?? null,
         offerCuttingOption: i.offerCuttingOption ?? null,
       } : {}),
@@ -1233,25 +1235,16 @@ export function CartDrawer() {
     }
     const invalidFreeOfferItem = items.find((item) =>
       item.offerIsFree === true &&
-      (
-        item.quantity > 1 ||
-        items.filter((candidate) =>
-          candidate.offerId === item.offerId &&
-          candidate.offerIsFree === true &&
-          String(candidate.originalId ?? candidate.id).split("::offer::")[0] ===
-            String(item.originalId ?? item.id).split("::offer::")[0],
-        ).reduce((total, candidate) => total + candidate.quantity, 0) > 1 ||
-        !items.some((candidate) =>
-          candidate.offerId === item.offerId &&
-          candidate.offerIsFree !== true &&
-          Number(candidate.offerEffectivePrice ?? candidate.basePrice ?? candidate.price) > 0,
-        )
+      !items.some((candidate) =>
+        candidate.offerId === item.offerId &&
+        candidate.offerIsFree !== true &&
+        Number(candidate.offerEffectivePrice ?? candidate.basePrice ?? candidate.price) > 0,
       ),
     );
     if (invalidFreeOfferItem) {
       toast({
         title: "Add a paid bulk-offer product first",
-        description: "A free item is available only with a paid product from the same offer, once per offer.",
+        description: "A free item is available only with a paid product from the same offer.",
         variant: "destructive",
       });
       return;
@@ -2143,6 +2136,15 @@ export function CartDrawer() {
                                   {item.offerIsFree ? "Free item" : "Bulk offer"} · {item.offerName ?? "Offer"}
                                 </p>
                               )}
+                              {item.offerWeightOption && (
+                                <p className="mt-1 text-[11px] leading-snug text-[#1B324D]">
+                                  Offer weight: {item.offerWeightOption.weight}
+                                  {" · "}
+                                  {item.offerIsFree
+                                    ? "Free"
+                                    : `₹${formatStorePrice(item.offerWeightOption.price)}`}
+                                </p>
+                              )}
                               {item.offerSectionId && !item.offerId && (
                                 <p className="mt-1 text-[11px] font-semibold text-amber-700">
                                   Offer changed — remove and add it again
@@ -2156,11 +2158,17 @@ export function CartDrawer() {
                                     : ""}
                                 </p>
                               )}
-                              {(item.pieces || item.serves) && (
+                              {(item.offerWeightOption?.pieces ||
+                                item.offerWeightOption?.serves ||
+                                item.pieces ||
+                                item.serves) && (
                                 <p className="mt-1 text-[11px] leading-snug text-[#80634e]">
-                                  {item.pieces && `Pieces: ${formatProductMetadataValue(item.pieces, "Pieces")}`}
-                                  {item.pieces && item.serves ? " · " : ""}
-                                  {item.serves && `Serves: ${formatProductMetadataValue(item.serves, "Serves")}`}
+                                  {(item.offerWeightOption?.pieces ?? item.pieces) &&
+                                    `Pieces: ${formatProductMetadataValue(item.offerWeightOption?.pieces ?? item.pieces, "Pieces")}`}
+                                  {(item.offerWeightOption?.pieces ?? item.pieces) &&
+                                    (item.offerWeightOption?.serves ?? item.serves) ? " · " : ""}
+                                  {(item.offerWeightOption?.serves ?? item.serves) &&
+                                    `Serves: ${formatProductMetadataValue(item.offerWeightOption?.serves ?? item.serves, "Serves")}`}
                                 </p>
                               )}
                               {item.cuttingMethods?.length ? (

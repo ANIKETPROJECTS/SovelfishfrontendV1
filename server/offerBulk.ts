@@ -4,6 +4,14 @@ type OfferCuttingOption = {
   price: number;
 };
 
+type OfferWeightOption = {
+  id: string;
+  weight: string;
+  priceOverride: number | null;
+  pieces: string | null;
+  serves: string | null;
+};
+
 type OfferBulkSection = {
   _id?: unknown;
   id?: unknown;
@@ -41,6 +49,8 @@ const OFFER_ITEM_FIELDS = [
   "offerCatalogPrice",
   "offerEffectivePrice",
   "offerIsFree",
+  "offerWeightOptionId",
+  "offerWeightOption",
   "offerCuttingOptionId",
   "offerCuttingOption",
 ] as const;
@@ -59,6 +69,37 @@ function configuredCuttingOptions(value: unknown): OfferCuttingOption[] {
     const price = Number(option.price);
     if (!id || !name || !Number.isFinite(price) || price < 0) return [];
     return [{ id, name, price }];
+  });
+}
+
+function configuredWeightOptions(value: unknown): OfferWeightOption[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((raw) => {
+    if (!raw || typeof raw !== "object") return [];
+    const option = raw as Record<string, unknown>;
+    const id = idOf(option.id);
+    const weight = typeof option.weight === "string" ? option.weight.trim() : "";
+    const rawPrice = option.priceOverride;
+    const priceOverride = rawPrice == null ||
+      (typeof rawPrice === "string" && rawPrice.trim() === "")
+      ? null
+      : Number(rawPrice);
+    if (
+      !id ||
+      !weight ||
+      (priceOverride != null && (!Number.isFinite(priceOverride) || priceOverride < 0))
+    ) {
+      return [];
+    }
+    const optionalText = (value: unknown) =>
+      typeof value === "string" && value.trim() ? value.trim() : null;
+    return [{
+      id,
+      weight,
+      priceOverride,
+      pieces: optionalText(option.pieces),
+      serves: optionalText(option.serves),
+    }];
   });
 }
 
@@ -134,6 +175,19 @@ export function resolveOfferBulkOrderItems(
     }
 
     const isFree = entry.isFree === true;
+    const weightOptions = configuredWeightOptions(entry.weightOptions);
+    const weightOptionId = item.offerWeightOptionId == null
+      ? null
+      : idOf(item.offerWeightOptionId);
+    const weightOption = weightOptionId
+      ? weightOptions.find((option) => option.id === weightOptionId) ?? null
+      : null;
+    if (
+      (weightOptionId && !weightOption) ||
+      (item.offerWeightOption != null && !weightOptionId)
+    ) {
+      return { error: "A selected Offer|Bulk weight option is no longer available." };
+    }
     const weightedChoice = item.weightKgPerUnit != null || Boolean(item.fishBatchId);
     const fishProduct = ["whole_fish", "bulk_portions"].includes(
       String(product.fishInventoryMode ?? "").toLowerCase(),
@@ -159,12 +213,12 @@ export function resolveOfferBulkOrderItems(
       return { error: "A selected Offer|Bulk cutting option is no longer available." };
     }
 
-    const effectivePrice = isFree ? 0 : priceOverride ?? catalogPrice;
+    const itemOfferPrice = priceOverride ?? catalogPrice;
+    const effectivePrice = isFree
+      ? 0
+      : weightOption?.priceOverride ?? itemOfferPrice;
     const cuttingFee = cuttingOption?.price ?? 0;
     const lineBasePrice = effectivePrice + cuttingFee;
-    if (isFree && Number(item.quantity) > 1) {
-      return { error: "Only one free product can be selected from an Offer|Bulk offer." };
-    }
     const offerName = String(offer.name ?? "").trim();
     const sectionTitle = String(section.title ?? "").trim();
     resolved.push({
@@ -177,24 +231,21 @@ export function resolveOfferBulkOrderItems(
       offerCatalogPrice: catalogPrice,
       offerEffectivePrice: effectivePrice,
       offerIsFree: isFree,
+      offerWeightOptionId: weightOption?.id ?? null,
+      offerWeightOption: weightOption
+        ? {
+            id: weightOption.id,
+            weight: weightOption.weight,
+            price: effectivePrice,
+            pieces: weightOption.pieces,
+            serves: weightOption.serves,
+          }
+        : null,
       offerCuttingOptionId: cuttingOption?.id ?? null,
       offerCuttingOption: cuttingOption,
       basePrice: lineBasePrice,
       price: lineBasePrice,
     });
-  }
-
-  const freeQuantitiesByOfferProduct = new Map<string, number>();
-  for (const item of resolved) {
-    if (item.offerIsFree !== true) continue;
-    const key = `${idOf(item.offerId)}:${idOf(item.productId)}`;
-    freeQuantitiesByOfferProduct.set(
-      key,
-      (freeQuantitiesByOfferProduct.get(key) ?? 0) + Number(item.quantity ?? 0),
-    );
-  }
-  if ([...freeQuantitiesByOfferProduct.values()].some((quantity) => quantity > 1)) {
-    return { error: "Only one free unit of each product can be selected from an Offer|Bulk offer." };
   }
 
   const offerIdsWithFreeItems = new Set(

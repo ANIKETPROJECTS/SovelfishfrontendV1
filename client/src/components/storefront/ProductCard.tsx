@@ -280,6 +280,11 @@ function SingleProductCard({
         <h3 className="font-sans text-sm font-semibold leading-snug text-foreground mb-1 line-clamp-2 sm:text-base">
           {product.name}
         </h3>
+        {offerBulk?.entry.weightOptions?.length ? (
+          <p className="mb-1 text-[11px] font-medium text-muted-foreground">
+            Offer weight choices available
+          </p>
+        ) : null}
 
         {showWeightSelector && (
           <div className="mb-2" onClick={(event) => event.stopPropagation()}>

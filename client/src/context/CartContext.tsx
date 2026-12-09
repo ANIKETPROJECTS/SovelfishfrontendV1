@@ -1,5 +1,10 @@
 import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, ReactNode } from "react";
-import type { OfferBulkCuttingOption, Product, Coupon } from "@shared/schema";
+import type {
+  OfferBulkCuttingOption,
+  OfferBulkWeightOptionSnapshot,
+  Product,
+  Coupon,
+} from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { useCustomer } from "@/context/CustomerContext";
 import { useProducts } from "@/hooks/use-products";
@@ -53,6 +58,8 @@ export interface CartItem extends Omit<Product, 'id'> {
   offerCatalogPrice?: number | null;
   offerEffectivePrice?: number | null;
   offerIsFree?: boolean;
+  offerWeightOptionId?: string | null;
+  offerWeightOption?: OfferBulkWeightOptionSnapshot | null;
   offerCuttingOptionId?: string | null;
   offerCuttingOption?: OfferBulkCuttingOption | null;
 }
@@ -121,7 +128,6 @@ function calcMaxQty(
   liveProductsLoaded: boolean,
 ): number {
   if (item.isPreviewOnly) return 999;
-  if (item.offerIsFree === true) return 1;
   if (item.isPreorderCheckout) return 999;
 
   if (item.isCombo) {
@@ -253,8 +259,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
             Number.isInteger(Number(item.quantity)) &&
             Number(item.quantity) > 0 &&
             item.isPreviewOnly !== true,
-          ).map((item: CartItem) =>
-            item.offerIsFree === true ? { ...item, quantity: 1 } : item,
           ) as CartItem[]
         : [];
       setItems(restored);
@@ -343,22 +347,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     ) {
       toast({
         title: "Add a paid bulk-offer product first",
-        description: "A free item is available only with a paid product from the same section.",
-        variant: "destructive",
-      });
-      return;
-    }
-    if (
-      (product as CartItem).offerIsFree === true &&
-      items.some((item) =>
-        item.offerId === (product as CartItem).offerId &&
-        item.offerIsFree === true &&
-        getCartProductId(item) === getCartProductId(product as CartItem),
-      )
-    ) {
-      toast({
-        title: "Free product already selected",
-        description: "Remove it from the cart before choosing a different option.",
+        description: "A free item is available only with a paid product from the same offer.",
         variant: "destructive",
       });
       return;

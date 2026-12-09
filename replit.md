@@ -142,7 +142,7 @@ The 401s logged by the browser on `/api/auth/me` for unauthenticated users are e
 - Scheduled delivery slots (Morning, Midday, Afternoon, Evening) stored in per-hub `timeslots` collection
 - Availability badges, combo specials
 - Preorder is available only on its dedicated `/preorder` page, with active non-expired products regardless of current stock; it does not show sold-out labels or combos
-- Homepage sections driven by MongoDB `sections` collection — products, combos, and Offer|Bulk. Bulk offers are separate records in the selected hub's `bulkOffers` collection.
+- Homepage sections driven by MongoDB `sections` collection — products, combos, and Offer|Bulk. Bulk offers are separate records in the selected hub's `bulkOffers` collection, with offer-scoped prices, weight choices, free flags, and cutting options.
 
 ### Admin Panel
 - Secure login (session-based auth)

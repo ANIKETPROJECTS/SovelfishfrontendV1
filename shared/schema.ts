@@ -178,10 +178,28 @@ export type OfferBulkCuttingOption = {
   price: number;
 };
 
+export type OfferBulkWeightOption = {
+  id: string;
+  weight: string;
+  priceOverride: number | null;
+  pieces?: string | null;
+  serves?: string | null;
+};
+
+export type OfferBulkWeightOptionSnapshot = {
+  id: string;
+  weight: string;
+  /** Effective product price after option, offer, catalog, and free rules. */
+  price: number;
+  pieces: string | null;
+  serves: string | null;
+};
+
 export type OfferBulkItem = {
   productId: string;
   priceOverride: number | null;
   isFree: boolean;
+  weightOptions?: OfferBulkWeightOption[];
   cuttingOptions: OfferBulkCuttingOption[];
 };
 
@@ -229,6 +247,8 @@ export type OrderItem = {
   offerCatalogPrice?: number | null;
   offerEffectivePrice?: number | null;
   offerIsFree?: boolean;
+  offerWeightOptionId?: string | null;
+  offerWeightOption?: OfferBulkWeightOptionSnapshot | null;
   offerCuttingOptionId?: string | null;
   offerCuttingOption?: OfferBulkCuttingOption | null;
   comboIncludes?: Array<{
@@ -498,6 +518,14 @@ export const insertOrderRequestSchema = z.object({
     offerCatalogPrice: z.number().finite().min(0).nullable().optional(),
     offerEffectivePrice: z.number().finite().min(0).nullable().optional(),
     offerIsFree: z.boolean().optional(),
+    offerWeightOptionId: z.string().nullable().optional(),
+    offerWeightOption: z.object({
+      id: z.string(),
+      weight: z.string(),
+      price: z.number().finite().min(0),
+      pieces: z.string().nullable(),
+      serves: z.string().nullable(),
+    }).nullable().optional(),
     offerCuttingOptionId: z.string().nullable().optional(),
     offerCuttingOption: z.object({
       id: z.string(),

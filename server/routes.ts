@@ -581,6 +581,8 @@ export async function registerRoutes(
         "offerCatalogPrice",
         "offerEffectivePrice",
         "offerIsFree",
+        "offerWeightOptionId",
+        "offerWeightOption",
         "offerCuttingOptionId",
         "offerCuttingOption",
       ].some((field) => item[field] !== undefined && item[field] !== null);
@@ -1326,6 +1328,32 @@ export async function registerRoutes(
         productId,
         priceOverride,
         isFree: raw?.isFree === true,
+        weightOptions: (Array.isArray(raw?.weightOptions) ? raw.weightOptions : []).flatMap((option: any) => {
+          const id = String(option?.id ?? "").trim();
+          const weight = String(option?.weight ?? "").trim();
+          const rawWeightOverride = option?.priceOverride;
+          const weightPriceOverride = rawWeightOverride == null ||
+            (typeof rawWeightOverride === "string" && rawWeightOverride.trim() === "")
+            ? null
+            : Number(rawWeightOverride);
+          if (
+            !id ||
+            !weight ||
+            (weightPriceOverride != null &&
+              (!Number.isFinite(weightPriceOverride) || weightPriceOverride < 0))
+          ) {
+            return [];
+          }
+          const optionalText = (value: unknown) =>
+            typeof value === "string" && value.trim() ? value.trim() : null;
+          return [{
+            id,
+            weight,
+            priceOverride: weightPriceOverride,
+            pieces: optionalText(option?.pieces),
+            serves: optionalText(option?.serves),
+          }];
+        }),
         cuttingOptions: (Array.isArray(raw?.cuttingOptions) ? raw.cuttingOptions : []).flatMap((option: any) => {
           const id = String(option?.id ?? "").trim();
           const name = String(option?.name ?? "").trim();
@@ -4031,6 +4059,8 @@ export async function registerRoutes(
         offerCatalogPrice,
         offerEffectivePrice,
         offerIsFree,
+        offerWeightOptionId,
+        offerWeightOption,
         offerCuttingOptionId,
         offerCuttingOption,
         comboIncludes,
@@ -4063,6 +4093,8 @@ export async function registerRoutes(
           offerCatalogPrice: offerCatalogPrice ?? null,
           offerEffectivePrice: offerEffectivePrice ?? null,
           offerIsFree: offerIsFree === true,
+          offerWeightOptionId: offerWeightOptionId ?? null,
+          offerWeightOption: offerWeightOption ?? null,
           offerCuttingOptionId: offerCuttingOptionId ?? null,
           offerCuttingOption: offerCuttingOption ?? null,
         } : {}),

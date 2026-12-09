@@ -163,7 +163,30 @@ export default function Orders() {
                         return (
                           <div key={`${item.productId ?? item.name}-${index}`} className="mb-1 last:mb-0">
                             <div>{item.quantity}× {item.name} · ₹{unitPrice} each</div>
-                            {(item.pieces || item.serves) && (
+                            {item.offerWeightOption && (
+                              <div className="text-xs text-muted-foreground">
+                                Bulk weight: {item.offerWeightOption.weight} ·{" "}
+                                {item.offerIsFree ? "Free" : `₹${item.offerWeightOption.price}`}
+                                {(item.offerWeightOption.pieces || item.offerWeightOption.serves) && (
+                                  <span>
+                                    {" · "}
+                                    {item.offerWeightOption.pieces && `Pieces: ${item.offerWeightOption.pieces}`}
+                                    {item.offerWeightOption.pieces && item.offerWeightOption.serves ? " · " : ""}
+                                    {item.offerWeightOption.serves && `Serves: ${item.offerWeightOption.serves}`}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {item.offerCuttingOption && (
+                              <div className="text-xs font-medium text-[#7B3A14]">
+                                Offer cutting: {item.offerCuttingOption.name}
+                                {item.offerCuttingOption.price > 0
+                                  ? ` (+₹${item.offerCuttingOption.price})`
+                                  : ""}
+                              </div>
+                            )}
+                            {(item.pieces || item.serves) &&
+                              !(item.offerWeightOption?.pieces || item.offerWeightOption?.serves) && (
                               <div className="text-xs text-muted-foreground">
                                 {item.pieces && `Pieces: ${item.pieces}`}
                                 {item.pieces && item.serves ? " · " : ""}
