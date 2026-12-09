@@ -6,7 +6,7 @@ import { useCustomer } from "@/context/CustomerContext";
 import { useHub } from "@/context/HubContext";
 import { useCityArea } from "@/context/CityAreaContext";
 import { Button } from "@/components/ui/button";
-import { CalendarDays, MicOff } from "lucide-react";
+import { MicOff } from "lucide-react";
 import { CategoryMenuDropdown } from "@/components/storefront/CategoryMenu";
 import { OtpModal } from "@/components/storefront/OtpModal";
 import { LocationPicker } from "@/components/storefront/LocationPicker";
@@ -16,6 +16,7 @@ import searchImg from "@assets/search-interface-symbol_1774706690468.png";
 import micImg from "@assets/mic_1778182669857.png";
 import homeNavIcon from "@assets/home_1796104349171.png";
 import categoriesNavIcon from "@assets/category_(1)_1796104377292.png";
+import preorderNavIcon from "@assets/pre-order_1796827281454.png";
 import ordersNavIcon from "@assets/order_1796104417787.png";
 import accountNavIcon from "@assets/user_(3)_1796105716151.png";
 
@@ -181,7 +182,10 @@ export function Header({
             className={desktopNavItemClass(preorderNavActive)}
             data-testid="link-preorder-navigation"
           >
-            Preorder
+            <span className="inline-flex items-center gap-1.5">
+              <NavigationIcon src={preorderNavIcon} className="h-5 w-5" />
+              Preorder
+            </span>
             {preorderNavActive && <DesktopNavigationIndicator />}
           </Link>
           {customer && (
@@ -380,7 +384,7 @@ export function Header({
           className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${preorderNavActive ? "text-[#1B324D]" : "text-[#1B324D]/65"}`}
           data-testid="mobile-nav-preorder"
         >
-          <CalendarDays className="h-5 w-5" aria-hidden="true" />
+          <NavigationIcon src={preorderNavIcon} />
           Preorder
         </Link>
         <button
