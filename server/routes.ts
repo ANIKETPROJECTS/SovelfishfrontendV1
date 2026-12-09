@@ -55,6 +55,7 @@ import {
 import { getBulkOptionId } from "../shared/bulkOptionIdentity";
 import { resolveOrderItemOptionDetails } from "./productOptionDetails";
 import { getBulkPortionPreorderPrice, getWholeFishPreorderPrice } from "./preorderPricing";
+import { resolveOfferBulkOrderItems } from "./offerBulk";
 import Razorpay from "razorpay";
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { getPhonePeClient } from "./phonepe";
@@ -567,6 +568,54 @@ export async function registerRoutes(
       .filter((option) => Number.isFinite(option.charge) && option.charge >= 0);
   };
 
+  const prepareOfferBulkItems = async (hub: any, rawItems: unknown): Promise<any[]> => {
+    if (!Array.isArray(rawItems)) {
+      throw Object.assign(new Error("Invalid checkout items."), { statusCode: 400 });
+    }
+    const offerLines = rawItems.filter((item: any) =>
+      item && typeof item === "object" && item.offerSectionId != null,
+    ) as any[];
+    const hasOfferMetadataWithoutSection = rawItems.some((item: any) =>
+      item && typeof item === "object" && item.offerSectionId == null && [
+        "offerSectionTitle",
+        "offerCatalogPrice",
+        "offerEffectivePrice",
+        "offerIsFree",
+        "offerCuttingOptionId",
+        "offerCuttingOption",
+      ].some((field) => item[field] !== undefined),
+    );
+    if (hasOfferMetadataWithoutSection) {
+      throw Object.assign(
+        new Error("Offer pricing is missing its section reference. Please refresh the cart."),
+        { statusCode: 400 },
+      );
+    }
+    if (offerLines.length === 0) return rawItems as any[];
+
+    const sectionIds = [...new Set(offerLines.map((item) => String(item.offerSectionId).trim()))];
+    const productIds = [...new Set(offerLines.map((item) => String(item.productId ?? "").trim()))];
+    if (
+      sectionIds.some((id) => !/^[a-f\d]{24}$/i.test(id)) ||
+      productIds.some((id) => !/^[a-f\d]{24}$/i.test(id))
+    ) {
+      throw Object.assign(new Error("An Offer|Bulk item has an invalid menu reference."), { statusCode: 400 });
+    }
+    const [sections, products] = await Promise.all([
+      hub.Section.find({ _id: { $in: sectionIds } })
+        .select("_id title type isActive offerItems")
+        .lean() as Promise<any[]>,
+      hub.Product.find({ _id: { $in: productIds } })
+        .select("_id name price fishPricePerKg fishInventoryMode wholeFishInventory isArchived")
+        .lean() as Promise<any[]>,
+    ]);
+    const result = resolveOfferBulkOrderItems(rawItems as any[], sections, products);
+    if (result.error || !result.items) {
+      throw Object.assign(new Error(result.error ?? "Could not verify Offer|Bulk items."), { statusCode: 400 });
+    }
+    return result.items;
+  };
+
   const priceDeliveryOrderForCityArea = async (payload: any, hub: any) => {
     const activeSubHub = await SubHubModel.exists({
       dbName: payload.hubDbName,
@@ -610,7 +659,8 @@ export async function registerRoutes(
     const productsById = new Map(products.map((product) => [String(product._id), product]));
     const combosById = new Map(combos.map((combo) => [String(combo._id), combo]));
 
-    const itemsWithBasePrice = (payload.items ?? []).map((item: any) => {
+    const preparedItems = await prepareOfferBulkItems(hub, payload.items ?? []);
+    const itemsWithBasePrice = preparedItems.map((item: any) => {
       const id = String(item.productId ?? "").trim();
       const product = productsById.get(id);
       const combo = combosById.get(id);
@@ -625,7 +675,9 @@ export async function registerRoutes(
         const catalogPrice = fishMode
           ? Number(product.fishPricePerKg ?? product.price)
           : Number(product.price);
-        const basePrice = weighted ? Number(item.basePrice ?? item.price) : catalogPrice;
+        const basePrice = item.offerSectionId != null
+          ? Number(item.basePrice ?? item.price)
+          : weighted ? Number(item.basePrice ?? item.price) : catalogPrice;
         if (!Number.isFinite(basePrice) || basePrice < 0) {
           throw Object.assign(new Error(`Could not verify the price for "${product.name}".`), { statusCode: 400 });
         }
@@ -783,7 +835,12 @@ export async function registerRoutes(
         bulkOptionId: rawItem?.bulkOptionId == null ? null : String(rawItem.bulkOptionId).trim(),
         fishBatchId: rawItem?.fishBatchId == null ? null : String(rawItem.fishBatchId).trim(),
         fishWeightKg,
-        price: rawItem?.basePrice != null
+        offerCatalogPrice: rawItem?.offerSectionId != null
+          ? rawItem?.offerCatalogPrice == null ? null : Number(rawItem.offerCatalogPrice)
+          : null,
+        price: rawItem?.offerSectionId != null
+          ? rawItem?.offerCatalogPrice == null ? null : Number(rawItem.offerCatalogPrice)
+          : rawItem?.basePrice != null
           ? Number(rawItem.basePrice)
           : rawItem?.price == null
             ? null
@@ -1247,6 +1304,28 @@ export async function registerRoutes(
   const toSection = (doc: any) => ({
     id: doc._id.toString(), title: doc.title, type: doc.type ?? "products",
     sortOrder: doc.sortOrder ?? 0, isActive: doc.isActive ?? true,
+    ...(doc.type === "offer_bulk" ? {
+      offerItems: (Array.isArray(doc.offerItems) ? doc.offerItems : []).flatMap((raw: any) => {
+        const productId = String(raw?.productId ?? "").trim();
+        if (!productId) return [];
+        const rawOverride = raw?.priceOverride;
+        const priceOverride = rawOverride == null ? null : Number(rawOverride);
+        if (priceOverride != null && (!Number.isFinite(priceOverride) || priceOverride < 0)) return [];
+        return [{
+          productId,
+          priceOverride,
+          isFree: raw?.isFree === true,
+          cuttingOptions: (Array.isArray(raw?.cuttingOptions) ? raw.cuttingOptions : []).flatMap((option: any) => {
+            const id = String(option?.id ?? "").trim();
+            const name = String(option?.name ?? "").trim();
+            const price = Number(option?.price);
+            return id && name && Number.isFinite(price) && price >= 0
+              ? [{ id, name, price }]
+              : [];
+          }),
+        }];
+      }),
+    } : {}),
   });
   const toCategory = (doc: any) => ({
     id: doc._id.toString(), name: doc.name, imageUrl: doc.imageUrl ?? null,
@@ -1596,12 +1675,28 @@ export async function registerRoutes(
       const checkoutHub = orderPayload.hubDbName
         ? await getCheckoutHubModels(orderPayload.hubDbName)
         : null;
+      if (
+        !checkoutHub &&
+        (orderPayload.items ?? []).some((item: any) => item?.offerSectionId != null)
+      ) {
+        return res.status(400).json({ message: "Please select a valid delivery hub for Offer|Bulk products." });
+      }
       if (orderPayload.orderType === "preorder" && !checkoutHub) {
         return res.status(400).json({ message: "Please select a valid delivery hub." });
       }
       if (checkoutHub) {
         const orderModeError = await validateStorefrontOrderMode(checkoutHub, orderPayload);
         if (orderModeError) return res.status(400).json({ message: orderModeError });
+        try {
+          orderPayload = {
+            ...orderPayload,
+            items: await prepareOfferBulkItems(checkoutHub, orderPayload.items ?? []),
+          };
+        } catch (offerPricingError: any) {
+          return res.status(offerPricingError?.statusCode ?? 400).json({
+            message: offerPricingError?.message ?? "Could not verify Offer|Bulk items.",
+          });
+        }
       }
       if ((orderPayload.deliveryType ?? "delivery") === "delivery") {
         const hub = checkoutHub ?? await getCheckoutHubModels(orderPayload.hubDbName);
@@ -1625,6 +1720,29 @@ export async function registerRoutes(
           discountAmount: coupon.discount,
           slotCharge,
           deliveryCharge,
+          total: checkoutTotal,
+        };
+      } else if (
+        checkoutHub &&
+        (orderPayload.items ?? []).some((item: any) => item?.offerSectionId != null)
+      ) {
+        const subtotal = sumPricedItems(orderPayload.items ?? []);
+        const coupon = await calculateCouponDiscount(
+          { ...orderPayload, subtotal },
+          checkoutHub,
+          subtotal,
+          String(req.session.customerPhone ?? "").replace(/\D/g, "").slice(-10) || null,
+        );
+        const slotCharge = await getInstantSlotCharge(orderPayload, checkoutHub);
+        checkoutTotal = subtotal - coupon.discount + slotCharge;
+        orderPayload = {
+          ...orderPayload,
+          subtotal,
+          couponCode: coupon.code,
+          discount: coupon.discount,
+          discountAmount: coupon.discount,
+          deliveryCharge: 0,
+          slotCharge,
           total: checkoutTotal,
         };
       }
@@ -1890,6 +2008,16 @@ export async function registerRoutes(
       }
       const orderModeError = await validateStorefrontOrderMode(hub, orderPayload);
       if (orderModeError) return res.status(400).json({ message: orderModeError });
+      try {
+        orderPayload = {
+          ...orderPayload,
+          items: await prepareOfferBulkItems(hub, orderPayload.items ?? []),
+        };
+      } catch (offerPricingError: any) {
+        return res.status(offerPricingError?.statusCode ?? 400).json({
+          message: offerPricingError?.message ?? "Could not verify Offer|Bulk items.",
+        });
+      }
       const cuttingMethodsError = await validateCuttingMethodsForHub(hub, orderPayload.items ?? []);
       if (cuttingMethodsError) {
         return res.status(400).json({ message: cuttingMethodsError });
@@ -1947,7 +2075,9 @@ export async function registerRoutes(
             ? Number(orderPayload.cityAreaCharge ?? 0)
             : 0;
         if (product) {
-          const hasValidatedSaleOption = item.weightKgPerUnit != null || Boolean(item.fishBatchId);
+        const hasValidatedSaleOption = item.weightKgPerUnit != null ||
+          Boolean(item.fishBatchId) ||
+          item.offerSectionId != null;
           const fishMode = ["whole_fish", "bulk_portions"].includes(
             String(product.fishInventoryMode ?? "").toLowerCase(),
           ) || product.wholeFishInventory === true;
@@ -3386,6 +3516,9 @@ export async function registerRoutes(
       if (input.orderType === "preorder" && !input.hubDbName) {
         return res.status(400).json({ message: "Please select a delivery hub for this preorder." });
       }
+      if (!input.hubDbName && (input.items as any[]).some((item) => item?.offerSectionId != null)) {
+        return res.status(400).json({ message: "Please select a valid delivery hub for Offer|Bulk products." });
+      }
       if (input.hubDbName) {
         const modeHub = await getCheckoutHubModels(input.hubDbName);
         if (!modeHub) {
@@ -3393,6 +3526,18 @@ export async function registerRoutes(
         }
         const orderModeError = await validateStorefrontOrderMode(modeHub, input);
         if (orderModeError) return res.status(400).json({ message: orderModeError });
+        if (!isInternalPaymentFinalizer) {
+          try {
+            input = {
+              ...input,
+              items: await prepareOfferBulkItems(modeHub, input.items ?? []),
+            };
+          } catch (offerPricingError: any) {
+            return res.status(offerPricingError?.statusCode ?? 400).json({
+              message: offerPricingError?.message ?? "Could not verify Offer|Bulk items.",
+            });
+          }
+        }
       }
       const shouldValidateCuttingMethods = !isInternalPaymentFinalizer || isPendingRazorpayCreation;
       if (shouldValidateCuttingMethods && (input.items as any[]).length > 0) {
@@ -3416,6 +3561,16 @@ export async function registerRoutes(
           console.error("[Order item details] Catalog validation failed.");
           return res.status(503).json({ message: "Could not verify product options. Please try again." });
         }
+      }
+      if (
+        !isInternalPaymentFinalizer &&
+        (input.deliveryType ?? "delivery") !== "delivery" &&
+        (input.items as any[]).some((item) => item?.offerSectionId != null)
+      ) {
+        input = {
+          ...input,
+          subtotal: sumPricedItems(input.items as any[]),
+        };
       }
       if (!isInternalPaymentFinalizer && (input.deliveryType ?? "delivery") === "delivery") {
         const hub = await getCheckoutHubModels(input.hubDbName);
@@ -3859,6 +4014,13 @@ export async function registerRoutes(
         serves,
         imageUrl,
         cuttingMethods,
+        offerSectionId,
+        offerSectionTitle,
+        offerCatalogPrice,
+        offerEffectivePrice,
+        offerIsFree,
+        offerCuttingOptionId,
+        offerCuttingOption,
         comboIncludes,
       }) => ({
         productId,
@@ -3881,6 +4043,15 @@ export async function registerRoutes(
         serves: serves ?? null,
         imageUrl: imageUrl ?? null,
         cuttingMethods: Array.isArray(cuttingMethods) ? cuttingMethods : [],
+        ...(offerSectionId ? {
+          offerSectionId,
+          offerSectionTitle: offerSectionTitle ?? null,
+          offerCatalogPrice: offerCatalogPrice ?? null,
+          offerEffectivePrice: offerEffectivePrice ?? null,
+          offerIsFree: offerIsFree === true,
+          offerCuttingOptionId: offerCuttingOptionId ?? null,
+          offerCuttingOption: offerCuttingOption ?? null,
+        } : {}),
         ...(Array.isArray(comboIncludes) ? { comboIncludes } : {}),
       }));
 

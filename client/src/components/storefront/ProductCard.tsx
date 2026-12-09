@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useCart } from "@/context/CartContext";
 import { useLocation } from "wouter";
 import type { Product } from "@shared/schema";
+import type { OfferBulkItem } from "@shared/schema";
 import {
   asVariantCartProduct,
   canChoosePreorderWeight,
@@ -23,6 +24,7 @@ import { addDaysToDateKey, getIndiaDateKey } from "@shared/nextDayDelivery";
 type ProductCardProps = {
   product: Product;
   preorderContext?: boolean;
+  offerBulk?: { sectionId: string; sectionTitle: string; entry: OfferBulkItem };
   disableNavigation?: boolean;
   onProductClick?: () => void;
   detailVariantKey?: string;
@@ -133,6 +135,7 @@ function WeightVariantProductCard({
 function SingleProductCard({
   product,
   preorderContext = false,
+  offerBulk,
   disableNavigation = false,
   onProductClick,
   detailVariantKey,
@@ -150,8 +153,8 @@ function SingleProductCard({
   const isSaleVariantCard = Boolean((product as Product & { originalId?: string }).originalId);
   const isUnavailable = product.status === "unavailable" && !preorderContext;
 
-  const cartItem = items.find(i => String(i.id) === String(cartProduct.id));
-  const qty = cartItem?.quantity ?? 0;
+  const cartItem = offerBulk ? undefined : items.find(i => String(i.id) === String(cartProduct.id));
+  const qty = offerBulk ? 0 : cartItem?.quantity ?? 0;
 
   const getFallbackImage = (_category: string) => noImageImg;
 
@@ -159,7 +162,7 @@ function SingleProductCard({
   const piecesText = product.pieces || null;
   const servesText = product.serves || null;
   const displayPrice = product.price;
-  const hasDiscount = product.originalPrice != null && product.price != null && product.originalPrice > product.price;
+  const hasDiscount = !offerBulk && product.originalPrice != null && product.price != null && product.originalPrice > product.price;
   const discountPct = hasDiscount ? Math.round((product.originalPrice! - product.price!) / product.originalPrice! * 100) : null;
   const strikePrice = hasDiscount ? product.originalPrice! : null;
   const weightOptionList = sortProductWeightVariants(weightOptions ?? []);
@@ -175,6 +178,7 @@ function SingleProductCard({
   const getProductDetailPath = () => {
     const query = new URLSearchParams();
     if (preorderContext) query.set("preorder", "1");
+    if (offerBulk) query.set("offerSection", offerBulk.sectionId);
     if (detailVariantKey) query.set("saleOption", detailVariantKey);
     if (showWeightSelector) {
       query.set("showOptions", "1");
@@ -354,7 +358,9 @@ function SingleProductCard({
 
         <div className={`flex items-center justify-between ${brandText && !compactBrandCard ? "mt-auto pt-0.5" : brandText ? "mt-2 pt-0.5" : "mt-auto pt-1"}`}>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-base font-bold text-foreground sm:text-lg">₹{formatStorePrice(displayPrice)}</span>
+            <span className="text-base font-bold text-foreground sm:text-lg">
+              {offerBulk?.entry.isFree ? "Free" : `₹${formatStorePrice(displayPrice)}`}
+            </span>
             {!isSaleVariantCard && <span className="text-[11px] text-muted-foreground">{product.unit}</span>}
             {strikePrice && <span className="text-xs text-muted-foreground line-through">₹{strikePrice}</span>}
             {discountPct && <span className="text-xs font-semibold text-emerald-700">{discountPct}% off</span>}
@@ -385,7 +391,7 @@ function SingleProductCard({
                   : "h-9 min-w-[56px] px-3 text-sm font-semibold text-white bg-primary hover:brightness-110"
               }`}
             >
-              Buy
+              {offerBulk ? "Select" : "Buy"}
             </Button>
           ) : (
             <div

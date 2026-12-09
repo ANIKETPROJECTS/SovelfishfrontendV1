@@ -213,8 +213,8 @@ function getStockCheckItems(items: CartItem[]): StockCheckItem[] {
     weightMaxKgPerUnit: item.weightMaxKgPerUnit,
     fishBatchId: item.fishBatchId,
     fishWeightKg: item.fishWeightKg,
-    price: item.price,
-    basePrice: item.basePrice ?? item.price,
+    price: item.offerCatalogPrice ?? item.price,
+    basePrice: item.offerCatalogPrice ?? item.basePrice ?? item.price,
   }));
 }
 
@@ -1114,6 +1114,15 @@ export function CartDrawer() {
       serves: i.serves ?? null,
       imageUrl: i.imageUrl ?? null,
       cuttingMethods: i.cuttingMethods ?? [],
+      ...(i.offerSectionId ? {
+        offerSectionId: i.offerSectionId,
+        offerSectionTitle: i.offerSectionTitle ?? null,
+        offerCatalogPrice: i.offerCatalogPrice ?? null,
+        offerEffectivePrice: i.offerEffectivePrice ?? null,
+        offerIsFree: i.offerIsFree === true,
+        offerCuttingOptionId: i.offerCuttingOptionId ?? null,
+        offerCuttingOption: i.offerCuttingOption ?? null,
+      } : {}),
       ...(i.isCombo ? { comboIncludes: i.comboIncludes ?? [] } : {}),
     }));
     const slotCharge = 0;
@@ -1208,6 +1217,22 @@ export function CartDrawer() {
       toast({
         title: "Order unavailable for these items",
         description: "Only items listed in the live catalog can be checked out. Remove these items to continue.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const invalidFreeOfferItem = items.find((item) =>
+      item.offerIsFree === true &&
+      !items.some((candidate) =>
+        candidate.offerSectionId === item.offerSectionId &&
+        candidate.offerIsFree !== true &&
+        Number(candidate.offerEffectivePrice ?? candidate.basePrice ?? candidate.price) > 0,
+      ),
+    );
+    if (invalidFreeOfferItem) {
+      toast({
+        title: "Add a paid Offer|Bulk product first",
+        description: "A free item is available only with a paid product from the same section.",
         variant: "destructive",
       });
       return;
@@ -2094,6 +2119,19 @@ export function CartDrawer() {
                             <div className="flex-1 min-w-0">
                               <h4 className="font-bold text-[#542813] text-sm truncate">{item.name}</h4>
                               <p className="text-xs font-medium text-[#8b6a53]">{item.unit}</p>
+                              {item.offerSectionId && (
+                                <p className="mt-1 text-[11px] font-semibold text-[#1B324D]">
+                                  {item.offerIsFree ? "Free item" : "Offer|Bulk"} · {item.offerSectionTitle ?? "Offer"}
+                                </p>
+                              )}
+                              {item.offerCuttingOption && (
+                                <p className="mt-1 text-[11px] leading-snug text-[#7B3A14]">
+                                  Offer cutting: {item.offerCuttingOption.name}
+                                  {item.offerCuttingOption.price > 0
+                                    ? ` (+₹${formatStorePrice(item.offerCuttingOption.price)})`
+                                    : ""}
+                                </p>
+                              )}
                               {(item.pieces || item.serves) && (
                                 <p className="mt-1 text-[11px] leading-snug text-[#80634e]">
                                   {item.pieces && `Pieces: ${formatProductMetadataValue(item.pieces, "Pieces")}`}
@@ -2657,6 +2695,11 @@ export function CartDrawer() {
                                 Cutting: {item.cuttingMethods.join(", ")}
                               </span>
                             ) : null}
+                            {item.offerIsFree && (
+                              <span className="block truncate text-[11px] font-semibold text-emerald-700">
+                                Offer free item{item.offerCuttingOption?.price ? ` · cutting +₹${formatStorePrice(item.offerCuttingOption.price)}` : ""}
+                              </span>
+                            )}
                           </span>
                           <span className="font-medium flex-shrink-0">₹{item.price * item.quantity}</span>
                         </div>

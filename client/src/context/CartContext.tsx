@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, ReactNode } from "react";
-import type { Product, Coupon } from "@shared/schema";
+import type { OfferBulkCuttingOption, Product, Coupon } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { useCustomer } from "@/context/CustomerContext";
 import { useProducts } from "@/hooks/use-products";
@@ -46,6 +46,13 @@ export interface CartItem extends Omit<Product, 'id'> {
   cityAreaCharge?: number | null;
   cartBaseId?: string;
   availableCuttingMethods?: string[];
+  offerSectionId?: string | null;
+  offerSectionTitle?: string | null;
+  offerCatalogPrice?: number | null;
+  offerEffectivePrice?: number | null;
+  offerIsFree?: boolean;
+  offerCuttingOptionId?: string | null;
+  offerCuttingOption?: OfferBulkCuttingOption | null;
 }
 
 interface CartContextType {
@@ -293,7 +300,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [liveProducts],
   );
   const pricedItems = useMemo(() => items.map((item) => {
-    const basePrice = item.basePrice ?? item.price;
+    const basePrice = item.offerSectionId
+      ? Number(item.offerEffectivePrice ?? 0) + Number(item.offerCuttingOption?.price ?? 0)
+      : item.basePrice ?? item.price;
     return {
       ...item,
       basePrice,
@@ -317,6 +326,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
     if (!isPreviewOnly && !isLocationSelected) {
       openPicker();
+      return;
+    }
+    if (
+      (product as CartItem).offerIsFree === true &&
+      !items.some((item) =>
+        item.offerSectionId === (product as CartItem).offerSectionId &&
+        item.offerIsFree !== true &&
+        Number(item.offerEffectivePrice ?? item.basePrice ?? item.price) > 0,
+      )
+    ) {
+      toast({
+        title: "Add a paid Offer|Bulk product first",
+        description: "A free item is available only with a paid product from the same section.",
+        variant: "destructive",
+      });
       return;
     }
 
@@ -454,7 +478,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
   };
 
   const removeFromCart = (productId: string | number) => {
-    setItems((current) => current.filter((i) => String(i.id) !== String(productId)));
+    setItems((current) => {
+      const removed = current.find((item) => String(item.id) === String(productId));
+      const next = current.filter((item) => String(item.id) !== String(productId));
+      if (!removed?.offerSectionId || removed.offerIsFree === true) return next;
+      const hasPaidOfferItem = next.some((item) =>
+        item.offerSectionId === removed.offerSectionId &&
+        item.offerIsFree !== true &&
+        Number(item.offerEffectivePrice ?? item.basePrice ?? item.price) > 0,
+      );
+      return hasPaidOfferItem
+        ? next
+        : next.filter((item) =>
+            !(item.offerSectionId === removed.offerSectionId && item.offerIsFree === true),
+          );
+    });
   };
 
   const updateQuantity = (productId: string | number, quantity: number) => {

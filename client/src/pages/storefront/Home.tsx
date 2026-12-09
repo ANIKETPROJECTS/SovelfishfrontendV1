@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { Header } from "@/components/storefront/Header";
 import { ProductCard } from "@/components/storefront/ProductCard";
+import { OfferBulkSection } from "@/components/storefront/OfferBulkSection";
 import { CartDrawer } from "@/components/storefront/CartDrawer";
 import { Footer } from "@/components/storefront/Footer";
 import { useProducts } from "@/hooks/use-products";
@@ -400,10 +401,20 @@ export default function Home() {
         {!sections.some((section) => section.type === "preorder") &&
           renderPreorderSection("preorder-default", "Preorder")}
 
-        {/* Dynamic Sections from DB — products, combos, and preorder */}
+        {/* Dynamic Sections from DB — products, combos, preorder, and Offer|Bulk */}
         {sections.map((section) => {
           if (section.type === "preorder") {
             return renderPreorderSection(section.id, section.title);
+          }
+
+          if (section.type === "offer_bulk") {
+            return (
+              <OfferBulkSection
+                key={section.id}
+                section={section}
+                products={products ?? []}
+              />
+            );
           }
 
           if (section.type === "combos") {

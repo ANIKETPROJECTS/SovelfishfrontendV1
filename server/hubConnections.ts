@@ -127,6 +127,7 @@ const sectionSchema = new mongoose.Schema({
   type: { type: String, default: "products" },
   sortOrder: { type: Number, default: 0 },
   isActive: { type: Boolean, default: true },
+  offerItems: { type: [mongoose.Schema.Types.Mixed], default: [] },
 });
 
 const carouselSchema = new mongoose.Schema({

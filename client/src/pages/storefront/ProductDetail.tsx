@@ -20,7 +20,7 @@ import {
 import { useState, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
-import type { Product } from "@shared/schema";
+import type { OfferBulkCuttingOption, Product, Section } from "@shared/schema";
 import { isNormalStorefrontProduct } from "@shared/productVisibility";
 import { isStorefrontProductVisible } from "@/lib/storefrontProductVisibility";
 import { isValidCuttingMethodSelection } from "@shared/cuttingMethods";
@@ -169,11 +169,17 @@ export default function ProductDetail() {
   const { toast } = useToast();
   const { data: products, isLoading } = useProducts();
   const search = useSearch();
+  const requestedOfferSectionId = new URLSearchParams(search).get("offerSection");
+  const { data: sections = [], isLoading: isOfferSectionsLoading } = useQuery<Section[]>({
+    queryKey: ["/api/sections"],
+    enabled: Boolean(requestedOfferSectionId),
+  });
   const { addToCart, updateQuantity, updatePreorderDeliveryDate, appliedCoupon, setAppliedCoupon, items: cartItems, computeMaxQty } = useCart();
   const { customer, openLoginModal } = useCustomer();
   const [qty, setQty] = useState(1);
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
   const [selectedCuttingMethods, setSelectedCuttingMethods] = useState<string[]>([]);
+  const [selectedOfferCuttingOptionId, setSelectedOfferCuttingOptionId] = useState<string | null>(null);
   const [selectedPreorderDateKey, setSelectedPreorderDateKey] = useState("");
   const [preorderCalendarOpen, setPreorderCalendarOpen] = useState(false);
   const recipeScrollRef = useRef<HTMLDivElement>(null);
@@ -187,6 +193,21 @@ export default function ProductDetail() {
     p.id === productId &&
     !p.batchExpired &&
     (preorderRequested || isStorefrontProductVisible(p)),
+  );
+  const offerSection = requestedOfferSectionId
+    ? sections.find((section) =>
+        section.id === requestedOfferSectionId &&
+        section.type === "offer_bulk" &&
+        section.isActive !== false,
+      ) ?? null
+    : null;
+  const offerEntry = offerSection?.offerItems?.find((entry) => entry.productId === productId) ?? null;
+  const invalidOfferReference = Boolean(
+    requestedOfferSectionId &&
+    !isLoading &&
+    products !== undefined &&
+    !isOfferSectionsLoading &&
+    (!offerSection || !offerEntry),
   );
   const isWholeFishProduct = Boolean(
     product?.fishInventoryMode === "whole_fish" || product?.wholeFishInventory === true,
@@ -211,6 +232,41 @@ export default function ProductDetail() {
         ...(isPreorderProduct && isWholeFishProduct ? { unit: "Per fish" } : {}),
       }
     : product;
+  const offerCatalogPrice = Number(selectedVariant?.price ?? product?.price ?? 0);
+  const offerEffectivePrice = offerEntry
+    ? offerEntry.isFree
+      ? 0
+      : offerEntry.priceOverride ?? offerCatalogPrice
+    : offerCatalogPrice;
+  const selectedOfferCuttingOption: OfferBulkCuttingOption | null = offerEntry
+    ? offerEntry.cuttingOptions.find((option) => option.id === selectedOfferCuttingOptionId) ?? null
+    : null;
+  const offerCuttingFee = selectedOfferCuttingOption?.price ?? 0;
+  const displayPrice = offerEntry
+    ? offerEffectivePrice + offerCuttingFee
+    : Number(selectedVariant?.price ?? product?.price ?? 0);
+  const offerCartProduct = cartProduct && offerSection && offerEntry
+    ? {
+        ...cartProduct,
+        id: `${String(cartProduct.id)}::offer::${offerSection.id}::cut::${selectedOfferCuttingOption?.id ?? "none"}`,
+        cartBaseId: `${String(cartProduct.id)}::offer::${offerSection.id}::cut::${selectedOfferCuttingOption?.id ?? "none"}`,
+        originalId: product?.id,
+        offerSectionId: offerSection.id,
+        offerSectionTitle: offerSection.title,
+        offerCatalogPrice,
+        offerEffectivePrice,
+        offerIsFree: offerEntry.isFree,
+        offerCuttingOptionId: selectedOfferCuttingOption?.id ?? null,
+        offerCuttingOption: selectedOfferCuttingOption,
+        basePrice: offerEffectivePrice + offerCuttingFee,
+        price: offerEffectivePrice + offerCuttingFee,
+      } as any
+    : cartProduct;
+  const hasPaidOfferItemInCart = Boolean(offerSection && cartItems.some((item) =>
+    item.offerSectionId === offerSection.id &&
+    item.offerIsFree !== true &&
+    Number(item.offerEffectivePrice ?? item.basePrice ?? item.price) > 0,
+  ));
   const availableCuttingMethods = product?.cuttingMethods ?? EMPTY_CUTTING_METHODS;
   const optionScopedProduct = selectedVariant?.saleType === "whole_fish" ||
     selectedVariant?.saleType === "bulk_portion" ||
@@ -287,17 +343,27 @@ export default function ProductDetail() {
     }
   }, [isLoading, products, product, productId, setLocation, toast]);
 
+  useEffect(() => {
+    if (!invalidOfferReference) return;
+    toast({
+      title: "This Offer|Bulk item is no longer available",
+      description: "The offer changed. You have been redirected to the store.",
+      variant: "destructive",
+    });
+    setLocation("/");
+  }, [invalidOfferReference, setLocation, toast]);
+
   // Inventory cap — same logic as home screen and ComboDetail
-  const cartLineId = cartProduct
-    ? getCartLineId(cartProduct.id, selectedCuttingMethods, {
-        pieces: cartProduct.pieces,
-        serves: cartProduct.serves,
+  const cartLineId = offerCartProduct
+    ? getCartLineId(offerCartProduct.id, selectedCuttingMethods, {
+        pieces: offerCartProduct.pieces,
+        serves: offerCartProduct.serves,
       })
     : null;
   const cartItem = cartItems.find(i => String(i.id) === cartLineId);
   const currentCartQty = cartItem?.quantity ?? 0;
-  const stockCandidate = cartItem ?? (cartProduct
-    ? { ...cartProduct, quantity: 0, ...(isPreorderProduct ? { isPreorderCheckout: true } : {}) } as any
+  const stockCandidate = cartItem ?? (offerCartProduct
+    ? { ...offerCartProduct, quantity: 0, ...(isPreorderProduct ? { isPreorderCheckout: true } : {}) } as any
     : null);
   const totalMax = stockCandidate ? computeMaxQty(stockCandidate) : 0;
   const [offersExpanded, setOffersExpanded] = useState(false);
@@ -307,6 +373,7 @@ export default function ProductDetail() {
     setQty(1);
     setSelectedVariantIndex(0);
     setSelectedCuttingMethods([]);
+    setSelectedOfferCuttingOptionId(null);
   }, [productId]);
 
   useEffect(() => {
@@ -350,11 +417,10 @@ export default function ProductDetail() {
   });
   const liveCoupons = rawProductCoupons.filter(c => c.visibleOnWebsite !== false && !(!!customer && userCouponUsage[c.code]?.isExhausted));
 
-  const displayPrice = selectedVariant?.price ?? product?.price ?? 0;
   const displayPriceUnit = isPreorderProduct && isWholeFishProduct
     ? "Per fish"
     : selectedVariant?.label ?? product?.unit ?? "Inclusive of all taxes.";
-  const hasDiscount = !selectedVariant && product?.originalPrice != null && product?.price != null && product.originalPrice > product.price;
+  const hasDiscount = !offerEntry && !selectedVariant && product?.originalPrice != null && product?.price != null && product.originalPrice > product.price;
   const effectiveDiscountPct = hasDiscount
     ? Math.round((product!.originalPrice! - product!.price!) / product!.originalPrice! * 100)
     : 0;
@@ -371,7 +437,7 @@ export default function ProductDetail() {
     product: recommendedProduct,
   }));
 
-  if (isLoading) {
+  if (isLoading || (requestedOfferSectionId && isOfferSectionsLoading) || invalidOfferReference) {
     return (
       <div className="min-h-screen home-storefront-page">
         <Header
@@ -692,7 +758,10 @@ export default function ProductDetail() {
                       <SelectItem key={variant.batchId ?? `${variant.weightKg}-${variant.minWeightKg ?? ""}-${variant.maxWeightKg ?? ""}-${originalIndex}`} value={String(originalIndex)}>
                         {variant.label}
                         {variant.averageWeightLabel ? ` (avg ${variant.averageWeightLabel})` : ""}
-                        {" · ₹"}{formatStorePrice(variant.price)}
+                        {" · "}
+                        {offerEntry?.isFree
+                          ? "Free"
+                          : `₹${formatStorePrice(offerEntry?.priceOverride ?? variant.price)}`}
                       </SelectItem>
                       );
                     })}
@@ -708,18 +777,76 @@ export default function ProductDetail() {
               variant="product"
             />
 
+            {offerEntry && offerEntry.cuttingOptions.length > 0 && (
+              <fieldset className="rounded-2xl border border-white/25 bg-white/80 px-4 py-4 shadow-sm">
+                <legend className="px-1 text-base font-bold text-[#1B324D] sm:text-lg">
+                  Offer|Bulk cutting option
+                </legend>
+                <p className="mb-3 text-xs text-[#64748b]">Optional. Choose at most one.</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+                    <input
+                      type="radio"
+                      name={`offer-cutting-${offerSection?.id}-${productId}`}
+                      checked={!selectedOfferCuttingOptionId}
+                      onChange={() => setSelectedOfferCuttingOptionId(null)}
+                      aria-label="No Offer|Bulk cutting option"
+                    />
+                    <span>No extra cutting</span>
+                  </label>
+                  {offerEntry.cuttingOptions.map((option) => (
+                    <label
+                      key={option.id}
+                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                    >
+                      <input
+                        type="radio"
+                        name={`offer-cutting-${offerSection?.id}-${productId}`}
+                        value={option.id}
+                        checked={selectedOfferCuttingOptionId === option.id}
+                        onChange={() => setSelectedOfferCuttingOptionId(option.id)}
+                        aria-label={`${option.name}${option.price > 0 ? `, extra ₹${formatStorePrice(option.price)}` : ""}`}
+                      />
+                      <span className="min-w-0 flex-1">{option.name}</span>
+                      <span className="shrink-0 text-xs font-semibold text-[#64748b]">
+                        {option.price > 0 ? `+₹${formatStorePrice(option.price)}` : "No extra charge"}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+
             {/* Price */}
             <div className="rounded-2xl border border-white/25 bg-white px-5 py-4 shadow-sm">
               <div className="mb-1 flex flex-wrap items-end gap-x-3 gap-y-1">
-                <span className="text-4xl font-extrabold leading-none text-[#7B3A14] sm:text-5xl">₹{formatStorePrice(displayPrice)}</span>
+                <span className="text-4xl font-extrabold leading-none text-[#7B3A14] sm:text-5xl">
+                  {offerEntry?.isFree ? "Free" : `₹${formatStorePrice(displayPrice)}`}
+                </span>
+                {offerEntry?.isFree && offerCuttingFee > 0 && (
+                  <span className="mb-0.5 text-sm font-semibold text-[#80634e]">
+                    + ₹{formatStorePrice(offerCuttingFee)} cutting
+                  </span>
+                )}
                 {strikePrice && <span className="mb-0.5 text-lg font-medium text-[#80634e] line-through">₹{strikePrice}</span>}
                 {effectiveDiscountPct > 0 && <span className="mb-0.5 rounded-full bg-[#fff1df] px-3 py-1.5 text-sm font-bold text-[#a84d12]">{effectiveDiscountPct}% off</span>}
               </div>
               <p className="text-sm font-semibold text-[#80634e] sm:text-base">
-                {displayPriceUnit}
+                {offerEntry?.isFree ? "Free product price" : displayPriceUnit}
                 {(selectedVariant || product.unit) ? " · Inclusive of all taxes." : ""}
               </p>
+              {selectedOfferCuttingOption && (
+                <p className="mt-1 text-xs font-medium text-[#80634e]">
+                  {selectedOfferCuttingOption.name}: +₹{formatStorePrice(selectedOfferCuttingOption.price)} per item
+                </p>
+              )}
             </div>
+
+            {offerEntry?.isFree && !hasPaidOfferItemInCart && (
+              <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900" role="status">
+                Add a paid product from {offerSection?.title ?? "this Offer|Bulk section"} first to select this free item.
+              </p>
+            )}
 
             {/* Qty + Add to Cart */}
             {(() => {
@@ -771,6 +898,14 @@ export default function ProductDetail() {
                         });
                         return;
                       }
+                      if (offerEntry?.isFree && !hasPaidOfferItemInCart) {
+                        toast({
+                          title: "Add a paid Offer|Bulk product first",
+                          description: "A free item is available only with a paid product from the same section.",
+                          variant: "destructive",
+                        });
+                        return;
+                      }
                        if (isPreorderProduct) {
                          if (!selectedPreorderDateKey || !isPreorderDateEligible(selectedPreorderDateKey)) {
                            toast({
@@ -785,7 +920,7 @@ export default function ProductDetail() {
                       if (!isInCart) {
                          addToCart(
                             {
-                              ...cartProduct!,
+                              ...offerCartProduct!,
                              selectedCuttingMethods,
                              isPreorderCheckout:
                                 isPreorderProduct,
@@ -800,6 +935,7 @@ export default function ProductDetail() {
                       isUnavailable ||
                       totalMax <= 0 ||
                       (!isInCart && !cuttingMethodSelected) ||
+                      (offerEntry?.isFree && !hasPaidOfferItemInCart) ||
                       (isPreorderProduct && (!selectedPreorderDateKey || !isPreorderDateEligible(selectedPreorderDateKey)))
                     }
                     className="h-auto min-h-12 w-full min-w-0 flex-1 whitespace-normal rounded-full bg-white px-4 py-2.5 text-center text-base font-bold leading-tight text-[#7B3A14] shadow-md transition hover:bg-[#fff1df] sm:text-lg"

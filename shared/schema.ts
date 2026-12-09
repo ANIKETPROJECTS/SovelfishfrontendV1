@@ -167,16 +167,31 @@ export type UpdateProductRequest = Partial<InsertProduct> & { isArchived?: boole
 export type Section = {
   id: string;
   title: string;
-  type: "products" | "combos" | "preorder";
+  type: "products" | "combos" | "preorder" | "offer_bulk";
   sortOrder: number;
   isActive: boolean;
+  offerItems?: OfferBulkItem[];
+};
+
+export type OfferBulkCuttingOption = {
+  id: string;
+  name: string;
+  price: number;
+};
+
+export type OfferBulkItem = {
+  productId: string;
+  priceOverride: number | null;
+  isFree: boolean;
+  cuttingOptions: OfferBulkCuttingOption[];
 };
 
 export type InsertSection = {
   title: string;
-  type?: "products" | "combos" | "preorder";
+  type?: "products" | "combos" | "preorder" | "offer_bulk";
   sortOrder?: number;
   isActive?: boolean;
+  offerItems?: OfferBulkItem[];
 };
 
 export type OrderItem = {
@@ -200,6 +215,13 @@ export type OrderItem = {
   serves?: string | null;
   imageUrl?: string | null;
   cuttingMethods?: string[];
+  offerSectionId?: string | null;
+  offerSectionTitle?: string | null;
+  offerCatalogPrice?: number | null;
+  offerEffectivePrice?: number | null;
+  offerIsFree?: boolean;
+  offerCuttingOptionId?: string | null;
+  offerCuttingOption?: OfferBulkCuttingOption | null;
   comboIncludes?: Array<{
     productId: string;
     label: string;
@@ -399,9 +421,19 @@ export const insertProductSchema = z.object({
 
 export const insertSectionSchema = z.object({
   title: z.string().min(1, "Title is required"),
-  type: z.enum(["products", "combos", "preorder"]).optional(),
+  type: z.enum(["products", "combos", "preorder", "offer_bulk"]).optional(),
   sortOrder: z.number().optional(),
   isActive: z.boolean().optional(),
+  offerItems: z.array(z.object({
+    productId: z.string().min(1),
+    priceOverride: z.number().finite().min(0).nullable().optional(),
+    isFree: z.boolean().optional().default(false),
+    cuttingOptions: z.array(z.object({
+      id: z.string().min(1),
+      name: z.string().min(1),
+      price: z.number().finite().min(0),
+    })).optional().default([]),
+  })).optional(),
 });
 
 const deliveryAddressDetailSchema = z.object({
@@ -460,6 +492,17 @@ export const insertOrderRequestSchema = z.object({
     serves: z.string().nullable().optional(),
     imageUrl: z.string().nullable().optional(),
     cuttingMethods: z.array(z.string().trim().min(1)).max(1, "Choose one cutting method").optional(),
+    offerSectionId: z.string().nullable().optional(),
+    offerSectionTitle: z.string().nullable().optional(),
+    offerCatalogPrice: z.number().finite().min(0).nullable().optional(),
+    offerEffectivePrice: z.number().finite().min(0).nullable().optional(),
+    offerIsFree: z.boolean().optional(),
+    offerCuttingOptionId: z.string().nullable().optional(),
+    offerCuttingOption: z.object({
+      id: z.string(),
+      name: z.string(),
+      price: z.number().finite().min(0),
+    }).nullable().optional(),
     comboIncludes: z.array(z.object({
       productId: z.string(),
       label: z.string(),
