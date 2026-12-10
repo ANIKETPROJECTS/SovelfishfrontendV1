@@ -153,3 +153,30 @@ test("combo snapshots preserve configured included item identity and quantity", 
     { productId: "fish-1", label: "Pomfret", quantity: 2 },
   ]);
 });
+
+test("combo snapshots preserve selected cutting methods by included product", () => {
+  const result = resolveOrderItemOptionDetails(
+    [{
+      productId: "combo-1",
+      quantity: 1,
+      comboIncludes: [
+        { productId: "fish-1", label: "Pomfret", quantity: 1, cuttingMethods: ["Fillet"] },
+        { productId: "fish-2", label: "Bombil", quantity: 2, cuttingMethods: ["Cleaned"] },
+      ],
+    }],
+    [],
+    [{
+      _id: "combo-1",
+      includes: [
+        { productId: "fish-1", label: "Pomfret", quantity: 1 },
+        { productId: "fish-2", label: "Bombil", quantity: 2 },
+      ],
+    }],
+  );
+
+  assert.equal(result.error, null);
+  assert.deepEqual(
+    result.items[0].comboIncludes.map((include: any) => include.cuttingMethods),
+    [["Fillet"], ["Cleaned"]],
+  );
+});

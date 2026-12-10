@@ -87,3 +87,40 @@ test("keeps cutting selections when parsing checkout items", () => {
   });
   assert.equal(multiple.success, false);
 });
+
+test("keeps each combo product's cutting selection in checkout items", () => {
+  const result = insertOrderRequestSchema.safeParse({
+    customerName: "Test Customer",
+    phone: "9876543210",
+    deliveryArea: "Thane",
+    address: "Test address",
+    items: [{
+      productId: "6ae98b72595b9bb2203cc069",
+      quantity: 1,
+      name: "Fish combo",
+      price: 900,
+      comboIncludes: [
+        {
+          productId: "6ae98b72595b9bb2203cc070",
+          label: "Pomfret",
+          quantity: 1,
+          cuttingMethods: ["Cleaned and slices"],
+        },
+        {
+          productId: "6ae98b72595b9bb2203cc071",
+          label: "Bombil",
+          quantity: 2,
+          cuttingMethods: ["Cleaned and open"],
+        },
+      ],
+    }],
+  });
+
+  assert.equal(result.success, true);
+  if (result.success) {
+    assert.deepEqual(
+      result.data.items[0].comboIncludes?.map((include) => include.cuttingMethods),
+      [["Cleaned and slices"], ["Cleaned and open"]],
+    );
+  }
+});

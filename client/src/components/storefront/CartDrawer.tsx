@@ -278,7 +278,7 @@ function areStockWarningsEqual(
 }
 
 export function CartDrawer() {
-  const { isCartOpen, setIsCartOpen, items, updateQuantity, updateInstruction, updateCuttingMethods, updatePreorderDeliveryDate, nextDayDeliverySelected, setNextDayDeliverySelected, removeFromCart, totalPrice, clearCart, appliedCoupon, setAppliedCoupon, discountAmount, computeMaxQty } = useCart();
+  const { isCartOpen, setIsCartOpen, items, updateQuantity, updateInstruction, updateCuttingMethods, updateComboIncludeCuttingMethods, updatePreorderDeliveryDate, nextDayDeliverySelected, setNextDayDeliverySelected, removeFromCart, totalPrice, clearCart, appliedCoupon, setAppliedCoupon, discountAmount, computeMaxQty } = useCart();
   const { mutate: createOrder, isPending } = useCreateOrder();
   const { customer, isLoading: isCustomerLoading } = useCustomer();
   const isGuestCheckout = TEMPORARY_GUEST_CHECKOUT_ENABLED && !customer;
@@ -1127,7 +1127,14 @@ export function CartDrawer() {
         offerCuttingOptionId: i.offerCuttingOptionId ?? null,
         offerCuttingOption: i.offerCuttingOption ?? null,
       } : {}),
-      ...(i.isCombo ? { comboIncludes: i.comboIncludes ?? [] } : {}),
+      ...(i.isCombo ? {
+        comboIncludes: (i.comboIncludes ?? []).map(({ availableCuttingMethods: _availableCuttingMethods, ...include }) => ({
+          ...include,
+          label: include.label ??
+            liveProducts.find((product) => String(product.id) === String(include.productId))?.name ??
+            "Combo item",
+        })),
+      } : {}),
     }));
     const slotCharge = 0;
     const subtotal = totalPrice;
@@ -1249,16 +1256,33 @@ export function CartDrawer() {
       });
       return;
     }
-    const itemMissingCuttingMethod = items.find(
-      (item) =>
-        !item.isCombo &&
-        item.availableCuttingMethods?.length &&
-        !isValidCuttingMethodSelection(item.cuttingMethods ?? [], item.availableCuttingMethods),
-    );
+    const itemMissingCuttingMethod = items.flatMap((item) => {
+      if (item.isCombo) {
+        return (item.comboIncludes ?? [])
+          .filter((include) => {
+            const methods = include.availableCuttingMethods?.length
+              ? include.availableCuttingMethods
+              : liveProducts.find((product) => String(product.id) === String(include.productId))?.cuttingMethods ?? [];
+            return methods.length > 0 &&
+            !isValidCuttingMethodSelection(
+              include.cuttingMethods ?? [],
+              methods,
+            );
+          })
+          .map((include) => ({
+            name: include.label ?? "a combo product",
+            comboName: item.name,
+          }));
+      }
+      return item.availableCuttingMethods?.length &&
+        !isValidCuttingMethodSelection(item.cuttingMethods ?? [], item.availableCuttingMethods)
+        ? [{ name: item.name, comboName: null }]
+        : [];
+    })[0];
     if (itemMissingCuttingMethod) {
       toast({
         title: "Choose a cutting method",
-        description: `Select one option for ${itemMissingCuttingMethod.name} before checkout.`,
+        description: `Select one option for ${itemMissingCuttingMethod.name}${itemMissingCuttingMethod.comboName ? ` in ${itemMissingCuttingMethod.comboName}` : ""} before checkout.`,
         variant: "destructive",
       });
       return;
@@ -2192,6 +2216,36 @@ export function CartDrawer() {
                                   />
                                 </div>
                               ) : null}
+                              {item.isCombo && item.comboIncludes?.map((include, includeIndex) => {
+                                const cuttingOptions = include.availableCuttingMethods?.length
+                                  ? include.availableCuttingMethods
+                                  : liveProducts.find((product) => String(product.id) === String(include.productId))?.cuttingMethods ?? [];
+                                if (cuttingOptions.length === 0) return null;
+                                return (
+                                  <div
+                                    key={`${include.productId}:${includeIndex}`}
+                                    className="mt-3 border-t border-[#ead9c8] pt-2"
+                                  >
+                                    <p className="mb-1 text-[11px] font-semibold text-[#80634e]">
+                                      {include.label ?? "Combo product"} · cutting method required
+                                    </p>
+                                    {include.cuttingMethods?.length === 1 ? (
+                                      <p className="mb-1 text-[11px] text-[#7B3A14]">
+                                        Cutting: {include.cuttingMethods[0]}
+                                      </p>
+                                    ) : null}
+                                    <CuttingMethodSelector
+                                      compact
+                                      methods={cuttingOptions}
+                                      selectedMethods={include.cuttingMethods ?? []}
+                                      onChange={(methods) =>
+                                        updateComboIncludeCuttingMethods(item.id, includeIndex, methods)
+                                      }
+                                      title={`Edit cutting method for ${include.label ?? "combo product"}`}
+                                    />
+                                  </div>
+                                );
+                              })}
                               {cartStockWarnings[item.id] && (
                                 <p
                                   className="mt-1 text-[11px] font-semibold text-destructive"

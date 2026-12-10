@@ -6,8 +6,7 @@ import { Footer } from "@/components/storefront/Footer";
 import { CartDrawer } from "@/components/storefront/CartDrawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, Plus, Minus } from "lucide-react";
-import { useCart } from "@/context/CartContext";
+import { ChevronLeft } from "lucide-react";
 import type { Section, Combo } from "@shared/schema";
 import { isNormalStorefrontProduct } from "@shared/productVisibility";
 import { resolveProductImageUrl } from "@/lib/productImageUrl";
@@ -53,8 +52,6 @@ function ComboImages({ images, imageUrl }: { images: string[]; imageUrl?: string
 }
 
 function ComboCard({ combo, productMap }: { combo: Combo; productMap: Record<string, any> }) {
-  const { addToCart, removeFromCart, updateQuantity, items: cartItems, computeMaxQty } = useCart();
-
   const comboImages = combo.includes
     .map(inc => {
       const product = productMap[inc.productId];
@@ -66,29 +63,6 @@ function ComboCard({ combo, productMap }: { combo: Combo; productMap: Record<str
     ? Math.round(((combo.originalPrice - combo.discountedPrice) / combo.originalPrice) * 100)
     : 0;
   const showPct = combo.discount && combo.discount > 0 ? combo.discount : computedPct;
-
-  const comboCartId = -Math.abs(parseInt(combo.id.slice(-6), 16) || 9999);
-  const comboCartItem = cartItems.find(i => i.id === comboCartId);
-  const comboQty = comboCartItem?.quantity ?? 0;
-
-  const buildComboPayload = () => {
-    const comboCategories = combo.includes.slice(0, 3).map(inc => productMap[inc.productId]?.category ?? "Fish");
-    const qtysWithLimits = combo.includes
-      .map(inc => productMap[inc.productId]?.availableQty)
-      .filter((q): q is number => q != null);
-    const comboAvailableQty = qtysWithLimits.length > 0 ? Math.min(...qtysWithLimits) : null;
-    return {
-      id: comboCartId, originalId: combo.id, name: combo.name, price: combo.discountedPrice,
-      category: "Combo", status: "available", unit: combo.weight, imageUrl: combo.imageUrl ?? null,
-      isArchived: false, updatedAt: new Date(), limitedStockNote: null, sectionId: null,
-      isCombo: true, comboImages, comboCategories, availableQty: comboAvailableQty,
-      comboIncludes: combo.includes.map(inc => ({
-        productId: inc.productId, quantity: inc.quantity ?? 1,
-        availableQty: productMap[inc.productId]?.availableQty ?? null,
-      })),
-    } as any;
-  };
-  const comboMaxQty = computeMaxQty(comboCartItem ?? buildComboPayload());
 
   return (
     <div className="group relative bg-card flex flex-col transition-all duration-300 cursor-pointer rounded-2xl overflow-hidden border border-border/20 shadow-sm">
@@ -124,36 +98,13 @@ function ComboCard({ combo, productMap }: { combo: Combo; productMap: Record<str
               <span className="text-sm font-semibold text-green-600">{showPct}% off</span>
             )}
           </div>
-          {comboQty === 0 ? (
-            <Button
-              onClick={(e) => { e.stopPropagation(); addToCart(buildComboPayload()); }}
-              disabled={comboMaxQty <= 0}
-              aria-label={`Buy ${combo.name}`}
-              className="h-9 min-w-[56px] rounded-full px-3 text-sm leading-none font-semibold text-white shadow-sm flex items-center justify-center shrink-0 cursor-pointer bg-primary transition-all duration-200 hover:brightness-110 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:shadow-sm"
-            >
-              Buy
-            </Button>
-          ) : (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="flex items-center gap-0 rounded-full bg-primary shadow-md overflow-hidden shrink-0"
-            >
-              <button
-                onClick={(e) => { e.stopPropagation(); if (comboQty <= 1) { removeFromCart(comboCartId); } else { updateQuantity(comboCartId, comboQty - 1); } }}
-                className="w-7 h-7 flex items-center justify-center text-white hover:bg-white/20 transition-colors"
-              >
-                <Minus className="w-3 h-3" />
-              </button>
-              <span className="text-white font-semibold text-xs min-w-[16px] text-center select-none">{comboQty}</span>
-              <button
-                onClick={(e) => { e.stopPropagation(); addToCart(buildComboPayload()); }}
-                disabled={comboQty >= comboMaxQty}
-                className="w-7 h-7 flex items-center justify-center text-white hover:bg-white/20 transition-colors disabled:opacity-40"
-              >
-                <Plus className="w-3 h-3" />
-              </button>
-            </div>
-          )}
+          <Link
+            href={`/combo/${combo.id}`}
+            aria-label={`Choose options for ${combo.name}`}
+            className="inline-flex h-9 min-w-[110px] items-center justify-center rounded-full bg-primary px-3 text-sm font-semibold leading-none text-white shadow-sm transition hover:brightness-110"
+          >
+            Choose options
+          </Link>
         </div>
       </div>
     </div>

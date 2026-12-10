@@ -1,4 +1,5 @@
 import { getBulkOptionId } from "../shared/bulkOptionIdentity";
+import { normalizeCuttingMethods } from "../shared/cuttingMethods";
 
 type ProductOptionDetailsResult = {
   items: any[];
@@ -81,11 +82,20 @@ export function resolveOrderItemOptionDetails(
         ...item,
         pieces: null,
         serves: cleanText(combo?.serves),
-        comboIncludes: (combo?.includes ?? []).map((include: any) => ({
-          productId: String(include.productId),
-          label: cleanText(include.label) ?? "Combo item",
-          quantity: Math.max(1, Number(include.quantity ?? 1)),
-        })),
+        comboIncludes: (combo?.includes ?? []).map((include: any, index: number) => {
+          const submittedInclude = item.comboIncludes?.[index];
+          const submittedCuttingMethods = String(submittedInclude?.productId) === String(include.productId)
+            ? submittedInclude?.cuttingMethods
+            : undefined;
+          return {
+            productId: String(include.productId),
+            label: cleanText(include.label) ?? "Combo item",
+            quantity: Math.max(1, Number(include.quantity ?? 1)),
+            ...(Array.isArray(submittedCuttingMethods)
+              ? { cuttingMethods: normalizeCuttingMethods(submittedCuttingMethods) }
+              : {}),
+          };
+        }),
         inventoryBatchId: null,
         batchNumber: null,
         bulkOptionId: null,

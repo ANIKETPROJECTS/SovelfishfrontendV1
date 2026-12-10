@@ -203,6 +203,21 @@ export default function Orders() {
                                 Cutting: {item.cuttingMethods.join(", ")}
                               </div>
                             )}
+                            {Array.isArray(item.comboIncludes) && item.comboIncludes.map((include: any, includeIndex: number) => (
+                              <div
+                                key={`${include.productId ?? include.label ?? "combo-item"}-${includeIndex}`}
+                                className="ml-2 border-l border-border pl-2 text-xs"
+                              >
+                                <div className="text-muted-foreground">
+                                  {include.quantity ?? 1}× {include.label ?? "Combo item"}
+                                </div>
+                                {Array.isArray(include.cuttingMethods) && include.cuttingMethods.length > 0 && (
+                                  <div className="font-medium text-[#7B3A14]">
+                                    Cutting: {include.cuttingMethods.join(", ")}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
                             {itemAreaCharge > 0 && basePrice != null && (
                               <div className="text-xs text-muted-foreground">
                                 Base ₹{basePrice} + ₹{itemAreaCharge} area

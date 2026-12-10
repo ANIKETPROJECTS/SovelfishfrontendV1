@@ -9,6 +9,7 @@ import { Header } from "@/components/storefront/Header";
 import { Footer } from "@/components/storefront/Footer";
 import { CartDrawer } from "@/components/storefront/CartDrawer";
 import { ProductCard } from "@/components/storefront/ProductCard";
+import { CuttingMethodSelector } from "@/components/storefront/CuttingMethodSelector";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,6 +36,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { format } from "date-fns";
 import { findFirstPreorderDateKey, isPreorderDateAvailableForAll } from "@shared/preorderAvailability";
 import { addDaysToDateKey, getIndiaDateKey } from "@shared/nextDayDelivery";
+import { isValidCuttingMethodSelection, normalizeCuttingMethods } from "@shared/cuttingMethods";
 
 import weighScaleIcon from "@assets/weight-scale_1774801344716.png";
 import piecesIcon from "@assets/cutlery_1774801395283.png";
@@ -153,12 +155,22 @@ function CouponCard({ code, desc }: { code: string; desc: string; onApply?: () =
   );
 }
 
-function IncludedProductCard({ item, product, comboName, comboItemPrice, preorderContext = false }: {
+function IncludedProductCard({
+  item,
+  product,
+  comboName,
+  comboItemPrice,
+  preorderContext = false,
+  selectedCuttingMethods,
+  onCuttingMethodsChange,
+}: {
   item: ComboItem;
   product?: Product;
   comboName: string;
   comboItemPrice: number | null;
   preorderContext?: boolean;
+  selectedCuttingMethods: string[];
+  onCuttingMethodsChange: (methods: string[]) => void;
 }) {
   const category = product?.category ?? "Fish";
   const img = resolveProductImageUrl(product?.imageUrl) || getFallbackImage(category);
@@ -184,10 +196,12 @@ function IncludedProductCard({ item, product, comboName, comboItemPrice, preorde
     : product?.serves || null;
   const hasGrossOrNet = !!(product?.grossWeight || product?.netWeight);
   const hasStats = !!(piecesText || servesText || hasGrossOrNet);
+  const availableCuttingMethods = normalizeCuttingMethods(product?.cuttingMethods);
 
   return (
-    <Link href={product ? `/product/${product.id}${preorderContext ? "?preorder=1" : ""}` : "#"}>
-      <div className="flex items-start gap-4 py-4 group cursor-pointer">
+    <div className="py-4">
+      <Link href={product ? `/product/${product.id}${preorderContext ? "?preorder=1" : ""}` : "#"}>
+        <div className="group flex cursor-pointer items-start gap-4">
         <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden shrink-0 bg-muted/30 border border-border/30">
           <img src={img} alt={item.label} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
         </div>
@@ -294,8 +308,20 @@ function IncludedProductCard({ item, product, comboName, comboItemPrice, preorde
             </div>
           )}
         </div>
-      </div>
-    </Link>
+        </div>
+      </Link>
+      {product && availableCuttingMethods.length > 0 && (
+        <div className="mt-3">
+          <CuttingMethodSelector
+            methods={availableCuttingMethods}
+            selectedMethods={selectedCuttingMethods}
+            onChange={onCuttingMethodsChange}
+            title={`Choose cutting method for ${item.label}`}
+            variant="product"
+          />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -402,6 +428,7 @@ export default function ComboDetail() {
   const { toast } = useToast();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
+  const [selectedCuttingMethodsByInclude, setSelectedCuttingMethodsByInclude] = useState<Record<string, string[]>>({});
   const [showAllCoupons, setShowAllCoupons] = useState(false);
   const [selectedPreorderDateKey, setSelectedPreorderDateKey] = useState("");
   const [preorderCalendarOpen, setPreorderCalendarOpen] = useState(false);
@@ -437,6 +464,17 @@ export default function ComboDetail() {
     item: inc,
     product: productMap[inc.productId] as Product | undefined,
   }));
+  const getIncludedCuttingKey = (index: number, productId: string) => `${productId}:${index}`;
+  const missingCuttingMethodIndex = includedProducts.findIndex(({ item, product }, index) => {
+    const methods = normalizeCuttingMethods(product?.cuttingMethods);
+    if (methods.length === 0) return false;
+    const selected = selectedCuttingMethodsByInclude[getIncludedCuttingKey(index, item.productId)] ?? [];
+    return !isValidCuttingMethodSelection(selected, methods);
+  });
+  const comboCuttingMethodsValid = missingCuttingMethodIndex < 0;
+  const missingCuttingProduct = missingCuttingMethodIndex >= 0
+    ? includedProducts[missingCuttingMethodIndex]?.product
+    : undefined;
   const existingPreorderItems = items.filter((item) => item.isPreorderCheckout);
   const preorderAvailabilityRules = [
     ...existingPreorderItems.flatMap((item) =>
@@ -577,11 +615,18 @@ export default function ComboDetail() {
         comboCategories: [],
         availableQty: null,
         quantity: items.find((i) => i.isCombo && i.originalId === combo.id)?.quantity ?? 0,
-        comboIncludes: combo.includes.map((inc) => ({
-          productId: inc.productId,
-          quantity: inc.quantity,
-          availableQty: productMap[inc.productId]?.availableQty ?? null,
-        })),
+        comboIncludes: combo.includes.map((inc, index) => {
+          const product = productMap[inc.productId];
+          return {
+            productId: inc.productId,
+            label: inc.label ?? product?.name ?? "Combo item",
+            quantity: inc.quantity,
+            availableQty: product?.availableQty ?? null,
+            availableCuttingMethods: normalizeCuttingMethods(product?.cuttingMethods),
+            cuttingMethods:
+              selectedCuttingMethodsByInclude[getIncludedCuttingKey(index, inc.productId)] ?? [],
+          };
+        }),
       } as any)
     : null;
 
@@ -591,6 +636,10 @@ export default function ComboDetail() {
     setQty((current) => Math.min(current, Math.max(1, maxComboQty)));
   }, [maxComboQty]);
 
+  useEffect(() => {
+    setSelectedCuttingMethodsByInclude({});
+  }, [combo?.id]);
+
   const handleAddToCart = () => {
     if (!combo || !comboCartItem) return;
     if (!customer && !TEMPORARY_GUEST_CHECKOUT_ENABLED) { openLoginModal(); return; }
@@ -598,6 +647,14 @@ export default function ComboDetail() {
       toast({
         title: "Choose an available preorder date",
         description: "Select a future date that works for every product in this combo and your preorder cart.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!comboCuttingMethodsValid) {
+      toast({
+        title: "Choose a cutting method",
+        description: `Select one option for ${missingCuttingProduct?.name ?? "each combo product"} before adding this combo.`,
         variant: "destructive",
       });
       return;
@@ -852,6 +909,13 @@ export default function ComboDetail() {
                     comboName={combo.name}
                     comboItemPrice={getComboItemPrice(product)}
                     preorderContext={preorderRequested}
+                    selectedCuttingMethods={
+                      selectedCuttingMethodsByInclude[getIncludedCuttingKey(i, item.productId)] ?? []
+                    }
+                    onCuttingMethodsChange={(methods) => setSelectedCuttingMethodsByInclude((current) => ({
+                      ...current,
+                      [getIncludedCuttingKey(i, item.productId)]: methods,
+                    }))}
                   />
                 ))}
               </div>
@@ -883,6 +947,11 @@ export default function ComboDetail() {
             )}
 
             {/* Qty + Add to Cart */}
+            {!comboCuttingMethodsValid && (
+              <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900" role="status">
+                Choose a cutting method for {missingCuttingProduct?.name ?? "each combo product"} before adding this combo.
+              </p>
+            )}
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-3 bg-muted/40 border border-border/40 rounded-full px-4 py-2">
                 <button
@@ -902,6 +971,7 @@ export default function ComboDetail() {
                 onClick={handleAddToCart}
                 disabled={
                   maxComboQty <= 0 ||
+                  !comboCuttingMethodsValid ||
                   (preorderRequested && (
                     !selectedPreorderDateKey ||
                     !isPreorderDateEligible(selectedPreorderDateKey)

@@ -7,4 +7,4 @@ FishTokri Admin owns each product's allowed cutting methods in its hub MongoDB p
 
 **Why:** The user clarified that cutting is required and single-choice; a duplicated or hardcoded list can still show invalid choices or lose selections in Admin.
 
-**How to apply:** Load options from the selected hub's product record, require and validate exactly one name when options exist, and preserve the order-item array through payment finalization and retries.
+**How to apply:** Load options from each selected product's hub record, including products inside combos; require and validate exactly one name when options exist, and preserve the selection on that included order item through payment finalization and Admin order display.

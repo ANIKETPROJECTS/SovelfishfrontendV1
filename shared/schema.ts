@@ -255,6 +255,7 @@ export type OrderItem = {
     productId: string;
     label: string;
     quantity: number;
+    cuttingMethods?: string[];
   }>;
 };
 
@@ -536,6 +537,7 @@ export const insertOrderRequestSchema = z.object({
       productId: z.string(),
       label: z.string(),
       quantity: z.number().positive(),
+      cuttingMethods: z.array(z.string().trim().min(1)).max(1, "Choose one cutting method").optional(),
     })).optional(),
   })).min(1, "At least one item is required"),
   subtotal: z.number().nullable().optional(),

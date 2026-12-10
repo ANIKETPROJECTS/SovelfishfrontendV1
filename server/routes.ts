@@ -48,12 +48,9 @@ import {
   getMarketMovement,
   getYesterdayAndTodayHistory,
 } from "./marketPricing";
-import {
-  isValidCuttingMethodSelection,
-  normalizeCuttingMethods,
-} from "../shared/cuttingMethods";
 import { getBulkOptionId } from "../shared/bulkOptionIdentity";
 import { resolveOrderItemOptionDetails } from "./productOptionDetails";
+import { validateOrderCuttingMethods } from "./cuttingMethodValidation";
 import { getBulkPortionPreorderPrice, getWholeFishPreorderPrice } from "./preorderPricing";
 import { resolveOfferBulkOrderItems } from "./offerBulk";
 import Razorpay from "razorpay";
@@ -107,44 +104,59 @@ function isRazorpayCancelTokenValid(token: unknown, storedHash: unknown): boolea
 }
 
 async function validateCuttingMethodsForHub(hub: any, items: any[]): Promise<string | null> {
-  const selectedItems = items.filter(
-    (item) => Array.isArray(item.cuttingMethods) && item.cuttingMethods.length > 0,
+  const invalidSelectedProductId = items.some((item) =>
+    (Array.isArray(item.cuttingMethods) && item.cuttingMethods.length > 0 &&
+      !/^[a-f\d]{24}$/i.test(String(item.productId ?? ""))) ||
+    (Array.isArray(item.comboIncludes) && item.comboIncludes.some((include: any) =>
+      Array.isArray(include.cuttingMethods) &&
+      include.cuttingMethods.length > 0 &&
+      !/^[a-f\d]{24}$/i.test(String(include.productId ?? "")),
+    )),
   );
-  if (selectedItems.some((item) => !/^[a-f\d]{24}$/i.test(String(item.productId ?? "")))) {
+  if (invalidSelectedProductId) {
     return "We couldn’t verify the cutting choices for one of your items. Please update your cart.";
   }
-
-  const productIds = [...new Set(
-    items
-      .map((item) => String(item.productId ?? ""))
-      .filter((id) => /^[a-f\d]{24}$/i.test(id)),
-  )];
+  const comboIds = [...new Set(items
+    .filter((item) => Array.isArray(item.comboIncludes))
+    .map((item) => String(item.productId ?? ""))
+    .filter((id) => /^[a-f\d]{24}$/i.test(id)))];
+  const combos = comboIds.length
+    ? await hub.Combo.find({ _id: { $in: comboIds } })
+      .select("_id includes.productId includes.label")
+      .lean() as any[]
+    : [];
+  const combosById = new Map(combos.map((combo) => [String(combo._id), combo]));
+  const canonicalItems = items.map((item) => {
+    if (!Array.isArray(item.comboIncludes)) return item;
+    const combo = combosById.get(String(item.productId));
+    if (!combo) return { ...item, comboIncludes: undefined };
+    return {
+      ...item,
+      comboIncludes: (combo.includes ?? []).map((include: any, index: number) => {
+        const productId = String(include.productId);
+        const submittedInclude = item.comboIncludes[index];
+        return {
+          productId,
+          label: include.label ?? submittedInclude?.label ?? item.name,
+          cuttingMethods: String(submittedInclude?.productId) === productId
+            ? submittedInclude?.cuttingMethods
+            : [],
+        };
+      }),
+    };
+  });
+  const productIds = [...new Set(canonicalItems.flatMap((item) => [
+    String(item.productId ?? ""),
+    ...(Array.isArray(item.comboIncludes)
+      ? item.comboIncludes.map((include: any) => String(include.productId ?? ""))
+      : []),
+  ]).filter((id) => /^[a-f\d]{24}$/i.test(id)))];
   if (productIds.length === 0) return null;
 
   const products = await hub.Product.find({ _id: { $in: productIds } })
     .select("_id name cuttingMethods")
     .lean() as any[];
-  const productsById = new Map(products.map((product) => [String(product._id), product]));
-
-  for (const item of items) {
-    const product = productsById.get(String(item.productId));
-    if (!product) {
-      if (Array.isArray(item.cuttingMethods) && item.cuttingMethods.length > 0) {
-        return `The cutting choices for "${item.name}" have changed. Please update your cart and try again.`;
-      }
-      continue;
-    }
-    const availableMethods = normalizeCuttingMethods(product.cuttingMethods);
-    const selectedMethods = Array.isArray(item.cuttingMethods) ? item.cuttingMethods : [];
-    if (availableMethods.length > 0 && selectedMethods.length === 0) {
-      return `Please choose one cutting method for "${item.name}" before checkout.`;
-    }
-    if (!isValidCuttingMethodSelection(selectedMethods, availableMethods)) {
-      return `The cutting choices for "${item.name}" have changed. Please update your cart and try again.`;
-    }
-  }
-
-  return null;
+  return validateOrderCuttingMethods(canonicalItems, products);
 }
 
 async function resolveOrderItemDetailsForHub(hub: any, items: any[], isPreorder = false) {
@@ -2166,10 +2178,14 @@ export async function registerRoutes(
             name: String(combo.name),
             basePrice,
             price,
-            comboIncludes: (combo.includes ?? []).map((include: any) => ({
+            comboIncludes: (combo.includes ?? []).map((include: any, index: number) => ({
               productId: String(include.productId),
               label: String(include.label ?? "Combo item"),
               quantity: Math.max(1, Number(include.quantity ?? 1)),
+              cuttingMethods: String(item.comboIncludes?.[index]?.productId) === String(include.productId) &&
+                Array.isArray(item.comboIncludes?.[index]?.cuttingMethods)
+                ? item.comboIncludes[index].cuttingMethods
+                : [],
             })),
             cityArea: orderPayload.cityArea ?? null,
             cityAreaCharge: legacyItemAreaCharge,
