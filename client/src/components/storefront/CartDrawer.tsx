@@ -278,7 +278,7 @@ function areStockWarningsEqual(
 }
 
 export function CartDrawer() {
-  const { isCartOpen, setIsCartOpen, items, updateQuantity, updateInstruction, updateCuttingMethods, updateComboIncludeCuttingMethods, updatePreorderDeliveryDate, nextDayDeliverySelected, setNextDayDeliverySelected, removeFromCart, totalPrice, clearCart, appliedCoupon, setAppliedCoupon, discountAmount, computeMaxQty } = useCart();
+  const { isCartOpen, setIsCartOpen, items, updateQuantity, updateInstruction, updateCuttingMethods, updatePreorderDeliveryDate, nextDayDeliverySelected, setNextDayDeliverySelected, removeFromCart, totalPrice, clearCart, appliedCoupon, setAppliedCoupon, discountAmount, computeMaxQty } = useCart();
   const { mutate: createOrder, isPending } = useCreateOrder();
   const { customer, isLoading: isCustomerLoading } = useCustomer();
   const isGuestCheckout = TEMPORARY_GUEST_CHECKOUT_ENABLED && !customer;
@@ -2220,29 +2220,26 @@ export function CartDrawer() {
                                 const cuttingOptions = include.availableCuttingMethods?.length
                                   ? include.availableCuttingMethods
                                   : liveProducts.find((product) => String(product.id) === String(include.productId))?.cuttingMethods ?? [];
-                                if (cuttingOptions.length === 0) return null;
+                                const selectedMethods = include.cuttingMethods ?? [];
+                                const hasRequiredSelection = cuttingOptions.length === 0 ||
+                                  isValidCuttingMethodSelection(selectedMethods, cuttingOptions);
                                 return (
                                   <div
                                     key={`${include.productId}:${includeIndex}`}
                                     className="mt-3 border-t border-[#ead9c8] pt-2"
                                   >
                                     <p className="mb-1 text-[11px] font-semibold text-[#80634e]">
-                                      {include.label ?? "Combo product"} · cutting method required
+                                      {include.label ?? "Combo product"}
                                     </p>
-                                    {include.cuttingMethods?.length === 1 ? (
-                                      <p className="mb-1 text-[11px] text-[#7B3A14]">
-                                        Cutting: {include.cuttingMethods[0]}
+                                    {selectedMethods.length > 0 ? (
+                                      <p className="text-[11px] text-[#7B3A14]">
+                                        Cutting: {selectedMethods.join(", ")}
+                                      </p>
+                                    ) : cuttingOptions.length > 0 && !hasRequiredSelection ? (
+                                      <p className="text-[11px] text-destructive">
+                                        Cutting choice missing. Remove and add this combo again from its detail page.
                                       </p>
                                     ) : null}
-                                    <CuttingMethodSelector
-                                      compact
-                                      methods={cuttingOptions}
-                                      selectedMethods={include.cuttingMethods ?? []}
-                                      onChange={(methods) =>
-                                        updateComboIncludeCuttingMethods(item.id, includeIndex, methods)
-                                      }
-                                      title={`Edit cutting method for ${include.label ?? "combo product"}`}
-                                    />
                                   </div>
                                 );
                               })}

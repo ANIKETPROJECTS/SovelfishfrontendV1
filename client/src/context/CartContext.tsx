@@ -74,7 +74,6 @@ interface CartContextType {
   updateQuantity: (productId: string | number, quantity: number) => void;
   updateInstruction: (productId: string | number, instruction: string) => void;
   updateCuttingMethods: (productId: string | number, methods: string[]) => void;
-  updateComboIncludeCuttingMethods: (comboId: string | number, includeIndex: number, methods: string[]) => void;
   updatePreorderDeliveryDate: (dateKey: string) => void;
   nextDayDeliverySelected: boolean;
   setNextDayDeliverySelected: (selected: boolean) => void;
@@ -578,40 +577,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   };
 
-  const updateComboIncludeCuttingMethods = (
-    comboId: string | number,
-    includeIndex: number,
-    methods: string[],
-  ) => {
-    setItems((current) => current.map((item) => {
-      if (!item.isCombo || String(item.id) !== String(comboId) || !item.comboIncludes?.[includeIndex]) {
-        return item;
-      }
-      const include = item.comboIncludes[includeIndex];
-      const currentProductMethods = liveProducts?.find(
-        (product) => String(product.id) === String(include.productId),
-      )?.cuttingMethods ?? [];
-      const availableMethods = include.availableCuttingMethods?.length
-        ? include.availableCuttingMethods
-        : currentProductMethods;
-      const selected = normalizeCuttingMethods(methods).filter((method) =>
-        availableMethods.includes(method),
-      );
-      return {
-        ...item,
-        comboIncludes: item.comboIncludes.map((entry, index) =>
-          index === includeIndex
-            ? {
-                ...entry,
-                availableCuttingMethods: availableMethods,
-                cuttingMethods: selected,
-              }
-            : entry,
-        ),
-      };
-    }));
-  };
-
   const updatePreorderDeliveryDate = useCallback((dateKey: string) => {
     setItems((current) => current.map((item) =>
       item.isPreorderCheckout
@@ -712,7 +677,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
         updateQuantity,
         updateInstruction,
         updateCuttingMethods,
-        updateComboIncludeCuttingMethods,
         updatePreorderDeliveryDate,
         nextDayDeliverySelected,
         setNextDayDeliverySelected,
