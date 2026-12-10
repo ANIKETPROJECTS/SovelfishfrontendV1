@@ -536,7 +536,7 @@ export const insertOrderRequestSchema = z.object({
     comboIncludes: z.array(z.object({
       productId: z.string(),
       label: z.string(),
-      quantity: z.number().positive(),
+      quantity: z.number().positive().default(1),
       cuttingMethods: z.array(z.string().trim().min(1)).max(1, "Choose one cutting method").optional(),
     })).optional(),
   })).min(1, "At least one item is required"),

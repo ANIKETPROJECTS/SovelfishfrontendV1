@@ -1130,6 +1130,9 @@ export function CartDrawer() {
       ...(i.isCombo ? {
         comboIncludes: (i.comboIncludes ?? []).map(({ availableCuttingMethods: _availableCuttingMethods, ...include }) => ({
           ...include,
+          quantity: Number.isFinite(Number(include.quantity)) && Number(include.quantity) > 0
+            ? Number(include.quantity)
+            : 1,
           label: include.label ??
             liveProducts.find((product) => String(product.id) === String(include.productId))?.name ??
             "Combo item",

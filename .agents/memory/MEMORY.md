@@ -24,6 +24,7 @@
 - [Area-based delivery fees](city-area-pricing.md) — keep catalog prices fixed across areas; charge the selected area's flat fee once per delivery order.
 - [Product cutting choices](cutting-methods.md) — use each hub product's saved `cuttingMethods`; validate and persist the selected array on the order item rather than creating a second catalog.
 - [Separate Bulk offers](bulk-offers.md) — use a normal product card for one item and a combo-style card for multiple; show offer relationships on detail pages.
+- [Combo included-item quantities](combo-include-quantity.md) — combo records may omit included-product quantities; treat missing values as one to preserve checkout compatibility.
 - [Pieces and serves by option](pieces-serves-by-option.md) — use the selected variant, fish batch, or bulk pack as the source; snapshot server-verified values on the order item.
 - [GitHub uploaded assets](github-uploaded-assets.md) — keep uploaded assets Git-trackable with LFS while excluding credential-bearing logs and `.env`.
 - [VPS product image paths](vps-product-images.md) — some product image paths reference files stored on the VPS, including Sea Crab's configured image.

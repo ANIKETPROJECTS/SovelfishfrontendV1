@@ -620,7 +620,9 @@ export default function ComboDetail() {
           return {
             productId: inc.productId,
             label: inc.label ?? product?.name ?? "Combo item",
-            quantity: inc.quantity,
+            quantity: Number.isFinite(Number(inc.quantity)) && Number(inc.quantity) > 0
+              ? Number(inc.quantity)
+              : 1,
             availableQty: product?.availableQty ?? null,
             availableCuttingMethods: normalizeCuttingMethods(product?.cuttingMethods),
             cuttingMethods:

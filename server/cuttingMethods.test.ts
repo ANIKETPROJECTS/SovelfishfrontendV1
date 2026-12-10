@@ -103,7 +103,6 @@ test("keeps each combo product's cutting selection in checkout items", () => {
         {
           productId: "6ae98b72595b9bb2203cc070",
           label: "Pomfret",
-          quantity: 1,
           cuttingMethods: ["Cleaned and slices"],
         },
         {
@@ -122,5 +121,6 @@ test("keeps each combo product's cutting selection in checkout items", () => {
       result.data.items[0].comboIncludes?.map((include) => include.cuttingMethods),
       [["Cleaned and slices"], ["Cleaned and open"]],
     );
+    assert.equal(result.data.items[0].comboIncludes?.[0].quantity, 1);
   }
 });
