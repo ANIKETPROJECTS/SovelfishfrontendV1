@@ -69,6 +69,17 @@
     'https://connect.facebook.net/en_US/fbevents.js');
     fbq('init', '1626521309514351');
     fbq('track', 'PageView');
+    (function(){
+      var p = new URLSearchParams(location.search), f = {};
+      [['utm_source',100],['utm_medium',100],['utm_campaign',150],['utm_content',150],['fbclid',255]].forEach(function(entry){
+        var value = p.get(entry[0]);
+        if (value && value.trim()) f[entry[0]] = value.trim().slice(0, entry[1]);
+      });
+      if (Object.keys(f).length) {
+        f.ts = Date.now();
+        try { localStorage.setItem('fsx_attr', JSON.stringify(f)); } catch(e){}
+      }
+    })();
     </script>
     <!-- End Meta Pixel Code -->
   </head>

@@ -1,4 +1,5 @@
 import { useParams, useLocation, useSearch } from "wouter";
+import { trackMeta } from "@/lib/metaTracking";
 import { SeoHead } from "@/components/SeoHead";
 import { useCart } from "@/context/CartContext";
 import { useCustomer } from "@/context/CustomerContext";
@@ -447,6 +448,12 @@ export default function ComboDetail() {
     },
     enabled: !!id,
   });
+  const trackedCombo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!combo || trackedCombo.current === String(combo.id)) return;
+    trackedCombo.current = String(combo.id);
+    trackMeta("ViewContent", { content_ids: [String(combo.id)], content_type: "product", value: Number(combo.discountedPrice ?? 0), currency: "INR" });
+  }, [combo]);
 
   const { data: products = [] } = useQuery<Product[]>({ queryKey: ["/api/products"] });
   const { data: allCombos = [] } = useQuery<Combo[]>({ queryKey: ["/api/combos"] });

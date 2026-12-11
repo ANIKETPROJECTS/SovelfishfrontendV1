@@ -2574,6 +2574,7 @@ export async function registerRoutes(
         paid: result.paid,
         state: result.paid ? "COMPLETED" : result.state,
         orderId: result.paid ? String(result.order?.orderId ?? "") : undefined,
+        total: result.paid ? result.order?.total ?? null : null,
         deliveryDate: result.paid ? result.order?.deliveryDate ?? null : null,
       });
     } catch (error: any) {
@@ -3007,14 +3008,14 @@ export async function registerRoutes(
 
       const existingOrder = await getOrderModel().findOne({ razorpayOrderId }).lean() as any;
       if (["completed", "paid"].includes(String(existingOrder?.paymentStatus))) {
-        return res.json({ result: "completed" });
+        return res.json({ result: "completed", order: { orderId: existingOrder.orderId, total: existingOrder.total, deliveryDate: existingOrder.deliveryDate } });
       }
       if (existingOrder?.paymentStatus === "failed") {
         const payments = await (razorpay as any).orders.fetchPayments(razorpayOrderId);
         const captured = (payments.items ?? []).find((payment: any) => payment.status === "captured");
         if (captured?.id) {
-          await finalizeCapturedRazorpayPayment(razorpayOrderId, String(captured.id));
-          return res.json({ result: "completed" });
+          const finalized = await finalizeCapturedRazorpayPayment(razorpayOrderId, String(captured.id));
+          return res.json({ result: "completed", order: { orderId: finalized?.orderId, total: finalized?.total, deliveryDate: finalized?.deliveryDate } });
         }
         return res.json({ result: "failed" });
       }
@@ -4229,6 +4230,13 @@ export async function registerRoutes(
         voiceNoteId: input.voiceNoteId ?? null,
         status: "pending",
         source: "online",
+        ...(input.attribution && input.attribution.ts <= Date.now() && Date.now() - input.attribution.ts <= 7 * 24 * 60 * 60 * 1000 ? {
+          utm_source: input.attribution.utm_source || null,
+          utm_medium: input.attribution.utm_medium || null,
+          utm_campaign: input.attribution.utm_campaign || null,
+          utm_content: input.attribution.utm_content || null,
+          fbclid: input.attribution.fbclid || null,
+        } : {}),
         subHubId: resolvedSubHubId ?? null,
         subHubName: resolvedSubHubName ?? null,
         superHubId: resolvedSuperHubId ?? null,
@@ -4295,6 +4303,7 @@ export async function registerRoutes(
             inventoryReviewRequired,
           },
         });
+        order.orderId = generatedOrderId;
       }
 
       if (input.voiceNoteId) {

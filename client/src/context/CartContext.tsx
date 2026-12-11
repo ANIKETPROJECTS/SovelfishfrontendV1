@@ -14,6 +14,7 @@ import { getCartLineId, normalizeCuttingMethods } from "@shared/cuttingMethods";
 import { isPreorderDateAvailableForAll } from "@shared/preorderAvailability";
 import { addDaysToDateKey, getIndiaDateKey } from "@shared/nextDayDelivery";
 import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
+import { trackMeta } from "@/lib/metaTracking";
 
 export interface ComboInclude {
   productId: string;
@@ -356,7 +357,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    let acceptedQuantity = 0;
     const cartBaseId = String((product as CartItem).cartBaseId ?? product.id);
     const availableCuttingMethods = normalizeCuttingMethods(
       (product as CartItem).availableCuttingMethods ?? product.cuttingMethods,
@@ -418,6 +418,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       cuttingMethods: selectedCuttingMethods,
     } as CartItem;
 
+    const currentItem = items.find((item) => String(item.id) === String(cartProduct.id));
+    const requested = Number.isFinite(quantity) ? Math.max(0, Math.floor(quantity)) : 0;
+    let acceptedQuantity = Math.min(
+      requested,
+      Math.max(0, calcMaxQty({ ...cartProduct, quantity: currentItem?.quantity ?? 0 }, items, liveStockByProductId, liveProductsLoaded) - (currentItem?.quantity ?? 0)),
+    );
+    if (acceptedQuantity <= 0) return;
     setItems((current) => {
       // A cart can only contain one checkout mode. Preorder orders use a
       // calendar date, while normal orders use the regular delivery flow.
@@ -482,6 +489,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
 
     if (acceptedQuantity <= 0) return;
+    if (!isPreviewOnly) trackMeta("AddToCart", {
+      content_ids: [String((product as CartItem).originalId ?? product.id)],
+      content_type: "product",
+      value: Number(product.price ?? 0) * acceptedQuantity,
+      currency: "INR",
+    });
     toast({
       title: "Fresh catch added to your Tokri!",
       duration: 2000,

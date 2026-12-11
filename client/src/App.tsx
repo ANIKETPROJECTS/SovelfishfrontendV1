@@ -1,5 +1,6 @@
-import { Switch, Route, Redirect, useLocation } from "wouter";
-import { useEffect, type ReactNode } from "react";
+import { Switch, Route, Redirect, useLocation, useSearch } from "wouter";
+import { useEffect, useRef, type ReactNode } from "react";
+import { captureAttribution, trackMeta } from "@/lib/metaTracking";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { HelmetProvider } from "react-helmet-async";
@@ -31,9 +32,16 @@ import { useCustomer } from "@/context/CustomerContext";
 
 function ScrollToTop() {
   const [location] = useLocation();
+  const search = useSearch();
+  const first = useRef(true);
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [location]);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    captureAttribution(search);
+    trackMeta("PageView", {});
+  }, [location, search]);
   return null;
 }
 

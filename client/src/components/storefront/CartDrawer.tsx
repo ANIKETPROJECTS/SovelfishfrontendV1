@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { useLocation } from "wouter";
+import { getAttribution, trackMeta, trackPurchase } from "@/lib/metaTracking";
 
 import Lottie from "lottie-react";
 import {
@@ -377,7 +378,8 @@ export function CartDrawer() {
     };
   }, []);
 
-  const showRazorpaySuccess = useCallback((order?: { deliveryDate?: string | null }) => {
+  const showRazorpaySuccess = useCallback((order?: { id?: string | null; orderId?: string | null; total?: number | null; deliveryDate?: string | null }) => {
+    if (order) trackPurchase(order);
     orderClaimedRef.current = true;
     paymentSucceededRef.current = true;
     razorpayOpenRef.current = false;
@@ -434,7 +436,7 @@ export function CartDrawer() {
           cleanReturnUrl();
           queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
           queryClient.invalidateQueries({ queryKey: ["/api/customer/me"] });
-          showRazorpaySuccess({ deliveryDate: result.deliveryDate });
+          showRazorpaySuccess({ orderId: result.orderId, total: result.total, deliveryDate: result.deliveryDate });
           return;
         }
         if (String(result.state).toUpperCase() === "MANUAL_REVIEW") {
@@ -506,7 +508,7 @@ export function CartDrawer() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) return "unknown";
       if (result.result === "completed") {
-        showRazorpaySuccess();
+        showRazorpaySuccess(result.order);
         return "completed";
       }
       if (result.result === "processing") return "processing";
@@ -1072,6 +1074,13 @@ export function CartDrawer() {
   const afterCouponTotal = rawTotal - discountAmount;
   const walletDeduction = useWallet ? Math.min(walletBalance, afterCouponTotal) : 0;
   const finalTotal = afterCouponTotal - walletDeduction;
+  const checkoutWasOpen = useRef(false);
+  useEffect(() => {
+    if (isCartOpen && !checkoutWasOpen.current && items.length > 0 && !isSuccess && !isProcessingPayment) {
+      trackMeta("InitiateCheckout", { value: afterCouponTotal, currency: "INR", num_items: items.reduce((sum, item) => sum + item.quantity, 0) });
+    }
+    checkoutWasOpen.current = isCartOpen;
+  }, [isCartOpen, items, afterCouponTotal, isSuccess, isProcessingPayment]);
 
   const loadRazorpayScript = (): Promise<boolean> => {
     return new Promise((resolve) => {
@@ -1202,6 +1211,7 @@ export function CartDrawer() {
       dueAmount,
       paymentStatus,
       source: "online",
+      attribution: getAttribution(),
       deliveryType: "delivery",
       orderType: isPreorderCart ? "preorder" : "normal",
       scheduleType: "standard",
@@ -1373,6 +1383,7 @@ export function CartDrawer() {
     if (finalTotal === 0) {
       createOrder(plannedOrderPayload, {
         onSuccess: (order) => {
+          trackPurchase(order);
           setSuccessDeliveryDate(order.deliveryDate ?? plannedOrderPayload.deliveryDate ?? null);
           setIsSuccess(true);
           clearCart();
@@ -1389,6 +1400,7 @@ export function CartDrawer() {
     if (paymentMethod === "cod") {
       createOrder(plannedOrderPayload, {
         onSuccess: (order) => {
+          trackPurchase(order);
           setSuccessDeliveryDate(order.deliveryDate ?? plannedOrderPayload.deliveryDate ?? null);
           setIsSuccess(true);
           clearCart();
@@ -1741,7 +1753,7 @@ export function CartDrawer() {
         const result = await response.json().catch(() => ({}));
         if (stopped) return;
         if (result.result === "completed") {
-          showRazorpaySuccess();
+          showRazorpaySuccess(result.order);
         } else if (result.result === "failed") {
           handlePendingRazorpayFailure(
             "Payment was not completed. The order is recorded as failed; you can try again.",

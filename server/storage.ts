@@ -81,6 +81,11 @@ function toOrder(doc: any): OrderRequest {
   return {
     id: doc._id.toString(),
     orderId: doc.orderId ?? null,
+    utm_source: doc.utm_source ?? null,
+    utm_medium: doc.utm_medium ?? null,
+    utm_campaign: doc.utm_campaign ?? null,
+    utm_content: doc.utm_content ?? null,
+    fbclid: doc.fbclid ?? null,
     customerName: doc.customerName,
     phone: doc.phone,
     deliveryArea: doc.deliveryArea,

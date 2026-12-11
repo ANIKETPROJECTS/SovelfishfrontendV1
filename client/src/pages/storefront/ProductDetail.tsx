@@ -1,4 +1,5 @@
 import { useRoute, useLocation, useSearch } from "wouter";
+import { trackMeta } from "@/lib/metaTracking";
 import { useProducts } from "@/hooks/use-products";
 import { useProductCoupons } from "@/hooks/use-coupons";
 import { useCart } from "@/context/CartContext";
@@ -304,6 +305,14 @@ export default function ProductDetail() {
   const displayPrice = offerEntry
     ? offerEffectivePrice + offerCuttingFee
     : Number(selectedVariant?.price ?? product?.price ?? 0);
+  const trackedProduct = useRef<string | null>(null);
+  useEffect(() => {
+    if (!product || (requestedOfferId && (isOfferSectionsLoading || isBulkOffersLoading))) return;
+    const key = `${product.id}:${requestedOfferId ?? ""}`;
+    if (trackedProduct.current === key) return;
+    trackedProduct.current = key;
+    trackMeta("ViewContent", { content_ids: [String(product.id)], content_type: "product", value: displayPrice, currency: "INR" });
+  }, [product, requestedOfferId, isOfferSectionsLoading, isBulkOffersLoading, displayPrice]);
   const offerCartProduct = cartProduct && offer && offerSection && offerEntry
     ? {
         ...cartProduct,

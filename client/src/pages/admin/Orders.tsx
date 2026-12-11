@@ -3,6 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { format } from "date-fns";
+import { useState } from "react";
 
 function getIndiaDateKey(value: unknown): string | null {
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -55,9 +56,15 @@ const STATUSES = [
 export default function Orders() {
   const { data: orders } = useOrders();
   const { mutate: updateStatus } = useUpdateOrderStatus();
+  const [sourceFilter, setSourceFilter] = useState("all");
 
   // Sort: pending first, then confirmed, etc. newest first within status.
-  const sortedOrders = [...(orders || [])].sort((a, b) => {
+  const sortedOrders = [...(orders || [])].filter((order) => {
+    if (sourceFilter === "all") return true;
+    if (order.orderId && !order.orderId.startsWith("FTW")) return false;
+    const source = (order.utm_source ?? "").trim().toLowerCase();
+    return sourceFilter === "direct" ? !source : sourceFilter === "meta" ? source === "meta" : !!source && source !== "meta";
+  }).sort((a, b) => {
     if (a.status === b.status) {
       return new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime();
     }
@@ -68,6 +75,17 @@ export default function Orders() {
   return (
     <div className="space-y-6 animate-in fade-in">
       <h1 className="text-3xl font-display font-bold">Orders</h1>
+      <div className="w-48">
+        <Select value={sourceFilter} onValueChange={setSourceFilter}>
+          <SelectTrigger aria-label="Filter orders by source"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All sources</SelectItem>
+            <SelectItem value="meta">Meta</SelectItem>
+            <SelectItem value="direct">Direct</SelectItem>
+            <SelectItem value="other">Other</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
 
       <Card className="rounded-2xl shadow-sm border overflow-hidden">
         <Table>
@@ -75,6 +93,7 @@ export default function Orders() {
             <TableRow>
               <TableHead>Date</TableHead>
               <TableHead>Customer</TableHead>
+              <TableHead>Source</TableHead>
               <TableHead>Delivery Area</TableHead>
               <TableHead>Voice note</TableHead>
               <TableHead>Items</TableHead>
@@ -127,6 +146,10 @@ export default function Orders() {
                         Inventory review required
                       </div>
                     )}
+                  </TableCell>
+                  <TableCell>
+                    {order.orderId && !order.orderId.startsWith("FTW") ? "—" : order.utm_source || "Direct"}
+                    {order.utm_campaign && <div className="text-xs text-muted-foreground">{order.utm_campaign}</div>}
                   </TableCell>
                   <TableCell>
                     <div className="font-medium">{cityArea}</div>

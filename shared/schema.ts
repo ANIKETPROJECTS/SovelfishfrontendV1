@@ -292,6 +292,11 @@ export type OrderCoupon = {
 export type OrderRequest = {
   id: string;
   orderId?: string | null;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  utm_content?: string | null;
+  fbclid?: string | null;
   customerName: string;
   phone: string;
   deliveryArea: string;
@@ -548,6 +553,14 @@ export const insertOrderRequestSchema = z.object({
   notes: z.string().trim().max(ORDER_NOTE_MAX_LENGTH).nullable().optional(),
   voiceNoteId: z.string().uuid().nullable().optional(),
   source: z.string().nullable().optional(),
+  attribution: z.object({
+    utm_source: z.string().max(100).optional(),
+    utm_medium: z.string().max(100).optional(),
+    utm_campaign: z.string().max(150).optional(),
+    utm_content: z.string().max(150).optional(),
+    fbclid: z.string().max(255).optional(),
+    ts: z.number().finite(),
+  }).optional(),
   hubDbName: z.string().nullable().optional(),
   deliveryType: z.string().nullable().optional(),
   scheduleType: z.string().nullable().optional(),
