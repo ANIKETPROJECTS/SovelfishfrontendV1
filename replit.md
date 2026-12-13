@@ -83,6 +83,18 @@ Note: this project previously had live credentials committed in plaintext inside
 
 ## Replit Setup
 
+Fresh Replit import verified on 2026-12-13: install dependencies with
+`npm install`, then start the **Start application** workflow (or run
+`npm run dev`). The app serves the storefront on port 5000. `npm run build`
+also completes successfully. The required MongoDB and session settings are
+configured in Replit Secrets; startup connected to the admin, orders,
+customers, and Airoli hub databases. Razorpay payment routes stay disabled
+until its credentials are configured.
+
+The package firewall blocked vulnerable locked versions during installation.
+Vite and Mongoose were updated within their current major versions, and the
+Sucrase lockfile entry was refreshed to remove the blocked transitive package.
+
 Verified on 2026-10-19: dependencies installed, `npm run build` passed, and the
 **Start application** workflow serves on port 5000. Express was updated within
 major version 5 to resolve an imported dependency blocked by the package
