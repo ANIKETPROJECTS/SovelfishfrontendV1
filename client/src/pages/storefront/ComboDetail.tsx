@@ -640,6 +640,13 @@ export default function ComboDetail() {
     : null;
 
   const maxComboQty = comboCartItem ? computeMaxQty(comboCartItem) : 99;
+  // Use the same stock calculation as the button, including stock already
+  // reserved by other items in this cart, to identify the limiting products.
+  const insufficientStockItems = comboCartItem && maxComboQty <= 0
+    ? comboCartItem.comboIncludes.filter((include: { productId: string }) =>
+        computeMaxQty({ ...comboCartItem, comboIncludes: [include] }) <= 0,
+      )
+    : [];
 
   useEffect(() => {
     setQty((current) => Math.min(current, Math.max(1, maxComboQty)));
@@ -956,6 +963,15 @@ export default function ComboDetail() {
             )}
 
             {/* Qty + Add to Cart */}
+            {maxComboQty <= 0 && (
+              <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900" role="status" data-testid="combo-insufficient-stock">
+                Not enough stock to add this combo
+                {insufficientStockItems.length > 0
+                  ? `: ${insufficientStockItems.map((item: { label?: string }) => item.label ?? "an included item").join(", ")}.`
+                  : "."}{" "}
+                Availability also depends on items already in your cart.
+              </p>
+            )}
             {!comboCuttingMethodsValid && (
               <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900" role="status">
                 Choose a cutting method for {missingCuttingProduct?.name ?? "each combo product"} before adding this combo.
