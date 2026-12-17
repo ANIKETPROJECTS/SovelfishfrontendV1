@@ -10,6 +10,7 @@ import { Header } from "@/components/storefront/Header";
 import { Footer } from "@/components/storefront/Footer";
 import { CartDrawer } from "@/components/storefront/CartDrawer";
 import { ProductCard } from "@/components/storefront/ProductCard";
+import { ComboOutOfStockBadge, useComboOutOfStock } from "@/components/storefront/ComboStock";
 import { CuttingMethodSelector } from "@/components/storefront/CuttingMethodSelector";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -367,6 +368,8 @@ function ComboCard({
   combo: Combo;
   productMap: Record<string, Product>;
 }) {
+  const isComboOutOfStock = useComboOutOfStock();
+  const outOfStock = isComboOutOfStock(combo, productMap);
   const [, navigate] = useLocation();
   const savings = combo.originalPrice - combo.discountedPrice;
   const discountPct = combo.discount > 0 ? combo.discount : null;
@@ -385,6 +388,7 @@ function ComboCard({
         <div className="w-full h-full group-hover:scale-110 transition-transform duration-700">
           <ComboImages images={comboImages} imageUrl={combo.imageUrl} />
         </div>
+        {outOfStock && <ComboOutOfStockBadge />}
         <div className="absolute top-2 left-2">
           <span className="bg-primary/90 backdrop-blur text-white text-[10px] font-bold px-2 py-0.5 rounded-full">Combo</span>
         </div>
@@ -640,13 +644,6 @@ export default function ComboDetail() {
     : null;
 
   const maxComboQty = comboCartItem ? computeMaxQty(comboCartItem) : 99;
-  // Use the same stock calculation as the button, including stock already
-  // reserved by other items in this cart, to identify the limiting products.
-  const insufficientStockItems = comboCartItem && maxComboQty <= 0
-    ? comboCartItem.comboIncludes.filter((include: { productId: string }) =>
-        computeMaxQty({ ...comboCartItem, comboIncludes: [include] }) <= 0,
-      )
-    : [];
 
   useEffect(() => {
     setQty((current) => Math.min(current, Math.max(1, maxComboQty)));
@@ -963,15 +960,6 @@ export default function ComboDetail() {
             )}
 
             {/* Qty + Add to Cart */}
-            {maxComboQty <= 0 && (
-              <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900" role="status" data-testid="combo-insufficient-stock">
-                Not enough stock to add this combo
-                {insufficientStockItems.length > 0
-                  ? `: ${insufficientStockItems.map((item: { label?: string }) => item.label ?? "an included item").join(", ")}.`
-                  : "."}{" "}
-                Availability also depends on items already in your cart.
-              </p>
-            )}
             {!comboCuttingMethodsValid && (
               <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900" role="status">
                 Choose a cutting method for {missingCuttingProduct?.name ?? "each combo product"} before adding this combo.
@@ -1007,7 +995,9 @@ export default function ComboDetail() {
                 }`}
                 data-testid="button-add-combo-to-cart"
               >
-                {added ? (
+                {maxComboQty <= 0 ? (
+                  <>Out of Stock</>
+                ) : added ? (
                   <><Check className="w-5 h-5" /> Added to Cart!</>
                 ) : (
                   <><ShoppingBag className="w-5 h-5" /> Add {qty} to Cart — ₹{combo.discountedPrice * qty}</>

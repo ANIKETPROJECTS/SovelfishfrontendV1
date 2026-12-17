@@ -22,6 +22,7 @@ import { FreshCatchReels } from "@/components/storefront/FreshCatchReels";
 import { WhatsAppFloatingButton } from "@/components/storefront/WhatsAppFloatingButton";
 import { resolveProductImageUrl } from "@/lib/productImageUrl";
 import { sortAvailableProductsFirst } from "@/lib/sortAvailableProductsFirst";
+import { ComboOutOfStockBadge, useComboOutOfStock } from "@/components/storefront/ComboStock";
 
 function getFallbackImage(_category: string): string {
   return noImageImg;
@@ -66,6 +67,7 @@ function ComboImages({ images, imageUrl }: { images: string[]; imageUrl?: string
 }
 
 export default function Home() {
+  const isComboOutOfStock = useComboOutOfStock();
   const { data: products, isLoading, isSuccess: productsLoaded } = useProducts();
   const { data: categories = [], isSuccess: categoriesLoaded } = useQuery<Category[]>({ queryKey: ["/api/categories"] });
   const { data: sections = [], isSuccess: sectionsLoaded } = useQuery<Section[]>({ queryKey: ["/api/sections"] });
@@ -218,6 +220,7 @@ export default function Home() {
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                 {filteredCombos.map(combo => {
+                  const outOfStock = isComboOutOfStock(combo, productMap);
                   const comboImages = combo.includes
                     .map(inc => {
                       const product = productMap[inc.productId];
@@ -233,6 +236,7 @@ export default function Home() {
                       <Link href={`/combo/${combo.id}`}>
                         <div className="relative aspect-[10/7] w-full bg-muted/30 overflow-hidden">
                                   <ComboImages images={comboImages} imageUrl={combo.imageUrl} />
+                          {outOfStock && <ComboOutOfStockBadge />}
                           <div className="absolute top-0 left-0 z-10">
                         <div className="relative bg-white text-[#1B324D] pl-3 pr-5 py-2 shadow-md rounded-tl-xl">
                               <div className="text-[11px] font-bold leading-tight uppercase tracking-wide">Combo</div>
@@ -255,10 +259,11 @@ export default function Home() {
                           </div>
                           <Button
                             onClick={(e) => { e.stopPropagation(); navigate(`/combo/${combo.id}`); }}
-                            aria-label={`Choose options for ${combo.name}`}
+                            disabled={outOfStock}
+                            aria-label={outOfStock ? `${combo.name} is out of stock` : `Choose options for ${combo.name}`}
                             className="h-9 min-w-[96px] rounded-full px-3 text-sm leading-none font-semibold text-white"
                           >
-                            Choose options
+                            {outOfStock ? "Out of Stock" : "Choose options"}
                           </Button>
                         </div>
                       </div>
@@ -397,6 +402,7 @@ export default function Home() {
                   <>
                     <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
                       {availableCombos.map(combo => {
+                        const outOfStock = isComboOutOfStock(combo, productMap);
                         const comboImages = combo.includes
                           .map(inc => {
                             const product = productMap[inc.productId];
@@ -413,6 +419,7 @@ export default function Home() {
                               <Link href={`/combo/${combo.id}`}>
                                 <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted/30">
                           <ComboImages images={comboImages} imageUrl={combo.imageUrl} />
+                                  {outOfStock && <ComboOutOfStockBadge />}
                                   <div className="absolute top-0 left-0 z-10">
                                     <div className="relative bg-white text-[#7B3A14] pl-3 pr-5 py-2 shadow-md rounded-tl-xl">
                                       <div className="text-[11px] sm:text-xs font-bold leading-tight uppercase tracking-wide">Combo</div>
@@ -444,11 +451,12 @@ export default function Home() {
                                   </div>
                                   <Button
                                     onClick={(e) => { e.stopPropagation(); navigate(`/combo/${combo.id}`); }}
-                                    aria-label={`Choose options for ${combo.name}`}
+                                     disabled={outOfStock}
+                                     aria-label={outOfStock ? `${combo.name} is out of stock` : `Choose options for ${combo.name}`}
                                     className="h-10 min-w-[96px] rounded-full bg-primary px-4 text-sm font-bold leading-none text-white"
                                     data-testid={`button-add-combo-${combo.id}`}
                                   >
-                                    Choose options
+                                     {outOfStock ? "Out of Stock" : "Choose options"}
                                   </Button>
                                 </div>
                               </div>

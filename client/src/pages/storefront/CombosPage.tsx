@@ -10,6 +10,7 @@ import { ChevronLeft } from "lucide-react";
 import type { Section, Combo } from "@shared/schema";
 import { isNormalStorefrontProduct } from "@shared/productVisibility";
 import { resolveProductImageUrl } from "@/lib/productImageUrl";
+import { ComboOutOfStockBadge, useComboOutOfStock } from "@/components/storefront/ComboStock";
 
 import noImageImg from "@/assets/coming-soon.png";
 import { SeoHead } from "@/components/SeoHead";
@@ -52,6 +53,8 @@ function ComboImages({ images, imageUrl }: { images: string[]; imageUrl?: string
 }
 
 function ComboCard({ combo, productMap }: { combo: Combo; productMap: Record<string, any> }) {
+  const isComboOutOfStock = useComboOutOfStock();
+  const outOfStock = isComboOutOfStock(combo, productMap);
   const comboImages = combo.includes
     .map(inc => {
       const product = productMap[inc.productId];
@@ -69,6 +72,7 @@ function ComboCard({ combo, productMap }: { combo: Combo; productMap: Record<str
       <Link href={`/combo/${combo.id}`}>
         <div className="relative aspect-[10/7] w-full bg-muted/30 overflow-hidden">
           <ComboImages images={comboImages} imageUrl={combo.imageUrl} />
+          {outOfStock && <ComboOutOfStockBadge />}
           <div className="absolute top-0 left-0 z-10">
             <div className="relative bg-accent text-white pl-3 pr-5 py-2 shadow-md rounded-tl-2xl">
               <div className="text-[11px] font-bold leading-tight uppercase tracking-wide">Combo</div>
@@ -98,13 +102,17 @@ function ComboCard({ combo, productMap }: { combo: Combo; productMap: Record<str
               <span className="text-sm font-semibold text-green-600">{showPct}% off</span>
             )}
           </div>
-          <Link
-            href={`/combo/${combo.id}`}
-            aria-label={`Choose options for ${combo.name}`}
-            className="inline-flex h-9 min-w-[110px] items-center justify-center rounded-full bg-primary px-3 text-sm font-semibold leading-none text-white shadow-sm transition hover:brightness-110"
-          >
-            Choose options
-          </Link>
+          {outOfStock ? (
+            <Button disabled aria-label={`${combo.name} is out of stock`} className="h-9 min-w-[110px] rounded-full px-3 text-sm font-semibold">Out of Stock</Button>
+          ) : (
+            <Link
+              href={`/combo/${combo.id}`}
+              aria-label={`Choose options for ${combo.name}`}
+              className="inline-flex h-9 min-w-[110px] items-center justify-center rounded-full bg-primary px-3 text-sm font-semibold leading-none text-white shadow-sm transition hover:brightness-110"
+            >
+              Choose options
+            </Link>
+          )}
         </div>
       </div>
     </div>
