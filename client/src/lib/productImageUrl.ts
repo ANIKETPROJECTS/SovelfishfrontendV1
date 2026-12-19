@@ -1,5 +1,7 @@
 const VPS_PRODUCT_IMAGE_ORIGIN = "https://freshstockxchange.com";
 const VPS_PRODUCT_IMAGE_PATH = /(?:^|\/)images\/freshstock\/productimages\/(.+)$/i;
+const VPS_ADD_ON_IMAGE_ORIGIN = "https://admin.freshstockxchange.com";
+const VPS_ADD_ON_IMAGE_PATH = /(?:^|\/)images\/freshstock\/addon-products\/(.+)$/i;
 
 export function resolveProductImageUrl(
   imageUrl: string | null | undefined,
@@ -25,8 +27,9 @@ export function resolveProductImageUrl(
   const queryIndex = normalized.search(/[?#]/);
   const pathname = queryIndex >= 0 ? normalized.slice(0, queryIndex) : normalized;
   const suffix = queryIndex >= 0 ? normalized.slice(queryIndex) : "";
-  const match = pathname.match(VPS_PRODUCT_IMAGE_PATH);
-
+  const productImageMatch = pathname.match(VPS_PRODUCT_IMAGE_PATH);
+  const addOnImageMatch = pathname.match(VPS_ADD_ON_IMAGE_PATH);
+  const match = productImageMatch ?? addOnImageMatch;
   if (!match) return rawValue;
 
   const segments = match[1].split("/").filter(Boolean);
@@ -41,6 +44,10 @@ export function resolveProductImageUrl(
       }
     })
     .join("/");
+
+  if (addOnImageMatch) {
+    return `${VPS_ADD_ON_IMAGE_ORIGIN}/images/freshstock/addon-products/${encodedPath}${suffix}`;
+  }
 
   return `${VPS_PRODUCT_IMAGE_ORIGIN}/Images/freshstock/productimages/${encodedPath}${suffix}`;
 }

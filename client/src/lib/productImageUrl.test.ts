@@ -18,6 +18,13 @@ test("maps an absolute VPS filesystem path to the public image URL", () => {
   );
 });
 
+test("maps add-on image paths to the public admin image origin", () => {
+  assert.equal(
+    resolveProductImageUrl("/images/freshstock/addon-products/1797706163921-v1n5b8.webp"),
+    "https://admin.freshstockxchange.com/images/freshstock/addon-products/1797706163921-v1n5b8.webp",
+  );
+});
+
 test("preserves unrelated remote image URLs", () => {
   assert.equal(
     resolveProductImageUrl("https://cdn.example.com/images/freshstock/productimages/fish.webp"),

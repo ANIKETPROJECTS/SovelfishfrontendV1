@@ -74,21 +74,15 @@ export function ProductAddOnSelector({
       aria-labelledby="product-addons-heading"
       data-testid="product-addon-selector"
     >
-      <div className="flex items-start gap-3 border-b border-[#e4eaf1] px-4 py-3.5">
-        <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-[#1B324D] shadow-sm">
+      <div className="flex items-center gap-3 border-b border-[#e4eaf1] px-4 py-3">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-[#1B324D] shadow-sm">
           <Sparkles className="h-4 w-4" aria-hidden="true" />
         </span>
         <div className="min-w-0">
           <h2 id="product-addons-heading" className="text-sm font-bold text-[#1B324D] sm:text-base">
-            Make it a meal
+            Ready-to-cook mixes
           </h2>
-          <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-            Optional extras, added just once — whatever quantity you choose.
-          </p>
         </div>
-        <span className="ml-auto shrink-0 rounded-full border border-[#d9e1eb] bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
-          Optional
-        </span>
       </div>
 
       {!isReady ? (
@@ -180,10 +174,10 @@ function AddOnChoice({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-[#1B324D]">
-          {item.name}{unitLabel ? <span className="font-medium text-slate-500"> · {unitLabel}</span> : null}
+        <p className="line-clamp-2 break-words text-sm font-semibold leading-snug text-[#1B324D]">
+          {item.name.replace(/^Ready-to-Cook\s+/i, "")}
         </p>
-        {item.description && <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">{item.description}</p>}
+        {unitLabel && <p className="mt-0.5 text-xs leading-tight text-slate-500">{unitLabel}</p>}
         <p className="mt-1 text-xs font-bold text-[#1B324D]">₹{formatStorePrice(Number(item.price))}</p>
       </div>
       {quantity > 0 ? (
