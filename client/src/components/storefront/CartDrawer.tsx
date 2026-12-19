@@ -2347,7 +2347,6 @@ export function CartDrawer() {
                                   </div>
                                 ))}
                               </div>
-                              <p className="mt-2 text-[10px] text-slate-500">Extras stay with this item and are counted separately.</p>
                             </div>
                           )}
                         </div>
