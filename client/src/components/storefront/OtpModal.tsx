@@ -10,9 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { CheckCircle2, MessageCircle, ShieldCheck } from "lucide-react";
 import { OTP_DIGIT_COUNT } from "@shared/otp";
 
-const BRAND_BROWN = "#7B3A14";
-const BRAND_ORANGE = "#C8651B";
-const BRAND_HIGHLIGHT = "#E8883A";
+const BRAND_NAVY = "#1B324D";
+const BRAND_BORDER = "#D9E0E8";
 const createEmptyOtp = () => Array.from({ length: OTP_DIGIT_COUNT }, () => "");
 
 interface OtpModalProps {
@@ -41,7 +40,7 @@ function SolidButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      className="w-full rounded-full border-2 py-4 text-base font-bold hover:brightness-95 active:brightness-90 disabled:cursor-not-allowed disabled:opacity-40"
+      className="w-full rounded-xl border-2 py-3.5 text-base font-bold transition-colors hover:brightness-95 active:brightness-90 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B324D] focus-visible:ring-offset-2"
       style={{
         background: color,
         color: "white",
@@ -63,6 +62,7 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
   const [focused, setFocused] = useState(false);
   const [focusedOtpIndex, setFocusedOtpIndex] = useState<number | null>(null);
   const [showWhatsAppNotif, setShowWhatsAppNotif] = useState(false);
+  const [visualViewportBox, setVisualViewportBox] = useState<{ height: number; top: number } | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -81,8 +81,32 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
       setOtpSent(false);
       setShowSuccess(false);
       setOtp(createEmptyOtp());
-      setTimeout(() => phoneRef.current?.focus(), 300);
+      // Do not focus the phone field on open: mobile browsers would raise
+      // the keyboard before the customer has had a chance to orient.
     }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      setVisualViewportBox(null);
+      return;
+    }
+    const updateViewport = () => {
+      const viewport = window.visualViewport;
+      setVisualViewportBox({
+        height: viewport?.height ?? window.innerHeight,
+        top: viewport?.offsetTop ?? 0,
+      });
+    };
+    updateViewport();
+    window.visualViewport?.addEventListener("resize", updateViewport);
+    window.visualViewport?.addEventListener("scroll", updateViewport);
+    window.addEventListener("resize", updateViewport);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", updateViewport);
+      window.visualViewport?.removeEventListener("scroll", updateViewport);
+      window.removeEventListener("resize", updateViewport);
+    };
   }, [open]);
 
   useEffect(() => {
@@ -199,7 +223,7 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
           <div
             role="status"
             aria-live="polite"
-            className="fixed right-4 top-4 z-[99999] flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full bg-[#7B3A14] px-4 py-2 text-sm font-semibold text-white shadow-lg"
+            className="fixed right-4 top-4 z-[99999] flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full bg-[#1B324D] px-4 py-2 text-sm font-semibold text-white shadow-lg"
           >
             <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>We sent a sign-in code to your WhatsApp.</span>
@@ -210,10 +234,18 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
 
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        className="flex w-[calc(100vw-1.5rem)] max-w-[420px] max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-0 font-sans text-[#542813] shadow-2xl [&>button]:right-4 [&>button]:top-3 [&>button]:z-20 [&>button]:h-9 [&>button]:w-9 [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:shadow-none [&>button]:hover:bg-primary/90"
+        className="flex w-[calc(100vw-1.25rem)] max-w-[430px] flex-col gap-0 overflow-y-auto overscroll-contain rounded-2xl border border-[#D9E0E8] bg-white p-0 font-sans text-[#1B324D] shadow-[0_24px_70px_rgba(27,50,77,0.18)] [scrollbar-width:thin] [&>button]:right-3 [&>button]:top-3 [&>button]:z-20 [&>button]:h-9 [&>button]:w-9 [&>button]:bg-[#1B324D] [&>button]:text-white [&>button]:shadow-none [&>button]:hover:bg-[#294766] [&>button]:focus-visible:ring-2 [&>button]:focus-visible:ring-[#1B324D] [&>button]:focus-visible:ring-offset-2"
+        style={{
+          maxHeight: visualViewportBox
+            ? `${Math.max(160, visualViewportBox.height - 20)}px`
+            : "calc(100dvh - 1.25rem)",
+          ...(visualViewportBox
+            ? { top: `${visualViewportBox.top + visualViewportBox.height / 2}px` }
+            : {}),
+        }}
         data-testid="auth-sheet"
       >
-        <DialogHeader className="flex min-h-[64px] shrink-0 flex-row items-center border-b border-slate-100 bg-white px-5 py-3 pr-16 text-left sm:px-7">
+        <DialogHeader className="flex min-h-[58px] shrink-0 flex-row items-center border-b border-[#E8ECF1] bg-white px-5 py-3 pr-16 text-left sm:px-7">
           <DialogTitle className="font-display text-lg font-bold leading-tight text-[#1B324D] sm:text-xl">
             Fresh Stock Xchange
           </DialogTitle>
@@ -226,51 +258,51 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
           <div
             role="status"
             aria-live="polite"
-            className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#fbf1e6] px-6 text-center"
+            className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-white px-6 text-center"
           >
-            <span className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-white text-[#C8651B] shadow-sm">
+            <span className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-[#F1F4F8] text-[#1B324D]">
               <CheckCircle2 className="h-12 w-12" aria-hidden="true" />
             </span>
-            <p className="font-display text-2xl font-bold text-[#7B3A14]">You’re all set</p>
-            <p className="mt-2 max-w-xs text-sm text-[#80634e]">
+            <p className="font-display text-2xl font-bold text-[#1B324D]">You’re all set</p>
+            <p className="mt-2 max-w-xs text-sm text-[#5E6D7E]">
               Your Fresh Stock Xchange account is ready for your next order.
             </p>
           </div>
         )}
 
-        <div className="flex flex-1 flex-col justify-center px-4 py-4 sm:px-5 sm:py-5">
-          <div className="w-full rounded-2xl border border-[#ead7c3] bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-1 flex-col justify-start px-4 py-4 sm:px-7 sm:py-6">
+          <div className="w-full">
           {!otpSent ? (
             <>
               <div className="mb-5 flex flex-col items-center text-center">
-                <span className="mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#fbf1e6] text-[#C8651B]">
+                <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F1F4F8] text-[#1B324D]">
                   <img
                     src={loginFishIcon}
                     alt=""
                     aria-hidden="true"
                     className="h-11 w-11 object-contain"
-                    style={{ filter: "brightness(0) saturate(100%) invert(55%) sepia(90%) saturate(700%) hue-rotate(340deg) brightness(105%)" }}
+                    style={{ filter: "brightness(0) saturate(100%) invert(17%) sepia(19%) saturate(1434%) hue-rotate(172deg) brightness(93%) contrast(91%)" }}
                   />
                 </span>
-                <h2 className="font-display text-xl font-bold leading-snug text-[#7B3A14] sm:text-2xl">
+                <h2 className="font-display text-xl font-bold leading-snug text-[#1B324D] sm:text-2xl">
                   Fresh catch starts here
                 </h2>
-                <p className="mt-2 text-sm font-medium text-[#80634e]">
+                <p className="mt-2 text-sm font-medium text-[#5E6D7E]">
                   Sign in for fresh seafood.
                 </p>
               </div>
 
               <div className="mb-5">
-                <label htmlFor="customer-login-phone" className="mb-2 block text-sm font-semibold text-[#542813]">
+                <label htmlFor="customer-login-phone" className="mb-2 block text-sm font-semibold text-[#1B324D]">
                   WhatsApp mobile number
                 </label>
                 <div
-                  className="flex items-center gap-3 rounded-xl border-2 bg-[#fffaf4] px-3 py-3"
-                  style={{ borderColor: focused ? BRAND_ORANGE : isFull ? `${BRAND_BROWN}88` : "#ead7c3" }}
+                  className="flex items-center gap-3 rounded-xl border-2 bg-white px-3 py-3 transition-colors"
+                  style={{ borderColor: focused ? BRAND_NAVY : isFull ? `${BRAND_NAVY}88` : BRAND_BORDER }}
                 >
-                  <div className="flex shrink-0 items-center gap-1.5 border-r border-[#e6d4c1] pr-3">
+                  <div className="flex shrink-0 items-center gap-1.5 border-r border-[#D9E0E8] pr-3">
                     <img src={flagImg} alt="India" className="h-6 w-6 rounded-full object-cover" />
-                    <span className="text-base font-bold text-[#542813]">+91</span>
+                    <span className="text-base font-bold text-[#1B324D]">+91</span>
                   </div>
                   <input
                     ref={phoneRef}
@@ -282,15 +314,15 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
                     placeholder="0000000000"
-                    className="w-full flex-1 bg-transparent text-xl font-semibold tracking-[0.12em] text-[#392719] outline-none placeholder:text-[#c8b6a8] placeholder:font-normal placeholder:text-lg placeholder:tracking-normal"
-                    style={{ caretColor: BRAND_ORANGE }}
+                    className="w-full min-w-0 flex-1 bg-transparent text-xl font-semibold tracking-[0.12em] text-[#1B324D] outline-none placeholder:text-[#A8B2BE] placeholder:font-normal placeholder:text-lg placeholder:tracking-normal"
+                    style={{ caretColor: BRAND_NAVY }}
                     data-testid="input-phone"
                   />
                 </div>
               </div>
 
               <SolidButton
-                color={BRAND_ORANGE}
+                color={BRAND_NAVY}
                 onClick={handlePhoneSubmit}
                 disabled={loading || !isFull}
                 loading={loading}
@@ -300,37 +332,37 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
                 Continue
               </SolidButton>
 
-              <p className="mt-3 text-center text-xs leading-relaxed text-[#80634e]">
+              <p className="mt-3 text-center text-xs leading-relaxed text-[#5E6D7E]">
                 We’ll send a one-time sign-in code to this number.
               </p>
-              <p className="mt-4 text-center text-[11px] leading-relaxed text-[#8c796a]">
+              <p className="mt-4 text-center text-[11px] leading-relaxed text-[#6B7786]">
                 By continuing, you agree to our{" "}
-                <Link href="/terms" className="font-semibold text-[#7B3A14] underline underline-offset-2">Terms</Link>
+                <Link href="/terms" className="font-semibold text-[#1B324D] underline underline-offset-2">Terms</Link>
                 {" & "}
-                <Link href="/privacy" className="font-semibold text-[#7B3A14] underline underline-offset-2">Privacy Policy</Link>
+                <Link href="/privacy" className="font-semibold text-[#1B324D] underline underline-offset-2">Privacy Policy</Link>
               </p>
             </>
           ) : (
             <>
               <div className="mb-5 flex flex-col items-center text-center">
-                <span className="relative mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#fbf1e6]">
+                <span className="relative mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F1F4F8]">
                   <img
                     src={otpFishIcon}
                     alt=""
                     aria-hidden="true"
                     className="h-10 w-10 object-contain"
-                    style={{ filter: "brightness(0) saturate(100%) invert(24%) sepia(47%) saturate(1232%) hue-rotate(351deg) brightness(87%) contrast(92%)" }}
+                    style={{ filter: "brightness(0) saturate(100%) invert(17%) sepia(19%) saturate(1434%) hue-rotate(172deg) brightness(93%) contrast(91%)" }}
                   />
-                  <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#C8651B] text-white">
+                  <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#1B324D] text-white">
                     <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                 </span>
-                <h3 className="font-display text-xl font-bold text-[#7B3A14] sm:text-2xl">Verify your number</h3>
-                <p className="mt-1 text-sm text-[#80634e]">Enter the one-time code sent to WhatsApp at</p>
+                <h3 className="font-display text-xl font-bold text-[#1B324D] sm:text-2xl">Verify your number</h3>
+                <p className="mt-1 text-sm text-[#5E6D7E]">Enter the one-time code sent to WhatsApp at</p>
                 <div className="mt-1 flex items-center gap-2">
-                  <p className="text-sm font-semibold text-[#542813]">+91 {phone}</p>
+                  <p className="text-sm font-semibold text-[#1B324D]">+91 {phone}</p>
                   <button
-                    className="text-xs font-bold text-[#C8651B] underline"
+                    className="text-xs font-bold text-[#1B324D] underline underline-offset-2"
                     type="button"
                     onClick={() => { setOtpSent(false); setOtp(createEmptyOtp()); }}
                     data-testid="button-back-to-phone"
@@ -357,13 +389,13 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
                       onPaste={handleOtpPaste}
                       onFocus={() => setFocusedOtpIndex(i)}
                       onBlur={() => setFocusedOtpIndex(null)}
-                      className="h-12 w-10 rounded-xl border-2 text-center text-xl font-bold outline-none sm:h-[54px] sm:w-[46px] sm:rounded-2xl sm:text-2xl"
+                      className="h-12 w-9 rounded-xl border-2 text-center text-xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-[#1B324D] focus-visible:ring-offset-1 sm:h-[54px] sm:w-[46px] sm:text-2xl"
                       style={{
-                        borderColor: isFocused ? BRAND_HIGHLIGHT : "#ead7c3",
-                        background: "#fffaf4",
-                        color: BRAND_BROWN,
-                        caretColor: BRAND_ORANGE,
-                        boxShadow: isFocused ? `0 0 0 3px ${BRAND_ORANGE}33` : "none",
+                        borderColor: isFocused ? BRAND_NAVY : BRAND_BORDER,
+                        background: "#fff",
+                        color: BRAND_NAVY,
+                        caretColor: BRAND_NAVY,
+                        boxShadow: isFocused ? `0 0 0 3px ${BRAND_NAVY}1A` : "none",
                       }}
                       data-testid={`input-otp-digit-${i}`}
                     />
@@ -372,7 +404,7 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
               </div>
 
               <SolidButton
-                color={BRAND_BROWN}
+                color={BRAND_NAVY}
                 onClick={handleOtpSubmit}
                 disabled={loading || otp.join("").length !== OTP_DIGIT_COUNT}
                 loading={loading}
@@ -382,11 +414,11 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
                 Verify
               </SolidButton>
 
-              <p className="mt-4 text-center text-[13px] text-[#8c796a]">
+              <p className="mt-4 text-center text-[13px] text-[#6B7786]">
                 Didn't get it?{" "}
                 <button
                   type="button"
-                  className="font-semibold text-[#C8651B] underline underline-offset-2"
+                  className="font-semibold text-[#1B324D] underline underline-offset-2"
                   onClick={handlePhoneSubmit}
                   disabled={loading}
                   data-testid="button-resend-otp"
