@@ -28,4 +28,4 @@
 - [Pieces and serves by option](pieces-serves-by-option.md) — use the selected variant, fish batch, or bulk pack as the source; snapshot server-verified values on the order item.
 - [GitHub uploaded assets](github-uploaded-assets.md) — keep uploaded assets Git-trackable with LFS while excluding credential-bearing logs and `.env`.
 - [VPS product image paths](vps-product-images.md) — some product image paths reference files stored on the VPS, including Sea Crab's configured image.
-- [Temporary guest checkout](temporary-guest-checkout.md) — guest ordering is a temporary bridge while client WhatsApp OTP approval is pending; never treat phone entry alone as sign-in.
+- [Verified customer checkout](temporary-guest-checkout.md) — WhatsApp OTP sign-in is restored; never treat phone entry alone as sign-in.

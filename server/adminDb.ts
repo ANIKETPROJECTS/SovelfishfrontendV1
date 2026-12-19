@@ -66,3 +66,13 @@ const otpSchema = new mongoose.Schema({
 export const OtpModel =
   adminConnection.models.Otp ||
   adminConnection.model("Otp", otpSchema, "otps");
+
+const otpRateLimitSchema = new mongoose.Schema({
+  _id: { type: String, required: true },
+  count: { type: Number, required: true },
+  expiresAt: { type: Date, required: true, index: { expires: 0 } },
+}, { versionKey: false });
+
+export const OtpRateLimitModel =
+  adminConnection.models.OtpRateLimit ||
+  adminConnection.model("OtpRateLimit", otpRateLimitSchema, "otp_rate_limits");

@@ -57,6 +57,7 @@ import Razorpay from "razorpay";
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { getPhonePeClient } from "./phonepe";
 import { sendMetaWhatsAppOtp } from "./metaWhatsApp";
+import { allowOtpAttempt } from "./otpRateLimit";
 import { OTP_DIGIT_COUNT } from "@shared/otp";
 import {
   findCityAreaOption,
@@ -5062,6 +5063,14 @@ export async function registerRoutes(
       return res.status(503).json({ message: "OTP service is not configured. Please try again later." });
     }
 
+    try {
+      if (!await allowOtpAttempt("request", normalised, req.ip || "unknown")) {
+        return res.status(429).json({ message: "Too many OTP requests. Please try again later." });
+      }
+    } catch {
+      return res.status(503).json({ message: "OTP service is temporarily unavailable. Please try again later." });
+    }
+
     const otp = String(randomInt(0, 10 ** OTP_DIGIT_COUNT)).padStart(OTP_DIGIT_COUNT, "0");
     const expiresAt = new Date(Date.now() + OTP_TTL_MS);
     await OtpModel.findOneAndUpdate(
@@ -5111,16 +5120,23 @@ export async function registerRoutes(
         return res.status(400).json({ message: `Enter a valid phone number and ${OTP_DIGIT_COUNT}-digit OTP` });
       }
 
-      // Look up OTP from MongoDB (shared across all PM2 instances and restarts)
-      const entry = await OtpModel.findOne({ phone: normalised }).lean() as any;
-      if (!entry || new Date() > new Date(entry.expiresAt) || entry.otp !== submittedOtp) {
+      if (!await allowOtpAttempt("verify", normalised, req.ip || "unknown")) {
+        return res.status(429).json({ message: "Too many verification attempts. Please try again later." });
+      }
+      // Atomically consume the code so it cannot be reused concurrently.
+      const entry = await OtpModel.findOneAndDelete({
+        phone: normalised,
+        otp: submittedOtp,
+        expiresAt: { $gt: new Date() },
+      }).lean();
+      if (!entry) {
         return res.status(400).json({ message: "Invalid or expired OTP" });
       }
 
-      // Only delete the OTP AFTER a successful upsert so users can retry if DB fails
       const customer = await storage.upsertCustomer(normalised, { phone: normalised });
-      await OtpModel.deleteOne({ phone: normalised });
-
+      await new Promise<void>((resolve, reject) => {
+        req.session.regenerate((err) => (err ? reject(err) : resolve()));
+      });
       req.session.customerPhone = normalised;
 
       // Explicitly save the session before responding to avoid race condition
