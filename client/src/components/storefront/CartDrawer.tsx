@@ -21,7 +21,7 @@ import { CuttingMethodSelector } from "@/components/storefront/CuttingMethodSele
 import { OrderVoiceNoteRecorder } from "@/components/storefront/OrderVoiceNoteRecorder";
 import { TEMPORARY_GUEST_CHECKOUT_ENABLED } from "@shared/temporaryGuestCheckout";
 import { isValidCuttingMethodSelection } from "@shared/cuttingMethods";
-import { formatProductMetadataValue } from "@/lib/productVariants";
+import { formatProductMetadataValue, formatStorePrice } from "@/lib/productVariants";
 import { resolveProductImageUrl } from "@/lib/productImageUrl";
 import iconWalletImg from "@assets/wallet_1776953301704.png";
 import headerCartImg from "@assets/shopping-bag_1774706595493.png";
@@ -32,7 +32,8 @@ import iconShippingHomeImg from "@assets/home_1776927604826.png";
 import notesIconImg from "@/assets/notes.png";
 import giftCardIconImg from "@/assets/gift-card.png";
 import tagIconImg from "@/assets/tag.png";
-import { useCart, type CartItem } from "@/context/CartContext";
+import { useCart, type CartAddOn, type CartItem } from "@/context/CartContext";
+import type { AddOnProduct, AddOnProductsResponse } from "@/hooks/use-add-on-products";
 import { useCreateOrder } from "@/hooks/use-orders";
 import { useProducts } from "@/hooks/use-products";
 import { useCustomer } from "@/context/CustomerContext";
@@ -219,6 +220,38 @@ function getStockCheckItems(items: CartItem[]): StockCheckItem[] {
   }));
 }
 
+function isAddOnEligibleCartItem(item: CartItem): boolean {
+  return !item.isPreviewOnly &&
+    !item.isCombo &&
+    !item.isPreorderCheckout &&
+    /fish|prawn|seafood/i.test(String(item.category ?? ""));
+}
+
+function isAddOnCompatible(product: AddOnProduct, item: CartItem): boolean {
+  const category = String(item.category ?? "").trim().toLocaleLowerCase("en-IN");
+  return product.standalonePurchaseAllowed === false &&
+    Array.isArray(product.compatibleCategories) &&
+    product.compatibleCategories.some((compatibleCategory) => {
+      const normalized = String(compatibleCategory).trim().toLocaleLowerCase("en-IN");
+      return normalized && (
+        normalized === category ||
+        normalized.includes(category) ||
+        category.includes(normalized)
+      );
+    });
+}
+
+function toCartAddOn(product: AddOnProduct): Omit<CartAddOn, "quantity"> {
+  return {
+    addOnProductId: String(product.id),
+    name: product.name,
+    price: Number(product.price),
+    weight: product.weight ?? null,
+    description: product.description ?? null,
+    imageUrl: product.imageUrl ?? null,
+  };
+}
+
 function getCartStockIssueRows(
   items: CartItem[],
   result: StockCheckResult,
@@ -279,7 +312,7 @@ function areStockWarningsEqual(
 }
 
 export function CartDrawer() {
-  const { isCartOpen, setIsCartOpen, items, updateQuantity, updateInstruction, updateCuttingMethods, updatePreorderDeliveryDate, nextDayDeliverySelected, setNextDayDeliverySelected, removeFromCart, totalPrice, clearCart, appliedCoupon, setAppliedCoupon, discountAmount, computeMaxQty } = useCart();
+  const { isCartOpen, setIsCartOpen, items, updateQuantity, updateInstruction, updateCuttingMethods, updateAddOnQuantity, updatePreorderDeliveryDate, nextDayDeliverySelected, setNextDayDeliverySelected, removeFromCart, totalPrice, clearCart, appliedCoupon, setAppliedCoupon, discountAmount, computeMaxQty } = useCart();
   const { mutate: createOrder, isPending } = useCreateOrder();
   const { customer, isLoading: isCustomerLoading } = useCustomer();
   const isGuestCheckout = TEMPORARY_GUEST_CHECKOUT_ENABLED && !customer;
@@ -296,6 +329,58 @@ export function CartDrawer() {
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const { data: liveProducts = [] } = useProducts();
+  const addOnMainProductIds = useMemo(
+    () => [...new Set(
+      items
+        .filter(isAddOnEligibleCartItem)
+        .map((item) => item.originalId ?? String(item.id))
+        .filter((id) => /^[a-f\d]{24}$/i.test(id)),
+    )].sort(),
+    [items],
+  );
+  const addOnProductsQuery = useQuery<AddOnProductsResponse>({
+    queryKey: ["/api/checkout/add-on-products", selectedSubHub?.id, addOnMainProductIds],
+    enabled: Boolean(isHubReady && selectedSubHub?.id && addOnMainProductIds.length > 0),
+    staleTime: 30_000,
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        subHubId: String(selectedSubHub?.id),
+        mainProductIds: addOnMainProductIds.join(","),
+      });
+      const response = await fetch(`/api/checkout/add-on-products?${params.toString()}`, {
+        credentials: "include",
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.message || "Add-ons could not be loaded.");
+      }
+      return result as AddOnProductsResponse;
+    },
+  });
+  const addOnProducts = addOnProductsQuery.data?.addOnProducts ?? [];
+
+  useEffect(() => {
+    if (!addOnProductsQuery.data) return;
+    const productById = new Map(
+      addOnProducts.map((product) => [String(product.id), product]),
+    );
+    for (const item of items) {
+      for (const selected of item.addOns ?? []) {
+        const product = productById.get(selected.addOnProductId);
+        if (!product) continue;
+        const latest = toCartAddOn(product);
+        if (
+          selected.name !== latest.name ||
+          selected.price !== latest.price ||
+          selected.weight !== latest.weight ||
+          selected.description !== latest.description ||
+          selected.imageUrl !== latest.imageUrl
+        ) {
+          updateAddOnQuantity(item.id, latest, selected.quantity);
+        }
+      }
+    }
+  }, [addOnProductsQuery.data, addOnProducts, items, updateAddOnQuantity]);
 
   const [isSuccess, setIsSuccess] = useState(false);
   const [orderNote, setOrderNote] = useState("");
@@ -1123,6 +1208,10 @@ export function CartDrawer() {
       serves: i.serves ?? null,
       imageUrl: i.imageUrl ?? null,
       cuttingMethods: i.cuttingMethods ?? [],
+      addOns: (i.addOns ?? []).map(({ addOnProductId, quantity }) => ({
+        addOnProductId,
+        quantity,
+      })),
       ...(i.offerId ? {
         offerId: i.offerId,
         offerName: i.offerName ?? null,
@@ -2306,6 +2395,133 @@ export function CartDrawer() {
                               </button>
                             </div>
                           </div>
+                          {isAddOnEligibleCartItem(item) && (
+                            <div className="border-t border-[#f0dfcf] bg-[#fffaf5] px-3 py-3">
+                              <p className="mb-2 text-xs font-bold text-[#1B324D]">
+                                Add a curry mix
+                              </p>
+                              {!selectedSubHub?.id && (
+                                <p className="text-xs text-[#80634e]" role="status">
+                                  Choose a delivery location to see available add-ons.
+                                </p>
+                              )}
+                              {selectedSubHub?.id && !isHubReady && (
+                                <p className="text-xs text-[#80634e]" role="status">
+                                  Preparing available add-ons…
+                                </p>
+                              )}
+                              {addOnProductsQuery.isLoading && (
+                                <p className="text-xs text-[#80634e]" role="status">
+                                  Loading add-ons…
+                                </p>
+                              )}
+                              {addOnProductsQuery.isError && (
+                                <p className="text-xs text-[#80634e]" role="status">
+                                  Add-ons are temporarily unavailable.
+                                </p>
+                              )}
+                              {addOnProductsQuery.isSuccess &&
+                                !addOnProductsQuery.isError &&
+                                addOnProducts.filter((product) => isAddOnCompatible(product, item)).length === 0 && (
+                                  <p className="text-xs text-[#80634e]">
+                                    No add-ons are available for this item.
+                                  </p>
+                                )}
+                              <div className="space-y-2">
+                                {addOnProducts
+                                  .filter((product) => isAddOnCompatible(product, item))
+                                  .map((product) => {
+                                    const selection = item.addOns?.find(
+                                      (addOn) => addOn.addOnProductId === String(product.id),
+                                    );
+                                    const snapshot = toCartAddOn(product);
+                                    return (
+                                      <div
+                                        key={`${item.id}:${product.id}`}
+                                        className="flex items-center justify-between gap-3 rounded-xl border border-[#ead9c8] bg-white px-3 py-2"
+                                        data-testid={`cart-addon-${item.id}-${product.id}`}
+                                      >
+                                        <div className="min-w-0">
+                                          <p className="truncate text-xs font-semibold text-[#542813]">
+                                            {product.name}
+                                            {product.weight ? ` · ${product.weight}` : ""}
+                                          </p>
+                                          {product.description && (
+                                            <p className="mt-0.5 line-clamp-2 text-[11px] text-[#80634e]">
+                                              {product.description}
+                                            </p>
+                                          )}
+                                          <p className="mt-1 text-xs font-bold text-[#a84d12]">
+                                            ₹{formatStorePrice(product.price)}
+                                          </p>
+                                        </div>
+                                        {selection ? (
+                                          <div className="flex shrink-0 items-center gap-1 rounded-full border border-[#e6c7a9] bg-[#fff8f0] px-1">
+                                            <button
+                                              type="button"
+                                              aria-label={`Remove one ${product.name}`}
+                                              className="flex h-7 w-7 items-center justify-center rounded-full text-[#7b3a14] hover:bg-white"
+                                              onClick={() => updateAddOnQuantity(item.id, snapshot, selection.quantity - 1)}
+                                            >
+                                              <Minus className="h-3 w-3" />
+                                            </button>
+                                            <span className="w-4 text-center text-xs font-bold text-[#542813]">
+                                              {selection.quantity}
+                                            </span>
+                                            <button
+                                              type="button"
+                                              aria-label={`Add one ${product.name}`}
+                                              disabled={selection.quantity >= 99}
+                                              className="flex h-7 w-7 items-center justify-center rounded-full text-[#7b3a14] hover:bg-white disabled:opacity-40"
+                                              onClick={() => updateAddOnQuantity(item.id, snapshot, selection.quantity + 1)}
+                                            >
+                                              <Plus className="h-3 w-3" />
+                                            </button>
+                                          </div>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            className="shrink-0 rounded-full border border-[#1B324D] px-3 py-1.5 text-xs font-semibold text-[#1B324D] hover:bg-[#1B324D] hover:text-white"
+                                            onClick={() => updateAddOnQuantity(item.id, snapshot, 1)}
+                                            data-testid={`button-add-addon-${item.id}-${product.id}`}
+                                          >
+                                            Add
+                                          </button>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                {(addOnProductsQuery.isSuccess || addOnProductsQuery.isError) &&
+                                  (item.addOns ?? [])
+                                    .filter((selected) =>
+                                      !addOnProducts.some((product) =>
+                                        String(product.id) === selected.addOnProductId &&
+                                        isAddOnCompatible(product, item),
+                                      ),
+                                    )
+                                    .map((selected) => {
+                                      const { quantity: _quantity, ...snapshot } = selected;
+                                      return (
+                                        <div
+                                          key={`${item.id}:unavailable:${selected.addOnProductId}`}
+                                          className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2"
+                                        >
+                                          <p className="min-w-0 truncate text-xs text-[#80634e]">
+                                            {selected.name} is unavailable for this item.
+                                          </p>
+                                          <button
+                                            type="button"
+                                            className="shrink-0 text-xs font-semibold text-[#1B324D] underline"
+                                            onClick={() => updateAddOnQuantity(item.id, snapshot, 0)}
+                                          >
+                                            Remove
+                                          </button>
+                                        </div>
+                                      );
+                                    })}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -2778,28 +2994,46 @@ export function CartDrawer() {
                     <div className="mx-4 mt-4 border border-[#e6c7a9] bg-white rounded-2xl p-4 space-y-2.5 shadow-[0_3px_10px_rgba(82,39,15,.05)]">
                       <h3 className="font-bold text-[#542813] text-sm mb-3">Bill Details</h3>
                       {items.map(item => (
-                        <div key={item.id} className="flex justify-between text-sm">
-                          <span className="text-[#80634e] min-w-0 truncate mr-2">
-                            {item.name} × {item.quantity}
-                            {(item.pieces || item.serves) && (
-                              <span className="block truncate text-[11px] text-[#80634e]">
-                                {item.pieces && `Pieces: ${formatProductMetadataValue(item.pieces, "Pieces")}`}
-                                {item.pieces && item.serves ? " · " : ""}
-                                {item.serves && `Serves: ${formatProductMetadataValue(item.serves, "Serves")}`}
+                        <div key={item.id} className="space-y-1.5">
+                          <div className="flex justify-between text-sm">
+                            <span className="text-[#80634e] min-w-0 truncate mr-2">
+                              {item.name} × {item.quantity}
+                              {(item.pieces || item.serves) && (
+                                <span className="block truncate text-[11px] text-[#80634e]">
+                                  {item.pieces && `Pieces: ${formatProductMetadataValue(item.pieces, "Pieces")}`}
+                                  {item.pieces && item.serves ? " · " : ""}
+                                  {item.serves && `Serves: ${formatProductMetadataValue(item.serves, "Serves")}`}
+                                </span>
+                              )}
+                              {item.cuttingMethods?.length ? (
+                                <span className="block truncate text-[11px] text-[#7B3A14]">
+                                  Cutting: {item.cuttingMethods.join(", ")}
+                                </span>
+                              ) : null}
+                              {item.offerIsFree && (
+                                <span className="block truncate text-[11px] font-semibold text-emerald-700">
+                                  Free from {item.offerName ?? "bulk offer"}{item.offerCuttingOption?.price ? ` · cutting +₹${formatStorePrice(item.offerCuttingOption.price)}` : ""}
+                                </span>
+                              )}
+                            </span>
+                            <span className="font-medium flex-shrink-0">
+                              ₹{formatStorePrice(Number(item.price ?? 0) * item.quantity)}
+                            </span>
+                          </div>
+                          {(item.addOns ?? []).map((addOn) => (
+                            <div
+                              key={`${item.id}:${addOn.addOnProductId}`}
+                              className="flex justify-between gap-2 pl-3 text-xs text-[#80634e]"
+                              data-testid={`bill-addon-${item.id}-${addOn.addOnProductId}`}
+                            >
+                              <span className="min-w-0 truncate">
+                                Add-on: {addOn.name} × {addOn.quantity}
                               </span>
-                            )}
-                            {item.cuttingMethods?.length ? (
-                              <span className="block truncate text-[11px] text-[#7B3A14]">
-                                Cutting: {item.cuttingMethods.join(", ")}
+                              <span className="shrink-0 font-medium">
+                                ₹{formatStorePrice(addOn.price * addOn.quantity)}
                               </span>
-                            ) : null}
-                            {item.offerIsFree && (
-                              <span className="block truncate text-[11px] font-semibold text-emerald-700">
-                                Free from {item.offerName ?? "bulk offer"}{item.offerCuttingOption?.price ? ` · cutting +₹${formatStorePrice(item.offerCuttingOption.price)}` : ""}
-                              </span>
-                            )}
-                          </span>
-                          <span className="font-medium flex-shrink-0">₹{item.price * item.quantity}</span>
+                            </div>
+                          ))}
                         </div>
                       ))}
                       <div className="pt-2 border-t border-[#ead9c8] space-y-2">

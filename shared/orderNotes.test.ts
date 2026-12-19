@@ -48,3 +48,16 @@ test("voice note attachment is optional and accepts only a UUID reference", () =
     voiceNoteId: "../../private-audio",
   }));
 });
+
+test("checkout accepts add-on IDs and quantities without trusting browser prices", () => {
+  const parsed = insertOrderRequestSchema.parse({
+    ...minimumOrder,
+    items: [{
+      ...minimumOrder.items[0],
+      addOns: [{ addOnProductId: "curry-mix-1", quantity: 2 }],
+    }],
+  });
+  assert.deepEqual(parsed.items[0].addOns, [
+    { addOnProductId: "curry-mix-1", quantity: 2 },
+  ]);
+});

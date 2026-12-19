@@ -52,7 +52,20 @@ export function getCityAreaDeliveryCharge(cityArea: CityAreaOption): number {
 }
 
 export function sumPricedItems(
-  items: readonly { price: number; quantity: number }[],
+  items: readonly {
+    price: number;
+    quantity: number;
+    addOns?: readonly { price: number; quantity: number }[];
+  }[],
 ): number {
-  return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  return items.reduce(
+    (sum, item) =>
+      sum +
+      item.price * item.quantity +
+      (item.addOns ?? []).reduce(
+        (addOnSum, addOn) => addOnSum + addOn.price * addOn.quantity,
+        0,
+      ),
+    0,
+  );
 }

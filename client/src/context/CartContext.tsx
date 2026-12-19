@@ -25,6 +25,16 @@ export interface ComboInclude {
   availableCuttingMethods?: string[];
 }
 
+export interface CartAddOn {
+  addOnProductId: string;
+  name: string;
+  price: number;
+  quantity: number;
+  weight?: string | null;
+  description?: string | null;
+  imageUrl?: string | null;
+}
+
 export interface CartItem extends Omit<Product, 'id'> {
   id: string | number;
   quantity: number;
@@ -66,6 +76,7 @@ export interface CartItem extends Omit<Product, 'id'> {
   offerWeightOption?: OfferBulkWeightOptionSnapshot | null;
   offerCuttingOptionId?: string | null;
   offerCuttingOption?: OfferBulkCuttingOption | null;
+  addOns?: CartAddOn[];
 }
 
 interface CartContextType {
@@ -75,6 +86,7 @@ interface CartContextType {
   updateQuantity: (productId: string | number, quantity: number) => void;
   updateInstruction: (productId: string | number, instruction: string) => void;
   updateCuttingMethods: (productId: string | number, methods: string[]) => void;
+  updateAddOnQuantity: (productId: string | number, addOn: Omit<CartAddOn, "quantity">, quantity: number) => void;
   updatePreorderDeliveryDate: (dateKey: string) => void;
   nextDayDeliverySelected: boolean;
   setNextDayDeliverySelected: (selected: boolean) => void;
@@ -590,6 +602,38 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   };
 
+  const updateAddOnQuantity = (
+    productId: string | number,
+    addOn: Omit<CartAddOn, "quantity">,
+    quantity: number,
+  ) => {
+    setItems((current) => current.map((item) => {
+      if (String(item.id) !== String(productId)) return item;
+      const selections = item.addOns ?? [];
+      const existing = selections.find(
+        (selection) => selection.addOnProductId === addOn.addOnProductId,
+      );
+      if (quantity <= 0) {
+        return {
+          ...item,
+          addOns: selections.filter(
+            (selection) => selection.addOnProductId !== addOn.addOnProductId,
+          ),
+        };
+      }
+      const safeQuantity = Math.min(99, Math.max(1, Math.floor(quantity)));
+      const updated = { ...addOn, quantity: safeQuantity };
+      return {
+        ...item,
+        addOns: existing
+          ? selections.map((selection) =>
+              selection.addOnProductId === addOn.addOnProductId ? updated : selection,
+            )
+          : [...selections, updated],
+      };
+    }));
+  };
+
   const updatePreorderDeliveryDate = useCallback((dateKey: string) => {
     setItems((current) => current.map((item) =>
       item.isPreorderCheckout
@@ -610,9 +654,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [items, liveStockByProductId, liveProductsLoaded],
   );
 
-  const totalItems = pricedItems.reduce((acc, item) => acc + item.quantity, 0);
+  const totalItems = pricedItems.reduce(
+    (acc, item) =>
+      acc +
+      item.quantity +
+      (item.addOns ?? []).reduce((addOnCount, addOn) => addOnCount + addOn.quantity, 0),
+    0,
+  );
   const totalPrice = pricedItems.reduce(
-    (acc, item) => acc + (item.price || 0) * item.quantity,
+    (acc, item) =>
+      acc +
+      (item.price || 0) * item.quantity +
+      (item.addOns ?? []).reduce(
+        (addOnTotal, addOn) => addOnTotal + addOn.price * addOn.quantity,
+        0,
+      ),
     0
   );
 
@@ -690,6 +746,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         updateQuantity,
         updateInstruction,
         updateCuttingMethods,
+        updateAddOnQuantity,
         updatePreorderDeliveryDate,
         nextDayDeliverySelected,
         setNextDayDeliverySelected,

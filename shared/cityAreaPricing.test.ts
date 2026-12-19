@@ -34,6 +34,17 @@ test("keeps item prices fixed and separates one area delivery fee per order", ()
   assert.equal(getCityAreaDeliveryCharge(airoli), 0);
 });
 
+test("includes each add-on's independent quantity in the subtotal", () => {
+  assert.equal(sumPricedItems([
+    {
+      productId: "fish",
+      price: 400,
+      quantity: 2,
+      addOns: [{ price: 30, quantity: 3 }],
+    },
+  ]), 890);
+});
+
 test("rejects invalid prices instead of silently applying a zero charge", () => {
   assert.throws(() => priceItemsForCityArea([
     { productId: "p1", price: null, quantity: 1 },

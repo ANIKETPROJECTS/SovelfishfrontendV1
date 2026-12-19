@@ -60,6 +60,11 @@ import { sendMetaWhatsAppOtp } from "./metaWhatsApp";
 import { allowOtpAttempt } from "./otpRateLimit";
 import { OTP_DIGIT_COUNT } from "@shared/otp";
 import {
+  AddOnApiError,
+  getAddOnProducts,
+  validateAddOnSelections,
+} from "./addOnProducts";
+import {
   findCityAreaOption,
   getCityAreaDeliveryCharge,
   normalizeCityAreaName,
@@ -566,6 +571,60 @@ export async function registerRoutes(
     if (!configuredHub) return null;
     return getHubModels(dbName);
   };
+
+  const validateOrderAddOns = async (hubDbName: unknown, items: any[]) => {
+    if (!items.some((item) => Array.isArray(item?.addOns) && item.addOns.length > 0)) {
+      return items;
+    }
+    if (typeof hubDbName !== "string" || !hubDbName.trim()) {
+      throw Object.assign(
+        new AddOnApiError("Choose a valid delivery hub to verify the selected add-ons.", 400),
+        { statusCode: 400 },
+      );
+    }
+    const subHub = await SubHubModel.findOne({
+      dbName: hubDbName,
+      status: "Active",
+    }).select("_id").lean() as any;
+    if (!subHub?._id) {
+      throw Object.assign(
+        new AddOnApiError("Choose a valid delivery hub to verify the selected add-ons.", 400),
+        { statusCode: 400 },
+      );
+    }
+    return validateAddOnSelections(String(subHub._id), items);
+  };
+
+  app.get("/api/checkout/add-on-products", async (req, res) => {
+    const subHubId = String(req.query.subHubId ?? "").trim();
+    const mainProductIds = String(req.query.mainProductIds ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean);
+    if (
+      !/^[a-f\d]{24}$/i.test(subHubId) ||
+      mainProductIds.length === 0 ||
+      mainProductIds.length > 50 ||
+      mainProductIds.some((id) => !/^[a-f\d]{24}$/i.test(id))
+    ) {
+      return res.status(400).json({ message: "Choose valid cart products and a delivery hub." });
+    }
+    try {
+      const activeSubHub = await SubHubModel.exists({
+        _id: subHubId,
+        status: "Active",
+      });
+      if (!activeSubHub) {
+        return res.status(404).json({ message: "This delivery hub is unavailable." });
+      }
+      const addOnProducts = await getAddOnProducts(subHubId, mainProductIds);
+      return res.json({ subHubId, addOnProducts });
+    } catch (error: any) {
+      return res.status(error?.statusCode ?? 502).json({
+        message: error?.message ?? "Add-ons could not be loaded. Please try again.",
+      });
+    }
+  });
 
   const getCityAreaOptions = async (hub: any): Promise<CityAreaOption[]> => {
     const docs = await hub.CityArea.find({ isActive: { $ne: false } })
@@ -1749,6 +1808,16 @@ export async function registerRoutes(
           });
         }
       }
+      try {
+        orderPayload = {
+          ...orderPayload,
+          items: await validateOrderAddOns(orderPayload.hubDbName, orderPayload.items ?? []),
+        };
+      } catch (addOnError: any) {
+        return res.status(addOnError?.statusCode ?? 502).json({
+          message: addOnError?.message ?? "Could not verify the selected add-ons.",
+        });
+      }
       if ((orderPayload.deliveryType ?? "delivery") === "delivery") {
         const hub = checkoutHub ?? await getCheckoutHubModels(orderPayload.hubDbName);
         if (!hub) {
@@ -2073,6 +2142,16 @@ export async function registerRoutes(
           message: offerPricingError?.message ?? "Could not verify Offer|Bulk items.",
         });
       }
+      try {
+        orderPayload = {
+          ...orderPayload,
+          items: await validateOrderAddOns(orderPayload.hubDbName, orderPayload.items ?? []),
+        };
+      } catch (addOnError: any) {
+        return res.status(addOnError?.statusCode ?? 502).json({
+          message: addOnError?.message ?? "Could not verify the selected add-ons.",
+        });
+      }
       const cuttingMethodsError = await validateCuttingMethodsForHub(hub, orderPayload.items ?? []);
       if (cuttingMethodsError) {
         return res.status(400).json({ message: cuttingMethodsError });
@@ -2196,10 +2275,7 @@ export async function registerRoutes(
         throw Object.assign(new Error("One or more checkout items are no longer available."), { statusCode: 400 });
       });
       orderPayload.items = trustedItems;
-      const subtotal = trustedItems.reduce(
-        (sum: number, item: any) => sum + Number(item.price) * Number(item.quantity),
-        0,
-      );
+      const subtotal = sumPricedItems(trustedItems);
 
       let discount = 0;
       const couponCode = String(orderPayload.couponCode ?? "").trim().toUpperCase();
@@ -3603,6 +3679,18 @@ export async function registerRoutes(
           }
         }
       }
+      if (!isInternalPaymentFinalizer) {
+        try {
+          input = {
+            ...input,
+            items: await validateOrderAddOns(input.hubDbName, input.items as any[]),
+          };
+        } catch (addOnError: any) {
+          return res.status(addOnError?.statusCode ?? 502).json({
+            message: addOnError?.message ?? "Could not verify the selected add-ons.",
+          });
+        }
+      }
       const shouldValidateCuttingMethods = !isInternalPaymentFinalizer || isPendingRazorpayCreation;
       if (shouldValidateCuttingMethods && (input.items as any[]).length > 0) {
         try {
@@ -3995,10 +4083,7 @@ export async function registerRoutes(
             const coupon = await hub.Coupon.findOne({ code, isActive: true }).lean() as any;
             if (coupon) {
               // (maxUsage enforcement already ran in the pre-flight block above)
-              const cartTotal = (input.items as any[]).reduce(
-                (sum: number, item: any) => sum + ((item.price ?? 0) * (item.quantity ?? 1)),
-                0
-              );
+              const cartTotal = sumPricedItems(input.items as any[]);
               const discountAmount =
                 input.discountAmount ??
                 (coupon.type === "flat"
@@ -4020,9 +4105,7 @@ export async function registerRoutes(
       }
 
       // Compute financials
-      const itemsTotal = (input.items as any[]).reduce(
-        (sum: number, item: any) => sum + ((item.price ?? 0) * (item.quantity ?? 1)), 0
-      );
+      const itemsTotal = sumPricedItems(input.items as any[]);
       const subtotal = input.subtotal ?? itemsTotal;
       const discount = input.discount ?? input.discountAmount ?? (resolvedCoupon?.discountAmount ?? 0);
       const slotCharge = Number(input.slotCharge ?? input.instantDeliveryCharge ?? 0);
@@ -4322,9 +4405,7 @@ export async function registerRoutes(
         return res.status(201).json(order);
       }
 
-      const orderItemsTotal = (order.items as any[]).reduce((sum: number, item: any) => {
-        return sum + ((item.price ?? 0) * (item.quantity ?? 1));
-      }, 0);
+      const orderItemsTotal = sumPricedItems(order.items as any[]);
 
       if (input.customerId) {
         await storage.pushOrderToCustomer(order.phone, {
@@ -4344,7 +4425,12 @@ export async function registerRoutes(
       // Send order confirmation WhatsApp message (fire-and-forget)
       try {
         const itemsList = (order.items as any[])
-          .map((item: any) => `• ${item.name} x${item.quantity ?? 1} — ₹${(item.price ?? 0) * (item.quantity ?? 1)}`)
+          .flatMap((item: any) => [
+            `• ${item.name} x${item.quantity ?? 1} — ₹${(item.price ?? 0) * (item.quantity ?? 1)}`,
+            ...(item.addOns ?? []).map((addOn: any) =>
+              `  • Add-on: ${addOn.name} x${addOn.quantity} — ₹${addOn.price * addOn.quantity}`,
+            ),
+          ])
           .join("\n");
         const paymentLabel = (order as any).paymentMethod === "upi" ? "UPI (Paid)" : "Cash on Delivery";
         sendWhatsApp("order_confirmed_fishtokri", order.phone, [
