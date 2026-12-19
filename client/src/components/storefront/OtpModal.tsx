@@ -256,7 +256,7 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
                   Fresh catch starts here
                 </h2>
                 <p className="mt-2 text-sm font-medium text-[#80634e]">
-                  Sign in to explore today’s seafood and place your order.
+                  Sign in for fresh seafood.
                 </p>
               </div>
 
