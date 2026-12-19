@@ -4,6 +4,7 @@ import {
   ADD_ON_API_ORIGINS,
   AddOnApiError,
   getAddOnApiOrigin,
+  getAddOnProducts,
   validateAddOnSelections,
 } from "./addOnProducts";
 
@@ -118,5 +119,61 @@ test("checkout skips the validation API when no add-ons are selected", async () 
     assert.deepEqual(await validateAddOnSelections("hub-1", items), items);
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("development falls back to production when Replit Shield redirects the API request", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalNodeEnv = process.env.NODE_ENV;
+  const requestUrls: string[] = [];
+  process.env.NODE_ENV = "development";
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    requestUrls.push(url);
+    if (url.startsWith(ADD_ON_API_ORIGINS.development)) {
+      return new Response("", {
+        status: 307,
+        headers: { Location: "https://replit.com/__replshield" },
+      });
+    }
+    if (url.includes("/validate")) {
+      const requestBody = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({
+        items: [{
+          productId: requestBody.items[0].productId,
+          addOns: [{
+            addOnProductId: "curry-1",
+            name: "Curry Mix",
+            price: 225,
+            quantity: 1,
+          }],
+        }],
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response(JSON.stringify({
+      addOnProducts: [{ id: "curry-1", name: "Curry Mix", price: 225 }],
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
+  try {
+    const products = await getAddOnProducts("hub-1", ["fish-1"]);
+    const validatedItems = await validateAddOnSelections("hub-1", [{
+      productId: "fish-1",
+      name: "Pomfret",
+      quantity: 1,
+      addOns: [{ addOnProductId: "curry-1", quantity: 1 }],
+    }]);
+
+    assert.equal(products[0].id, "curry-1");
+    assert.equal(validatedItems[0].addOns?.[0].price, 225);
+    assert.equal(requestUrls.length, 4);
+    assert.ok(requestUrls[0].startsWith(ADD_ON_API_ORIGINS.development));
+    assert.ok(requestUrls[1].startsWith(ADD_ON_API_ORIGINS.production));
+    assert.ok(requestUrls[2].startsWith(ADD_ON_API_ORIGINS.development));
+    assert.ok(requestUrls[3].startsWith(ADD_ON_API_ORIGINS.production));
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = originalNodeEnv;
   }
 });

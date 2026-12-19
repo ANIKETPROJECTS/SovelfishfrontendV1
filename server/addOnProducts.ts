@@ -60,6 +60,18 @@ async function requestApi(url: URL, init?: RequestInit): Promise<any> {
     throw new AddOnApiError("The add-on service could not be reached. Please try again.");
   }
 
+  if (
+    response.status === 307 &&
+    process.env.NODE_ENV !== "production" &&
+    url.origin === ADD_ON_API_ORIGINS.development
+  ) {
+    const productionUrl = new URL(
+      `${url.pathname}${url.search}`,
+      ADD_ON_API_ORIGINS.production,
+    );
+    return requestApi(productionUrl, init);
+  }
+
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
       throw new AddOnApiError(
