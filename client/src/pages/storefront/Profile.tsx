@@ -52,6 +52,7 @@ import { resolveProductImageUrl } from "@/lib/productImageUrl";
 import type { Customer, CustomerAddress, OrderRequest, Product, UpdateCustomerAddress } from "@shared/schema";
 import { isCustomerOrderVisible } from "@shared/customerOrderVisibility";
 import { getValidAddressCoordinates } from "@shared/addressCoordinates";
+import { getOrderDisplayLines, getOrderItemsSubtotal } from "@shared/orderItems";
 import {
   normalizeCustomerAddressDraft,
   validateCustomerAddressDraft,
@@ -125,6 +126,13 @@ interface OrderItem {
   name: string;
   price: number;
   imageUrl?: string | null;
+  addOns?: Array<{
+    addOnProductId: string;
+    name?: string;
+    price?: number;
+    quantity: number;
+    imageUrl?: string | null;
+  }>;
 }
 
 const PROFILE_SECTIONS = [
@@ -188,7 +196,7 @@ function getScheduledDeliveryDateLabel(order: OrderRequest): string | null {
 function getOrderTotal(order: OrderRequest) {
   if (order.total != null) return order.total;
   const items: OrderItem[] = Array.isArray(order.items) ? order.items as OrderItem[] : [];
-  const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const subtotal = getOrderItemsSubtotal(items);
   const deliveryCharge = order.deliveryCharge != null
     ? order.deliveryCharge
     : (order.slotCharge ?? 0);
@@ -364,9 +372,9 @@ function downloadInvoicePDF(order: OrderRequest, items: OrderItem[], subtotal: n
   const statusLabel = isPaid ? "Paid" : isPartial ? "Partial" : isPaymentPending ? "Payment pending" : isPaymentFailed ? "Payment failed" : "Unpaid";
   const statusColor = isPaid ? "#22c55e" : isPartial || isPaymentPending ? "#f59e0b" : "#ef4444";
 
-  const itemRows = items.map(item => `
+  const itemRows = getOrderDisplayLines(items).map(item => `
     <tr>
-      <td style="padding:10px 6px;border-bottom:1px solid #f1f5f9;font-size:13px;color:#1e293b;">${item.name}</td>
+      <td style="padding:10px 6px;border-bottom:1px solid #f1f5f9;font-size:13px;color:#1e293b;">${item.isAddOn ? "Add-on: " : ""}${escapeInvoiceHtml(item.name)}</td>
       <td style="padding:10px 6px;border-bottom:1px solid #f1f5f9;font-size:13px;text-align:center;color:#64748b;">${item.quantity}</td>
       <td style="padding:10px 6px;border-bottom:1px solid #f1f5f9;font-size:13px;text-align:right;color:#64748b;">₹${item.price.toLocaleString()}</td>
       <td style="padding:10px 6px;border-bottom:1px solid #f1f5f9;font-size:13px;text-align:right;font-weight:700;color:#1e293b;">₹${(item.price * item.quantity).toLocaleString()}</td>
@@ -501,7 +509,8 @@ function downloadInvoicePDF(order: OrderRequest, items: OrderItem[], subtotal: n
 function OrderCard({ order, productImageMap }: { order: OrderRequest; productImageMap: Record<string, string> }) {
   const [expanded, setExpanded] = useState(false);
   const items: OrderItem[] = Array.isArray(order.items) ? order.items as OrderItem[] : [];
-  const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const displayLines = getOrderDisplayLines(items);
+  const subtotal = getOrderItemsSubtotal(items);
   const slotCharge = order.slotCharge ?? 0;
   const dbDeliveryCharge = order.deliveryCharge ?? 0;
   const isExpress = isExpressOrder(order);
@@ -546,18 +555,18 @@ function OrderCard({ order, productImageMap }: { order: OrderRequest; productIma
       </div>
 
       <div className="px-4 py-3 space-y-2">
-        {items.map((item, i) => {
+        {displayLines.map((item, i) => {
           const resolvedImage = resolveProductImageUrl(item.imageUrl || productImageMap[String(item.productId)]) || getFallbackImage('');
           return (
-          <div key={i} className="flex items-center justify-between gap-3">
+          <div key={item.key} className={`flex items-center justify-between gap-3 ${item.isAddOn ? "ml-7 border-l-2 border-[#ead9c8] pl-3" : ""}`}>
             <div className="flex items-center gap-3 min-w-0">
               <img src={resolvedImage} alt={item.name} className="w-14 h-14 rounded-xl object-cover flex-shrink-0" />
               <div className="min-w-0">
-                <span className="text-sm text-foreground truncate block">{item.name}</span>
+                <span className="text-sm text-foreground truncate block">{item.isAddOn ? `Add-on: ${item.name}` : item.name}</span>
                 <span className="text-xs text-muted-foreground">Qty: {item.quantity}</span>
               </div>
             </div>
-            <span className="text-sm font-semibold text-foreground shrink-0">₹{((item.price ?? 0) * item.quantity).toLocaleString()}</span>
+            <span className="text-sm font-semibold text-foreground shrink-0">₹{(item.price * item.quantity).toLocaleString()}</span>
           </div>
           );
         })}
@@ -706,9 +715,9 @@ function OrderCard({ order, productImageMap }: { order: OrderRequest; productIma
                 <span className="w-20 text-right">Amount</span>
               </div>
               <div className="space-y-0">
-                {items.map((item, i) => (
-                  <div key={i} className="flex items-center py-2 border-b border-slate-50 text-sm">
-                    <span className="flex-1 text-foreground">{item.name}</span>
+                {displayLines.map((item) => (
+                  <div key={item.key} className={`flex items-center py-2 border-b border-slate-50 text-sm ${item.isAddOn ? "pl-4" : ""}`}>
+                    <span className="flex-1 text-foreground">{item.isAddOn ? `Add-on: ${item.name}` : item.name}</span>
                     <span className="w-10 text-center text-muted-foreground">{item.quantity}</span>
                     <span className="w-20 text-right text-muted-foreground">₹{item.price.toLocaleString()}</span>
                     <span className="w-20 text-right font-semibold text-foreground">₹{(item.price * item.quantity).toLocaleString()}</span>
@@ -819,6 +828,7 @@ function OrderCard({ order, productImageMap }: { order: OrderRequest; productIma
 
 function OrderGridCard({ order, productImageMap }: { order: OrderRequest; productImageMap: Record<string, string> }) {
   const items: OrderItem[] = Array.isArray(order.items) ? order.items as OrderItem[] : [];
+  const displayLines = getOrderDisplayLines(items);
   const total = getOrderTotal(order);
   const status = STATUS_CONFIG[order.status] || STATUS_CONFIG.pending;
   const createdAt = getValidOrderCreatedAt(order);
@@ -847,21 +857,21 @@ function OrderGridCard({ order, productImageMap }: { order: OrderRequest; produc
         <p className="text-[11px] font-bold text-foreground truncate">#{getDisplayOrderId(order)}</p>
         <p className="text-[10px] text-muted-foreground">{date} · {time}</p>
         <div className="pt-1 space-y-1.5">
-          {items.slice(0, 2).map((item, i) => {
+          {displayLines.slice(0, 2).map((item) => {
             const resolvedImage = resolveProductImageUrl(item.imageUrl || productImageMap[String(item.productId)]) || getFallbackImage('');
             return (
-            <div key={i} className="flex items-center gap-1.5">
+            <div key={item.key} className={`flex items-center gap-1.5 ${item.isAddOn ? "pl-3" : ""}`}>
               <div className="w-7 h-7 rounded-lg overflow-hidden bg-slate-100 flex-shrink-0 border border-slate-200">
                 <img src={resolvedImage} alt={item.name} className="w-full h-full object-cover" />
               </div>
               <p className="text-xs text-foreground truncate">
-                <span className="text-muted-foreground">{item.quantity}×</span> {item.name}
+                <span className="text-muted-foreground">{item.quantity}×</span> {item.isAddOn ? `Add-on: ${item.name}` : item.name}
               </p>
             </div>
             );
           })}
-          {items.length > 2 && (
-            <p className="text-[10px] text-muted-foreground">+{items.length - 2} more</p>
+          {displayLines.length > 2 && (
+            <p className="text-[10px] text-muted-foreground">+{displayLines.length - 2} more</p>
           )}
         </div>
       </div>
@@ -909,7 +919,7 @@ function applyFilters(orders: OrderRequest[], filters: OrderFilters): OrderReque
     if (filters.search) {
       const q = filters.search.toLowerCase();
       const matchId = String(order.id).toLowerCase().includes(q);
-      const matchItem = items.some(i => i.name.toLowerCase().includes(q));
+      const matchItem = getOrderDisplayLines(items).some(i => i.name.toLowerCase().includes(q));
       if (!matchId && !matchItem) return false;
     }
     return true;

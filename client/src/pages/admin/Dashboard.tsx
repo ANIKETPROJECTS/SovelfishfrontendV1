@@ -2,6 +2,7 @@ import { useProducts } from "@/hooks/use-products";
 import { useOrders } from "@/hooks/use-orders";
 import { Package, ClipboardList, CheckCircle2, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getOrderItemsSubtotal } from "@shared/orderItems";
 
 export default function Dashboard() {
   const { data: products } = useProducts();
@@ -13,7 +14,7 @@ export default function Dashboard() {
   const pendingOrders = orders?.filter(o => o.status === "pending").length || 0;
   const todayRevenue = orders?.reduce((acc, o) => {
     if (o.status !== "delivered") return acc;
-    const orderTotal = (o.items as any[]).reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    const orderTotal = getOrderItemsSubtotal(o.items as any[]);
     return acc + orderTotal;
   }, 0) || 0;
 

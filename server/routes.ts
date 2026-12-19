@@ -64,6 +64,7 @@ import {
   getAddOnProducts,
   validateAddOnSelections,
 } from "./addOnProducts";
+import { toOrderAddOnSnapshots } from "./orderAddOnSnapshots";
 import {
   findCityAreaOption,
   getCityAreaDeliveryCharge,
@@ -4177,6 +4178,7 @@ export async function registerRoutes(
         offerCuttingOptionId,
         offerCuttingOption,
         comboIncludes,
+        addOns,
       }) => ({
         productId,
         name,
@@ -4212,6 +4214,9 @@ export async function registerRoutes(
           offerCuttingOption: offerCuttingOption ?? null,
         } : {}),
         ...(Array.isArray(comboIncludes) ? { comboIncludes } : {}),
+        ...(Array.isArray(addOns) && addOns.length > 0
+          ? { addOns: toOrderAddOnSnapshots(addOns) }
+          : {}),
       }));
 
       // Fetch customer email from DB if not provided in payload

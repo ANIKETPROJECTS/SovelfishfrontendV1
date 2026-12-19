@@ -4,6 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card } from "@/components/ui/card";
 import { format } from "date-fns";
 import { useState } from "react";
+import { getOrderItemsSubtotal } from "@shared/orderItems";
 
 function getIndiaDateKey(value: unknown): string | null {
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -104,7 +105,7 @@ export default function Orders() {
           <TableBody>
             {sortedOrders.map((order) => {
               const items = order.items as any[];
-              const total = Number(order.total ?? items.reduce((sum, item) => sum + (item.price * item.quantity), 0));
+              const total = Number(order.total ?? getOrderItemsSubtotal(items));
               const statusConfig = STATUSES.find(s => s.value === order.status) || STATUSES[0];
               const inventoryReviewRequired = Boolean((order as any).inventoryReviewRequired);
               const paymentStatus = String(order.paymentStatus ?? "");
@@ -239,6 +240,17 @@ export default function Orders() {
                                     Cutting: {include.cuttingMethods.join(", ")}
                                   </div>
                                 )}
+                              </div>
+                            ))}
+                            {Array.isArray(item.addOns) && item.addOns.map((addOn: any, addOnIndex: number) => (
+                              <div
+                                key={`${addOn.addOnProductId ?? addOn.name ?? "add-on"}-${addOnIndex}`}
+                                className="ml-2 border-l border-[#ead9c8] pl-2 text-xs"
+                              >
+                                <div className="font-medium text-[#7B3A14]">
+                                  {addOn.quantity ?? 1}× Add-on: {addOn.name ?? "Curry mix"}
+                                  {addOn.price != null ? ` · ₹${addOn.price} each` : ""}
+                                </div>
                               </div>
                             ))}
                             {itemAreaCharge > 0 && basePrice != null && (
