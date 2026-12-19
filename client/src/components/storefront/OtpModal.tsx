@@ -6,7 +6,6 @@ import { useToast } from "@/hooks/use-toast";
 import flagImg from "@assets/flag_(1)_1776403319572.png";
 import loginFishIcon from "@assets/fish_1794989243100.png";
 import otpFishIcon from "@assets/fish_(1)_1794989293465.png";
-import { FreshStockXchangeLogo } from "@/components/storefront/FreshStockXchangeLogo";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CheckCircle2, MessageCircle, ShieldCheck } from "lucide-react";
 import { OTP_DIGIT_COUNT } from "@shared/otp";
@@ -211,27 +210,16 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
 
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        className="flex w-[calc(100vw-1.5rem)] max-w-[460px] max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-y-auto rounded-[28px] border border-[#d7b18d] bg-[#fbf1e6] p-0 font-sans text-[#542813] shadow-2xl [&>button]:right-4 [&>button]:top-4 [&>button]:z-20 [&>button]:h-9 [&>button]:w-9 [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:shadow-none [&>button]:hover:bg-primary/90"
+        className="flex w-[calc(100vw-1.5rem)] max-w-[420px] max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-0 font-sans text-[#542813] shadow-2xl [&>button]:right-4 [&>button]:top-3 [&>button]:z-20 [&>button]:h-9 [&>button]:w-9 [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:shadow-none [&>button]:hover:bg-primary/90"
         data-testid="auth-sheet"
       >
-        <DialogHeader className="footer-wood-bg shrink-0 px-5 py-5 pr-16 text-left sm:px-7 sm:py-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white p-1">
-              <FreshStockXchangeLogo className="h-full w-full scale-[1.12]" />
-            </span>
-            <div>
-              <p className="font-display text-lg font-bold leading-tight text-white sm:text-xl">Fresh Stock Xchange</p>
-              <p className="mt-1 text-xs font-medium text-white/85">Fresh seafood, packed with care</p>
-            </div>
-          </div>
-          <div className="mt-5">
-            <DialogTitle className="font-display text-2xl font-bold leading-tight text-white sm:text-3xl">
-              Welcome!
-            </DialogTitle>
-            <DialogDescription className="mt-1 text-sm font-medium text-white/85">
-              Sign in to order fresh seafood and meat.
-            </DialogDescription>
-          </div>
+        <DialogHeader className="flex min-h-[64px] shrink-0 flex-row items-center border-b border-slate-100 bg-white px-5 py-3 pr-16 text-left sm:px-7">
+          <DialogTitle className="font-display text-lg font-bold leading-tight text-[#1B324D] sm:text-xl">
+            Fresh Stock Xchange
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Sign in using a one-time code sent to your WhatsApp number.
+          </DialogDescription>
         </DialogHeader>
 
         {showSuccess && (
@@ -250,8 +238,8 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
           </div>
         )}
 
-        <div className="flex flex-1 flex-col px-4 py-4 sm:px-7 sm:py-6">
-          <div className="rounded-2xl border border-[#ead7c3] bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-1 flex-col justify-center px-4 py-4 sm:px-5 sm:py-5">
+          <div className="w-full rounded-2xl border border-[#ead7c3] bg-white p-5 shadow-sm sm:p-6">
           {!otpSent ? (
             <>
               <div className="mb-5 flex flex-col items-center text-center">
