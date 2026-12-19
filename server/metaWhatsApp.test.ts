@@ -11,7 +11,7 @@ test("sends the OTP using the approved copy-code authentication template", async
     phoneNumberId: "123456789",
     recipientPhone: "919876543210",
     otp: "123456",
-    templateName: "fsx_otp_website",
+    templateName: "otp_website",
     languageCode: "en_US",
     fetcher: async (input, init) => {
       requestUrl = String(input);
@@ -30,7 +30,7 @@ test("sends the OTP using the approved copy-code authentication template", async
     to: "919876543210",
     type: "template",
     template: {
-      name: "fsx_otp_website",
+      name: "otp_website",
       language: { code: "en_US" },
       components: [
         { type: "body", parameters: [{ type: "text", text: "123456" }] },
@@ -52,7 +52,7 @@ test("returns a provider failure status without exposing its response body", asy
     phoneNumberId: "123456789",
     recipientPhone: "919876543210",
     otp: "123456",
-    templateName: "fsx_otp_website",
+    templateName: "otp_website",
     languageCode: "en_US",
     fetcher: async () => new Response(JSON.stringify({
       error: { message: "sensitive provider error body", code: 100, error_subcode: 33 },

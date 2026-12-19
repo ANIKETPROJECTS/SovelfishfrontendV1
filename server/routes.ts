@@ -5085,7 +5085,7 @@ export async function registerRoutes(
         phoneNumberId,
         recipientPhone: `91${normalised}`,
         otp,
-        templateName: process.env.META_WHATSAPP_OTP_TEMPLATE?.trim() || "fsx_otp_website",
+        templateName: process.env.META_WHATSAPP_OTP_TEMPLATE?.trim() || "otp_website",
         languageCode: process.env.META_WHATSAPP_OTP_LANGUAGE?.trim() || "en_US",
         apiVersion: process.env.META_GRAPH_API_VERSION?.trim() || "v26.0",
       });
