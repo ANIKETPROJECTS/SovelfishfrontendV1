@@ -4,6 +4,7 @@ export type AddOnProduct = {
   description: string | null;
   price: number;
   weight: string | null;
+  unit?: string | null;
   imageUrl: string | null;
   compatibleCategories: string[];
   standalonePurchaseAllowed: false;

@@ -30,9 +30,11 @@ test("checkout validation sends IDs and quantities and saves only canonical add-
         productId: "fish-1",
         addOns: [{
           addOnProductId: "curry-1",
+          isAddOn: true,
           name: "Curry Mix",
           price: 45,
           quantity: 2,
+          unit: "100 g",
           weight: "100 g",
           description: "Fresh curry mix",
           imageUrl: "/curry.png",
@@ -50,7 +52,12 @@ test("checkout validation sends IDs and quantities and saves only canonical add-
       name: "Pomfret",
       quantity: 3,
       price: 1200,
-      addOns: [{ addOnProductId: "curry-1", quantity: 2 }],
+      addOns: [{
+        addOnProductId: "curry-1",
+        quantity: 2,
+        name: "Client-supplied name",
+        price: 1,
+      }],
     }, {
       productId: "other-1",
       name: "Chicken",
@@ -74,13 +81,191 @@ test("checkout validation sends IDs and quantities and saves only canonical add-
     });
     assert.deepEqual(items[0].addOns?.[0], {
       addOnProductId: "curry-1",
+      isAddOn: true,
       name: "Curry Mix",
       price: 45,
       quantity: 2,
+      unit: "100 g",
       weight: "100 g",
       description: "Fresh curry mix",
       imageUrl: "/curry.png",
     });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("multiple add-ons stay with their own product variants and preserve cutting choices", async () => {
+  const originalFetch = globalThis.fetch;
+  let requestBody: any;
+  const products = [
+    {
+      productId: "rawas-1",
+      name: "Rawas",
+      price: 1190,
+      quantity: 1,
+      unit: "kg",
+      bulkOptionId: "1.19kg",
+      weightKgPerUnit: 1.19,
+      cuttingMethods: ["Fillet"],
+      addOns: [
+        { addOnProductId: "prawn-mix", quantity: 2, price: 1, name: "Forged" },
+        { addOnProductId: "fish-mix", quantity: 1 },
+      ],
+    },
+    {
+      productId: "rawas-1",
+      name: "Rawas",
+      price: 600,
+      quantity: 1,
+      unit: "kg",
+      bulkOptionId: "500g",
+      weightKgPerUnit: 0.5,
+      cuttingMethods: ["Cleaned and slices"],
+      addOns: [{ addOnProductId: "fish-mix", quantity: 3 }],
+    },
+    {
+      productId: "prawns-1",
+      name: "Tiger Prawns",
+      price: 750,
+      quantity: 1,
+      unit: "500 g",
+      cuttingMethods: ["Deveined"],
+      addOns: [{ addOnProductId: "prawn-mix", quantity: 1 }],
+    },
+  ];
+  globalThis.fetch = async (_input, init) => {
+    requestBody = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({
+      items: [
+        {
+          productId: "rawas-1",
+          addOns: [
+            {
+              addOnProductId: "prawn-mix",
+              isAddOn: true,
+              name: "Prawns Curry Mix",
+              price: 225,
+              quantity: 2,
+              unit: "250g pack",
+              weight: "250g pack",
+              imageUrl: "",
+            },
+            {
+              addOnProductId: "fish-mix",
+              isAddOn: true,
+              name: "Fish Curry Mix",
+              price: 225,
+              quantity: 1,
+              unit: "250g pack",
+              weight: "250g pack",
+              imageUrl: "",
+            },
+          ],
+        },
+        {
+          productId: "rawas-1",
+          addOns: [{
+            addOnProductId: "fish-mix",
+            isAddOn: true,
+            name: "Fish Curry Mix",
+            price: 225,
+            quantity: 3,
+            unit: "250g pack",
+            weight: "250g pack",
+            imageUrl: "",
+          }],
+        },
+        {
+          productId: "prawns-1",
+          addOns: [{
+            addOnProductId: "prawn-mix",
+            isAddOn: true,
+            name: "Prawns Curry Mix",
+            price: 225,
+            quantity: 1,
+            unit: "250g pack",
+            weight: "250g pack",
+            imageUrl: "",
+          }],
+        },
+      ],
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
+  try {
+    const validated = await validateAddOnSelections("hub-1", products);
+    assert.deepEqual(requestBody.items.map((item: any) => item.addOns), [
+      [
+        { addOnProductId: "prawn-mix", quantity: 2 },
+        { addOnProductId: "fish-mix", quantity: 1 },
+      ],
+      [{ addOnProductId: "fish-mix", quantity: 3 }],
+      [{ addOnProductId: "prawn-mix", quantity: 1 }],
+    ]);
+    assert.deepEqual(validated.map((item) => ({
+      bulkOptionId: item.bulkOptionId,
+      weightKgPerUnit: item.weightKgPerUnit,
+      cuttingMethods: item.cuttingMethods,
+      addOns: item.addOns?.map(({ addOnProductId, name, price, quantity, isAddOn, unit }) => ({
+        addOnProductId,
+        name,
+        price,
+        quantity,
+        isAddOn,
+        unit,
+      })),
+    })), [
+      {
+        bulkOptionId: "1.19kg",
+        weightKgPerUnit: 1.19,
+        cuttingMethods: ["Fillet"],
+        addOns: [
+          {
+            addOnProductId: "prawn-mix",
+            name: "Prawns Curry Mix",
+            price: 225,
+            quantity: 2,
+            isAddOn: true,
+            unit: "250g pack",
+          },
+          {
+            addOnProductId: "fish-mix",
+            name: "Fish Curry Mix",
+            price: 225,
+            quantity: 1,
+            isAddOn: true,
+            unit: "250g pack",
+          },
+        ],
+      },
+      {
+        bulkOptionId: "500g",
+        weightKgPerUnit: 0.5,
+        cuttingMethods: ["Cleaned and slices"],
+        addOns: [{
+          addOnProductId: "fish-mix",
+          name: "Fish Curry Mix",
+          price: 225,
+          quantity: 3,
+          isAddOn: true,
+          unit: "250g pack",
+        }],
+      },
+      {
+        bulkOptionId: undefined,
+        weightKgPerUnit: undefined,
+        cuttingMethods: ["Deveined"],
+        addOns: [{
+          addOnProductId: "prawn-mix",
+          name: "Prawns Curry Mix",
+          price: 225,
+          quantity: 1,
+          isAddOn: true,
+          unit: "250g pack",
+        }],
+      },
+    ]);
   } finally {
     globalThis.fetch = originalFetch;
   }

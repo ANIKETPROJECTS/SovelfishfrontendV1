@@ -45,6 +45,22 @@ test("includes each add-on's independent quantity in the subtotal", () => {
   ]), 890);
 });
 
+test("checkout payable amount includes add-ons before delivery, discount, and wallet", () => {
+  const items = priceItemsForCityArea([{
+    productId: "rawas",
+    price: 1190,
+    quantity: 1,
+    addOns: [{ price: 225, quantity: 1 }],
+  }], findCityAreaOption(options, "Ghansoli")!);
+  const subtotal = sumPricedItems(items);
+  const total = subtotal + 50 + getCityAreaDeliveryCharge(options[1]) - 100;
+  const walletUsed = 1000;
+
+  assert.equal(subtotal, 1415);
+  assert.equal(total, 1465);
+  assert.equal(Math.round((total - walletUsed) * 100), 46500);
+});
+
 test("rejects invalid prices instead of silently applying a zero charge", () => {
   assert.throws(() => priceItemsForCityArea([
     { productId: "p1", price: null, quantity: 1 },

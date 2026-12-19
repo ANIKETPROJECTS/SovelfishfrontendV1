@@ -1,9 +1,11 @@
 export type OrderAddOnSnapshot = {
   addOnProductId: string;
+  isAddOn: true;
   name: string;
   price: number;
   quantity: number;
   weight?: string;
+  unit?: string;
   description?: string;
   imageUrl?: string;
 };
@@ -30,9 +32,15 @@ export function toOrderAddOnSnapshots(value: unknown): OrderAddOnSnapshot[] | un
 
     return {
       addOnProductId,
+      isAddOn: true,
       name,
       price,
       quantity,
+      ...(typeof raw.unit === "string"
+        ? { unit: raw.unit }
+        : typeof raw.weight === "string"
+          ? { unit: raw.weight }
+          : {}),
       ...(typeof raw.weight === "string" ? { weight: raw.weight } : {}),
       ...(typeof raw.description === "string" ? { description: raw.description } : {}),
       ...(typeof raw.imageUrl === "string" ? { imageUrl: raw.imageUrl } : {}),

@@ -54,10 +54,28 @@ test("checkout accepts add-on IDs and quantities without trusting browser prices
     ...minimumOrder,
     items: [{
       ...minimumOrder.items[0],
-      addOns: [{ addOnProductId: "curry-mix-1", quantity: 2 }],
+      addOns: [{
+        addOnProductId: "curry-mix-1",
+        isAddOn: true,
+        name: "Ready-to-Cook Fish Curry Mix",
+        price: 225,
+        quantity: 2,
+        unit: "250g pack",
+        weight: "250g pack",
+        imageUrl: "",
+      }],
     }],
   });
   assert.deepEqual(parsed.items[0].addOns, [
-    { addOnProductId: "curry-mix-1", quantity: 2 },
+    {
+      addOnProductId: "curry-mix-1",
+      isAddOn: true,
+      name: "Ready-to-Cook Fish Curry Mix",
+      price: 225,
+      quantity: 2,
+      unit: "250g pack",
+      weight: "250g pack",
+      imageUrl: "",
+    },
   ]);
 });

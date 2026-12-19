@@ -227,8 +227,10 @@ function getStockCheckItems(items: CartItem[]): StockCheckItem[] {
 function toCartAddOn(product: AddOnProduct): Omit<CartAddOn, "quantity"> {
   return {
     addOnProductId: String(product.id),
+    isAddOn: true,
     name: product.name,
     price: Number(product.price),
+    unit: product.unit ?? product.weight ?? null,
     weight: product.weight ?? null,
     description: product.description ?? null,
     imageUrl: product.imageUrl ?? null,
@@ -355,6 +357,7 @@ export function CartDrawer() {
         if (
           selected.name !== latest.name ||
           selected.price !== latest.price ||
+          selected.unit !== latest.unit ||
           selected.weight !== latest.weight ||
           selected.description !== latest.description ||
           selected.imageUrl !== latest.imageUrl

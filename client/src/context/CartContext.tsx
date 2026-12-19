@@ -30,7 +30,9 @@ export interface CartAddOn {
   name: string;
   price: number;
   quantity: number;
+  isAddOn?: true;
   weight?: string | null;
+  unit?: string | null;
   description?: string | null;
   imageUrl?: string | null;
 }

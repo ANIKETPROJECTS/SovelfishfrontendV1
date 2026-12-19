@@ -128,9 +128,15 @@ function canonicalAddOn(
 
   return {
     addOnProductId,
+    isAddOn: true,
     name,
     price,
     quantity,
+    ...(typeof raw?.unit === "string"
+      ? { unit: raw.unit }
+      : typeof raw?.weight === "string"
+        ? { unit: raw.weight }
+        : {}),
     ...(typeof raw?.weight === "string" ? { weight: raw.weight } : {}),
     ...(typeof raw?.description === "string" ? { description: raw.description } : {}),
     ...(typeof raw?.imageUrl === "string" ? { imageUrl: raw.imageUrl } : {}),

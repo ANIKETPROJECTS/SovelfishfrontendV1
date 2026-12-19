@@ -253,10 +253,12 @@ export type OrderItem = {
   offerCuttingOption?: OfferBulkCuttingOption | null;
   addOns?: Array<{
     addOnProductId: string;
+    isAddOn?: boolean;
     quantity: number;
     name?: string;
     price?: number;
     weight?: string | null;
+    unit?: string | null;
     description?: string | null;
     imageUrl?: string | null;
   }>;
@@ -549,10 +551,12 @@ export const insertOrderRequestSchema = z.object({
     }).nullable().optional(),
     addOns: z.array(z.object({
       addOnProductId: z.string().min(1),
+      isAddOn: z.boolean().optional(),
       quantity: z.number().int().min(1),
       name: z.string().min(1).optional(),
       price: z.number().finite().min(0).optional(),
       weight: z.string().nullable().optional(),
+      unit: z.string().nullable().optional(),
       description: z.string().nullable().optional(),
       imageUrl: z.string().nullable().optional(),
     })).optional(),
