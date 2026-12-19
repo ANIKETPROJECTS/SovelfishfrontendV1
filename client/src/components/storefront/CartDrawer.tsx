@@ -2347,13 +2347,7 @@ export function CartDrawer() {
                                   </div>
                                 ))}
                               </div>
-                              <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#c7d8e8] bg-[#edf4fa] px-2.5 py-2 text-[11px] leading-snug text-[#1B324D]">
-                                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                <p>
-                                  <span className="font-bold">Important:</span>{" "}
-                                  Extras stay linked to this item and are charged separately.
-                                </p>
-                              </div>
+                              <p className="mt-2 text-[10px] text-slate-500">Extras stay with this item and are counted separately.</p>
                             </div>
                           )}
                         </div>

@@ -122,6 +122,13 @@ export function ProductAddOnSelector({
         <p className="px-4 py-3 text-sm text-slate-600">No extras are available for this catch right now.</p>
       ) : (
         <div className="space-y-2 p-3">
+          <div className="flex items-start gap-2 rounded-lg border border-[#c7d8e8] bg-[#edf4fa] px-2.5 py-2 text-[11px] leading-snug text-[#1B324D]">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <p>
+              <span className="font-bold">Important:</span>{" "}
+              Extras stay with this item and are counted separately.
+            </p>
+          </div>
           {products.map((item) => {
             const selectedQuantity = quantities[String(item.id)] ?? 0;
             const unitLabel = item.weight || item.unit;
