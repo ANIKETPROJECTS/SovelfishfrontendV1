@@ -52,6 +52,8 @@ import {
   isPreorderDateAvailableForAll,
 } from "@shared/preorderAvailability";
 import { addDaysToDateKey, getIndiaDateKey } from "@shared/nextDayDelivery";
+import { ProductAddOnSelector, useProductAddOns } from "@/components/storefront/ProductAddOnSelector";
+import type { AddOnProduct } from "@/hooks/use-add-on-products";
 
 import weighScaleIcon from "@assets/weight-scale_1774801344716.png";
 import piecesIcon from "@assets/cutlery_1774801395283.png";
@@ -190,7 +192,7 @@ export default function ProductDetail() {
     isLoading: isBulkOffersLoading,
     isError: isBulkOffersError,
   } = useBulkOffers(Boolean(requestedOfferId));
-  const { addToCart, updateQuantity, updatePreorderDeliveryDate, appliedCoupon, setAppliedCoupon, items: cartItems, computeMaxQty } = useCart();
+  const { addToCart, updateQuantity, updateAddOnQuantity, updatePreorderDeliveryDate, appliedCoupon, setAppliedCoupon, items: cartItems, computeMaxQty } = useCart();
   const { customer, openLoginModal } = useCustomer();
   const [qty, setQty] = useState(1);
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
@@ -446,6 +448,25 @@ export default function ProductDetail() {
     : null;
   const cartItem = cartItems.find(i => String(i.id) === cartLineId);
   const currentCartQty = cartItem?.quantity ?? 0;
+  const addOnMainProduct = {
+    id: product?.id ?? "",
+    originalId: product?.id,
+    category: product?.category,
+    isPreorderCheckout: isPreorderProduct,
+  };
+  const addOnQuery = useProductAddOns(addOnMainProduct);
+  const [selectedAddOnQuantities, setSelectedAddOnQuantities] = useState<Record<string, number>>({});
+  const existingAddOnsKey = (cartItem?.addOns ?? [])
+    .map((addOn) => `${addOn.addOnProductId}:${addOn.quantity}`)
+    .sort()
+    .join("|");
+  useEffect(() => {
+    setSelectedAddOnQuantities(
+      Object.fromEntries(
+        (cartItem?.addOns ?? []).map((addOn) => [addOn.addOnProductId, addOn.quantity]),
+      ),
+    );
+  }, [cartLineId, existingAddOnsKey]);
   const stockCandidate = cartItem ?? (offerCartProduct
     ? { ...offerCartProduct, quantity: 0, ...(isPreorderProduct ? { isPreorderCheckout: true } : {}) } as any
     : null);
@@ -455,6 +476,7 @@ export default function ProductDetail() {
   // Reset local qty when navigating to a different product
   useEffect(() => {
     setQty(1);
+    setSelectedAddOnQuantities({});
     setSelectedVariantIndex(0);
     setSelectedCuttingMethods([]);
     setSelectedOfferCuttingOptionId(null);
@@ -1061,9 +1083,35 @@ export default function ProductDetail() {
               </p>
             )}
 
+            {addOnQuery.isEligible && (
+              <ProductAddOnSelector
+                products={addOnQuery.products}
+                isReady={addOnQuery.isReady}
+                isLoading={addOnQuery.isLoading}
+                error={addOnQuery.error}
+                onRetry={() => { void addOnQuery.retry(); }}
+                quantities={selectedAddOnQuantities}
+                onQuantityChange={(addOnId, quantity) => {
+                  setSelectedAddOnQuantities((current) => {
+                    const next = { ...current };
+                    if (quantity > 0) next[addOnId] = quantity;
+                    else delete next[addOnId];
+                    return next;
+                  });
+                }}
+              />
+            )}
+
             {/* Qty + Add to Cart */}
             {(() => {
               const isInCart = currentCartQty > 0;
+              const selectedAddOnTotal = addOnQuery.products.reduce(
+                (sum, addOn) =>
+                  sum + Number(addOn.price) * (selectedAddOnQuantities[String(addOn.id)] ?? 0),
+                0,
+              );
+              const lineTotal =
+                displayPrice * (isInCart ? currentCartQty : qty) + selectedAddOnTotal;
               // When in cart, the displayed qty IS the cart qty (real-time synced).
               // When not in cart, use local qty state.
               const displayQty = isInCart ? currentCartQty : qty;
@@ -1130,11 +1178,49 @@ export default function ProductDetail() {
                          }
                          updatePreorderDeliveryDate(selectedPreorderDateKey);
                        }
-                      if (!isInCart) {
+                       const selectedAddOns = addOnQuery.products
+                         .filter((addOn) => selectedAddOnQuantities[String(addOn.id)] > 0)
+                         .map((addOn) => ({
+                           addOn,
+                           quantity: selectedAddOnQuantities[String(addOn.id)],
+                         }));
+                       const toCartAddOn = (addOn: AddOnProduct) => ({
+                         addOnProductId: String(addOn.id),
+                         isAddOn: true as const,
+                         name: addOn.name,
+                         price: Number(addOn.price),
+                         unit: addOn.unit ?? addOn.weight ?? null,
+                         weight: addOn.weight ?? null,
+                         description: addOn.description ?? null,
+                         imageUrl: addOn.imageUrl ?? null,
+                       });
+                        if (isInCart && addOnQuery.isEligible) {
+                         if (!addOnQuery.isReady || addOnQuery.isError || addOnQuery.isLoading) return;
+                         (cartItem?.addOns ?? []).forEach((addOn) => {
+                           updateAddOnQuantity(cartItem!.id, {
+                             addOnProductId: addOn.addOnProductId,
+                             isAddOn: true,
+                             name: addOn.name,
+                             price: addOn.price,
+                             unit: addOn.unit ?? null,
+                             weight: addOn.weight ?? null,
+                             description: addOn.description ?? null,
+                             imageUrl: addOn.imageUrl ?? null,
+                           }, 0);
+                         });
+                         selectedAddOns.forEach(({ addOn, quantity }) => {
+                           updateAddOnQuantity(cartItem!.id, toCartAddOn(addOn), quantity);
+                         });
+                         toast({ title: "Extras updated", description: "Your choices are saved with this item." });
+                        } else if (!isInCart) {
                          addToCart(
                             {
                               ...offerCartProduct!,
                              selectedCuttingMethods,
+                              addOns: selectedAddOns.map(({ addOn, quantity }) => ({
+                                ...toCartAddOn(addOn),
+                                quantity,
+                              })),
                              isPreorderCheckout:
                                 isPreorderProduct,
                               preorderDeliveryDate: isPreorderProduct ? selectedPreorderDateKey : null,
@@ -1146,18 +1232,23 @@ export default function ProductDetail() {
                     }}
                     disabled={
                       isUnavailable ||
-                      totalMax <= 0 ||
+                      (!isInCart && totalMax <= 0) ||
                       (!isInCart && !cuttingMethodSelected) ||
+                      (!isInCart && addOnQuery.isEligible && addOnQuery.isLoading) ||
+                      (isInCart && !addOnQuery.isEligible) ||
                       (offerEntry?.isFree && !hasPaidOfferItemInCart) ||
+                      (isInCart && (!addOnQuery.isReady || addOnQuery.isError || addOnQuery.isLoading)) ||
                       (isPreorderProduct && (!selectedPreorderDateKey || !isPreorderDateEligible(selectedPreorderDateKey)))
                     }
                     className="h-auto min-h-12 w-full min-w-0 flex-1 whitespace-normal rounded-full bg-white px-4 py-2.5 text-center text-base font-bold leading-tight text-[#7B3A14] shadow-md transition hover:bg-[#fff1df] sm:text-lg"
                   >
                     {isUnavailable
                       ? "Out of Stock"
-                      : isInCart
-                       ? `In Cart — ₹${formatStorePrice(displayPrice * currentCartQty)}`
-                       : `Add ${qty} to Cart — ₹${formatStorePrice(displayPrice * qty)}`}
+                       : isInCart
+                        ? addOnQuery.isEligible
+                          ? `Save Extras — ₹${formatStorePrice(lineTotal)}`
+                          : `In Cart — ₹${formatStorePrice(displayPrice * currentCartQty)}`
+                       : `Add ${qty} to Cart — ₹${formatStorePrice(lineTotal)}`}
                   </Button>
                 </div>
               );

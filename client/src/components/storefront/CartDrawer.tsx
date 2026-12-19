@@ -32,12 +32,7 @@ import iconShippingHomeImg from "@assets/home_1776927604826.png";
 import notesIconImg from "@/assets/notes.png";
 import giftCardIconImg from "@/assets/gift-card.png";
 import tagIconImg from "@/assets/tag.png";
-import { useCart, type CartAddOn, type CartItem } from "@/context/CartContext";
-import type { AddOnProduct, AddOnProductsResponse } from "@/hooks/use-add-on-products";
-import {
-  isAddOnCompatible,
-  isAddOnLookupCandidate,
-} from "@/lib/addOnCompatibility";
+import { useCart, type CartItem } from "@/context/CartContext";
 import { useCreateOrder } from "@/hooks/use-orders";
 import { useProducts } from "@/hooks/use-products";
 import { useCustomer } from "@/context/CustomerContext";
@@ -224,19 +219,6 @@ function getStockCheckItems(items: CartItem[]): StockCheckItem[] {
   }));
 }
 
-function toCartAddOn(product: AddOnProduct): Omit<CartAddOn, "quantity"> {
-  return {
-    addOnProductId: String(product.id),
-    isAddOn: true,
-    name: product.name,
-    price: Number(product.price),
-    unit: product.unit ?? product.weight ?? null,
-    weight: product.weight ?? null,
-    description: product.description ?? null,
-    imageUrl: product.imageUrl ?? null,
-  };
-}
-
 function getCartStockIssueRows(
   items: CartItem[],
   result: StockCheckResult,
@@ -297,7 +279,7 @@ function areStockWarningsEqual(
 }
 
 export function CartDrawer() {
-  const { isCartOpen, setIsCartOpen, items, updateQuantity, updateInstruction, updateCuttingMethods, updateAddOnQuantity, updatePreorderDeliveryDate, nextDayDeliverySelected, setNextDayDeliverySelected, removeFromCart, totalPrice, clearCart, appliedCoupon, setAppliedCoupon, discountAmount, computeMaxQty } = useCart();
+  const { isCartOpen, setIsCartOpen, items, updateQuantity, updateInstruction, updateCuttingMethods, updatePreorderDeliveryDate, nextDayDeliverySelected, setNextDayDeliverySelected, removeFromCart, totalPrice, clearCart, appliedCoupon, setAppliedCoupon, discountAmount, computeMaxQty } = useCart();
   const { mutate: createOrder, isPending } = useCreateOrder();
   const { customer, isLoading: isCustomerLoading } = useCustomer();
   const isGuestCheckout = TEMPORARY_GUEST_CHECKOUT_ENABLED && !customer;
@@ -314,60 +296,6 @@ export function CartDrawer() {
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const { data: liveProducts = [] } = useProducts();
-  const addOnMainProductIds = useMemo(
-    () => [...new Set(
-      items
-        .filter(isAddOnLookupCandidate)
-        .map((item) => item.originalId ?? String(item.id))
-        .filter((id) => /^[a-f\d]{24}$/i.test(id)),
-    )].sort(),
-    [items],
-  );
-  const addOnProductsQuery = useQuery<AddOnProductsResponse>({
-    queryKey: ["/api/checkout/add-on-products", selectedSubHub?.id, addOnMainProductIds],
-    enabled: Boolean(isHubReady && selectedSubHub?.id && addOnMainProductIds.length > 0),
-    staleTime: 30_000,
-    queryFn: async () => {
-      const params = new URLSearchParams({
-        subHubId: String(selectedSubHub?.id),
-        mainProductIds: addOnMainProductIds.join(","),
-      });
-      const response = await fetch(`/api/checkout/add-on-products?${params.toString()}`, {
-        credentials: "include",
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(result.message || "Add-ons could not be loaded.");
-      }
-      return result as AddOnProductsResponse;
-    },
-  });
-  const addOnProducts = addOnProductsQuery.data?.addOnProducts ?? [];
-
-  useEffect(() => {
-    if (!addOnProductsQuery.data) return;
-    const productById = new Map(
-      addOnProducts.map((product) => [String(product.id), product]),
-    );
-    for (const item of items) {
-      for (const selected of item.addOns ?? []) {
-        const product = productById.get(selected.addOnProductId);
-        if (!product) continue;
-        const latest = toCartAddOn(product);
-        if (
-          selected.name !== latest.name ||
-          selected.price !== latest.price ||
-          selected.unit !== latest.unit ||
-          selected.weight !== latest.weight ||
-          selected.description !== latest.description ||
-          selected.imageUrl !== latest.imageUrl
-        ) {
-          updateAddOnQuantity(item.id, latest, selected.quantity);
-        }
-      }
-    }
-  }, [addOnProductsQuery.data, addOnProducts, items, updateAddOnQuantity]);
-
   const [isSuccess, setIsSuccess] = useState(false);
   const [orderNote, setOrderNote] = useState("");
   const [orderVoiceNoteId, setOrderVoiceNoteId] = useState<string | null>(null);
@@ -2208,15 +2136,6 @@ export function CartDrawer() {
                       </div>
                     )}
 
-                    {addOnMainProductIds.length > 0 &&
-                      (addOnProductsQuery.isLoading || addOnProductsQuery.isError) && (
-                        <p className="mx-4 rounded-xl border border-[#ead9c8] bg-white px-3 py-2 text-xs text-[#80634e]" role="status">
-                          {addOnProductsQuery.isError
-                            ? "Curry-mix availability could not be checked right now."
-                            : "Checking compatible curry mixes…"}
-                        </p>
-                      )}
-
                      <div className="px-4 pt-4 space-y-3">
                       {items.map(item => (
                         <div key={item.id} className="overflow-hidden rounded-2xl border border-[#e6c7a9] bg-white shadow-[0_3px_10px_rgba(82,39,15,.07)]" data-testid={`cart-item-${item.id}`}>
@@ -2390,105 +2309,45 @@ export function CartDrawer() {
                               </button>
                             </div>
                           </div>
-                          {(addOnProducts.some((product) => isAddOnCompatible(product, item)) ||
-                            (item.addOns?.length ?? 0) > 0) && (
-                            <div className="border-t border-[#f0dfcf] bg-[#fffaf5] px-3 py-3">
-                              <p className="mb-2 text-xs font-bold text-[#1B324D]">
-                                Add a curry mix
+                          {(item.addOns ?? []).length > 0 && (
+                            <div className="border-t border-[#e4eaf1] bg-[#f7f9fc] px-3 py-3">
+                              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B324D]">
+                                Chosen extras
                               </p>
                               <div className="space-y-2">
-                                {addOnProducts
-                                  .filter((product) => isAddOnCompatible(product, item))
-                                  .map((product) => {
-                                    const selection = item.addOns?.find(
-                                      (addOn) => addOn.addOnProductId === String(product.id),
-                                    );
-                                    const snapshot = toCartAddOn(product);
-                                    return (
-                                      <div
-                                        key={`${item.id}:${product.id}`}
-                                        className="flex items-center justify-between gap-3 rounded-xl border border-[#ead9c8] bg-white px-3 py-2"
-                                        data-testid={`cart-addon-${item.id}-${product.id}`}
-                                      >
-                                        <div className="min-w-0">
-                                          <p className="truncate text-xs font-semibold text-[#542813]">
-                                            {product.name}
-                                            {product.weight ? ` · ${product.weight}` : ""}
-                                          </p>
-                                          {product.description && (
-                                            <p className="mt-0.5 line-clamp-2 text-[11px] text-[#80634e]">
-                                              {product.description}
-                                            </p>
-                                          )}
-                                          <p className="mt-1 text-xs font-bold text-[#a84d12]">
-                                            ₹{formatStorePrice(product.price)}
-                                          </p>
-                                        </div>
-                                        {selection ? (
-                                          <div className="flex shrink-0 items-center gap-1 rounded-full border border-[#e6c7a9] bg-[#fff8f0] px-1">
-                                            <button
-                                              type="button"
-                                              aria-label={`Remove one ${product.name}`}
-                                              className="flex h-7 w-7 items-center justify-center rounded-full text-[#7b3a14] hover:bg-white"
-                                              onClick={() => updateAddOnQuantity(item.id, snapshot, selection.quantity - 1)}
-                                            >
-                                              <Minus className="h-3 w-3" />
-                                            </button>
-                                            <span className="w-4 text-center text-xs font-bold text-[#542813]">
-                                              {selection.quantity}
-                                            </span>
-                                            <button
-                                              type="button"
-                                              aria-label={`Add one ${product.name}`}
-                                              disabled={selection.quantity >= 99}
-                                              className="flex h-7 w-7 items-center justify-center rounded-full text-[#7b3a14] hover:bg-white disabled:opacity-40"
-                                              onClick={() => updateAddOnQuantity(item.id, snapshot, selection.quantity + 1)}
-                                            >
-                                              <Plus className="h-3 w-3" />
-                                            </button>
-                                          </div>
-                                        ) : (
-                                          <button
-                                            type="button"
-                                            className="shrink-0 rounded-full border border-[#1B324D] px-3 py-1.5 text-xs font-semibold text-[#1B324D] hover:bg-[#1B324D] hover:text-white"
-                                            onClick={() => updateAddOnQuantity(item.id, snapshot, 1)}
-                                            data-testid={`button-add-addon-${item.id}-${product.id}`}
-                                          >
-                                            Add
-                                          </button>
-                                        )}
-                                      </div>
-                                    );
-                                  })}
-                                {(addOnProductsQuery.isSuccess || addOnProductsQuery.isError) &&
-                                  (item.addOns ?? [])
-                                    .filter((selected) =>
-                                      !addOnProducts.some((product) =>
-                                        String(product.id) === selected.addOnProductId &&
-                                        isAddOnCompatible(product, item),
-                                      ),
-                                    )
-                                    .map((selected) => {
-                                      const { quantity: _quantity, ...snapshot } = selected;
-                                      return (
-                                        <div
-                                          key={`${item.id}:unavailable:${selected.addOnProductId}`}
-                                          className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2"
-                                        >
-                                          <p className="min-w-0 truncate text-xs text-[#80634e]">
-                                            {selected.name} is unavailable for this item.
-                                          </p>
-                                          <button
-                                            type="button"
-                                            className="shrink-0 text-xs font-semibold text-[#1B324D] underline"
-                                            onClick={() => updateAddOnQuantity(item.id, snapshot, 0)}
-                                          >
-                                            Remove
-                                          </button>
-                                        </div>
-                                      );
-                                    })}
+                                {(item.addOns ?? []).map((addOn) => (
+                                  <div
+                                    key={`${item.id}:${addOn.addOnProductId}`}
+                                    className="flex items-center gap-2.5"
+                                    data-testid={`cart-addon-${item.id}-${addOn.addOnProductId}`}
+                                  >
+                                    <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white">
+                                      {addOn.imageUrl ? (
+                                        <img
+                                          src={resolveProductImageUrl(addOn.imageUrl) ?? undefined}
+                                          alt=""
+                                          className="h-full w-full object-cover"
+                                        />
+                                      ) : (
+                                        <div className="grid h-full w-full place-items-center text-[9px] font-bold uppercase text-slate-400">Extra</div>
+                                      )}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="truncate text-xs font-semibold text-[#1B324D]">
+                                        {addOn.name}{addOn.weight || addOn.unit ? ` · ${addOn.weight || addOn.unit}` : ""}
+                                        {" × "}{addOn.quantity}
+                                      </p>
+                                      {addOn.description && (
+                                        <p className="line-clamp-1 text-[11px] text-slate-500">{addOn.description}</p>
+                                      )}
+                                    </div>
+                                    <span className="shrink-0 text-xs font-semibold text-[#1B324D]">
+                                      ₹{formatStorePrice(addOn.price * addOn.quantity)}
+                                    </span>
+                                  </div>
+                                ))}
                               </div>
+                              <p className="mt-2 text-[10px] text-slate-500">Extras stay with this item and are counted separately.</p>
                             </div>
                           )}
                         </div>

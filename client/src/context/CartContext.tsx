@@ -476,6 +476,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             return {
               ...item,
               quantity: item.quantity + acceptedQuantity,
+              ...(cartProduct.addOns?.length ? { addOns: cartProduct.addOns } : {}),
               isPreorderCheckout: isPreorderProduct,
               preorderDeliveryDate: selectedPreorderDate ?? item.preorderDeliveryDate ?? null,
             };
