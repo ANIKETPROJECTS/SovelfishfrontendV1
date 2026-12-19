@@ -34,6 +34,10 @@ import giftCardIconImg from "@/assets/gift-card.png";
 import tagIconImg from "@/assets/tag.png";
 import { useCart, type CartAddOn, type CartItem } from "@/context/CartContext";
 import type { AddOnProduct, AddOnProductsResponse } from "@/hooks/use-add-on-products";
+import {
+  isAddOnCompatible,
+  isAddOnLookupCandidate,
+} from "@/lib/addOnCompatibility";
 import { useCreateOrder } from "@/hooks/use-orders";
 import { useProducts } from "@/hooks/use-products";
 import { useCustomer } from "@/context/CustomerContext";
@@ -220,27 +224,6 @@ function getStockCheckItems(items: CartItem[]): StockCheckItem[] {
   }));
 }
 
-function isAddOnEligibleCartItem(item: CartItem): boolean {
-  return !item.isPreviewOnly &&
-    !item.isCombo &&
-    !item.isPreorderCheckout &&
-    /fish|prawn|seafood/i.test(String(item.category ?? ""));
-}
-
-function isAddOnCompatible(product: AddOnProduct, item: CartItem): boolean {
-  const category = String(item.category ?? "").trim().toLocaleLowerCase("en-IN");
-  return product.standalonePurchaseAllowed === false &&
-    Array.isArray(product.compatibleCategories) &&
-    product.compatibleCategories.some((compatibleCategory) => {
-      const normalized = String(compatibleCategory).trim().toLocaleLowerCase("en-IN");
-      return normalized && (
-        normalized === category ||
-        normalized.includes(category) ||
-        category.includes(normalized)
-      );
-    });
-}
-
 function toCartAddOn(product: AddOnProduct): Omit<CartAddOn, "quantity"> {
   return {
     addOnProductId: String(product.id),
@@ -332,7 +315,7 @@ export function CartDrawer() {
   const addOnMainProductIds = useMemo(
     () => [...new Set(
       items
-        .filter(isAddOnEligibleCartItem)
+        .filter(isAddOnLookupCandidate)
         .map((item) => item.originalId ?? String(item.id))
         .filter((id) => /^[a-f\d]{24}$/i.test(id)),
     )].sort(),
@@ -2222,6 +2205,15 @@ export function CartDrawer() {
                       </div>
                     )}
 
+                    {addOnMainProductIds.length > 0 &&
+                      (addOnProductsQuery.isLoading || addOnProductsQuery.isError) && (
+                        <p className="mx-4 rounded-xl border border-[#ead9c8] bg-white px-3 py-2 text-xs text-[#80634e]" role="status">
+                          {addOnProductsQuery.isError
+                            ? "Curry-mix availability could not be checked right now."
+                            : "Checking compatible curry mixes…"}
+                        </p>
+                      )}
+
                      <div className="px-4 pt-4 space-y-3">
                       {items.map(item => (
                         <div key={item.id} className="overflow-hidden rounded-2xl border border-[#e6c7a9] bg-white shadow-[0_3px_10px_rgba(82,39,15,.07)]" data-testid={`cart-item-${item.id}`}>
@@ -2395,38 +2387,12 @@ export function CartDrawer() {
                               </button>
                             </div>
                           </div>
-                          {isAddOnEligibleCartItem(item) && (
+                          {(addOnProducts.some((product) => isAddOnCompatible(product, item)) ||
+                            (item.addOns?.length ?? 0) > 0) && (
                             <div className="border-t border-[#f0dfcf] bg-[#fffaf5] px-3 py-3">
                               <p className="mb-2 text-xs font-bold text-[#1B324D]">
                                 Add a curry mix
                               </p>
-                              {!selectedSubHub?.id && (
-                                <p className="text-xs text-[#80634e]" role="status">
-                                  Choose a delivery location to see available add-ons.
-                                </p>
-                              )}
-                              {selectedSubHub?.id && !isHubReady && (
-                                <p className="text-xs text-[#80634e]" role="status">
-                                  Preparing available add-ons…
-                                </p>
-                              )}
-                              {addOnProductsQuery.isLoading && (
-                                <p className="text-xs text-[#80634e]" role="status">
-                                  Loading add-ons…
-                                </p>
-                              )}
-                              {addOnProductsQuery.isError && (
-                                <p className="text-xs text-[#80634e]" role="status">
-                                  Add-ons are temporarily unavailable.
-                                </p>
-                              )}
-                              {addOnProductsQuery.isSuccess &&
-                                !addOnProductsQuery.isError &&
-                                addOnProducts.filter((product) => isAddOnCompatible(product, item)).length === 0 && (
-                                  <p className="text-xs text-[#80634e]">
-                                    No add-ons are available for this item.
-                                  </p>
-                                )}
                               <div className="space-y-2">
                                 {addOnProducts
                                   .filter((product) => isAddOnCompatible(product, item))
