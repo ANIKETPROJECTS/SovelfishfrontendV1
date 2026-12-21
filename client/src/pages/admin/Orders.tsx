@@ -4,6 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card } from "@/components/ui/card";
 import { format } from "date-fns";
 import { useState } from "react";
+import { PaymentCountdown } from "@/components/PaymentCountdown";
 
 function getIndiaDateKey(value: unknown): string | null {
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -133,7 +134,12 @@ export default function Orders() {
                     <div className="text-xs text-muted-foreground">{order.phone}</div>
                     {order.orderId && <div className="text-xs font-mono text-primary mt-0.5">{order.orderId}</div>}
                     {paymentPending && (
-                      <div className="text-xs font-medium text-amber-700 mt-1">Awaiting UPI payment</div>
+                      <div className="mt-1 space-y-0.5 text-xs font-medium text-amber-700">
+                        <div>Awaiting online payment</div>
+                        {order.pendingPaymentExpiresAt && (
+                          <PaymentCountdown expiresAt={order.pendingPaymentExpiresAt} />
+                        )}
+                      </div>
                     )}
                     {paymentFailed && (
                       <div className="text-xs font-medium text-red-700 mt-1">Payment failed</div>

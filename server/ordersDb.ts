@@ -160,6 +160,7 @@ const pendingCheckoutSchema = new mongoose.Schema(
   {
     razorpayOrderId: { type: String, required: true, unique: true, index: true },
     clientAttemptId: { type: String, default: null },
+    payloadHash: { type: String, default: null },
     cancelTokenHash: { type: String, default: null },
     orderPayload: { type: mongoose.Schema.Types.Mixed, required: true },
     amountPaise: { type: Number, default: null },
@@ -183,6 +184,14 @@ const pendingCheckoutSchema = new mongoose.Schema(
   { versionKey: false }
 );
 pendingCheckoutSchema.index({ finalizationStatus: 1, lastAttemptAt: 1 });
+pendingCheckoutSchema.index(
+  { clientAttemptId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { clientAttemptId: { $type: "string" } },
+    name: "uniq_pending_checkout_client_attempt",
+  },
+);
 pendingCheckoutSchema.index({
   autoRecoveryEligible: 1,
   finalizationStatus: 1,
@@ -203,6 +212,7 @@ const phonePePendingCheckoutSchema = new mongoose.Schema(
   {
     phonepeOrderId: { type: String, required: true, unique: true, index: true },
     clientAttemptId: { type: String, default: null },
+    payloadHash: { type: String, default: null },
     providerOrderId: { type: String, default: null },
     redirectUrl: { type: String, default: null },
     orderPayload: { type: mongoose.Schema.Types.Mixed, required: true },
@@ -222,6 +232,14 @@ const phonePePendingCheckoutSchema = new mongoose.Schema(
 );
 phonePePendingCheckoutSchema.index({ status: 1, createdAt: 1 });
 phonePePendingCheckoutSchema.index({ finalizationStatus: 1, finalizationLockAt: 1 });
+phonePePendingCheckoutSchema.index(
+  { clientAttemptId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { clientAttemptId: { $type: "string" } },
+    name: "uniq_phonepe_pending_client_attempt",
+  },
+);
 
 export function getPhonePePendingCheckoutModel() {
   if (!ordersConnection) {

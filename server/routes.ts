@@ -76,19 +76,20 @@ import {
 import {
   buildFailedRazorpayPaymentState,
   buildSuccessfulRazorpayPaymentState,
-  isRazorpayBackgroundGraceExpired,
   isFtwStorefrontOrder,
   isRazorpayHeartbeatStale,
   isRazorpayOrderPaymentComplete,
-  isRazorpayPaymentInProgress,
   isSuccessfulRazorpayStatus,
-  shouldDeferRazorpayFailure,
   shouldValidatePrePaymentGuards,
 } from "./razorpayPayment";
 import {
   canCompletePendingPayment,
+  createPaymentAttemptFingerprint,
   createFailedPaymentCleanupAt,
   createPendingPaymentExpiry,
+  evaluatePaymentAttemptReuse,
+  isDefinitiveProviderFailure,
+  isValidClientAttemptId,
 } from "./paymentLifecycle";
 
 declare module "express-session" {
@@ -101,7 +102,6 @@ const OTP_TTL_MS = 5 * 60 * 1000;
 const RAZORPAY_HEARTBEAT_STALE_MS = 2 * 60 * 1000;
 const RAZORPAY_HEARTBEAT_RECHECK_MS = 30 * 1000;
 const RAZORPAY_HEARTBEAT_WATCHDOG_INTERVAL_MS = 15 * 1000;
-const RAZORPAY_BACKGROUND_GRACE_MS = 15 * 60 * 1000;
 
 function hashRazorpayCancelToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -1760,8 +1760,12 @@ export async function registerRoutes(
     if (!razorpay) return res.status(503).json({ message: "Payment service not configured" });
     try {
       const { amount, orderPayload: rawOrderPayload } = req.body;
+      const clientAttemptId = req.body?.clientAttemptId;
       if (!amount || typeof amount !== "number" || amount <= 0) {
         return res.status(400).json({ message: "Invalid amount" });
+      }
+      if (!isValidClientAttemptId(clientAttemptId)) {
+        return res.status(400).json({ message: "A valid payment attempt ID is required." });
       }
       if (!rawOrderPayload || typeof rawOrderPayload !== "object" || Array.isArray(rawOrderPayload)) {
         return res.status(400).json({ message: "An order payload is required to start payment." });
@@ -1940,20 +1944,92 @@ export async function registerRoutes(
           return res.status(400).json({ message: "Could not validate the selected delivery slot." });
         }
       }
-      const order = await razorpay.orders.create({
-        amount: Math.round(amount * 100),
-        currency: "INR",
-        receipt: `ft_${Date.now()}`,
-      });
+      const payloadHash = createPaymentAttemptFingerprint(expectedAmountPaise, orderPayload);
+      const PendingCheckout = getPendingCheckoutModel();
+      const existingAttempt = await PendingCheckout.findOne({ clientAttemptId }).lean() as any;
+      if (existingAttempt) {
+        const existingOrderId = String(existingAttempt.razorpayOrderId ?? "");
+        const providerOrderReady = Boolean(existingOrderId && !existingOrderId.startsWith("RZP_INIT_"));
+        const existingOrder = providerOrderReady
+          ? await getOrderModel().findOne({ razorpayOrderId: existingOrderId }).lean() as any
+          : null;
+        const reuseDecision = evaluatePaymentAttemptReuse({
+          storedPayloadHash: existingAttempt.payloadHash,
+          requestedPayloadHash: payloadHash,
+          providerOrderReady,
+          finalizationStatus: existingAttempt.finalizationStatus,
+          order: existingOrder,
+        });
+        if (reuseDecision === "payload_mismatch") {
+          return res.status(409).json({ code: "CHECKOUT_CHANGED", message: "The cart changed during payment. Start a new checkout." });
+        }
+        if (reuseDecision === "still_preparing") {
+          return res.status(409).json({ message: "This payment attempt is still being prepared. Please retry shortly." });
+        }
+        if (reuseDecision === "terminal") {
+          return res.status(409).json({ code: "PAYMENT_ATTEMPT_TERMINAL", message: "This payment attempt has ended. Start a new checkout." });
+        }
+        const cancelToken = randomBytes(32).toString("hex");
+        const attemptRefresh = await PendingCheckout.updateOne(
+          { _id: existingAttempt._id, finalizationStatus: { $in: ["pending", "retryable"] } },
+          { $set: { cancelTokenHash: hashRazorpayCancelToken(cancelToken), lastHeartbeatAt: new Date() } },
+        );
+        if (!attemptRefresh.matchedCount) {
+          return res.status(409).json({
+            code: "PAYMENT_ATTEMPT_TERMINAL",
+            message: "This payment attempt has ended. Start a new checkout.",
+          });
+        }
+        return res.json({
+          order_id: existingOrderId,
+          amount: existingAttempt.amountPaise,
+          currency: existingAttempt.currency ?? "INR",
+          cancel_token: cancelToken,
+          deliveryDate: existingAttempt.orderPayload?.deliveryDate,
+          pendingPaymentExpiresAt: existingOrder.pendingPaymentExpiresAt,
+        });
+      }
+
       const cancelToken = randomBytes(32).toString("hex");
+      let reservation: any;
+      try {
+        reservation = await PendingCheckout.create({
+          razorpayOrderId: `RZP_INIT_${clientAttemptId}`,
+          clientAttemptId,
+          payloadHash,
+          orderPayload,
+          amountPaise: expectedAmountPaise,
+          currency: "INR",
+          finalizationStatus: "initiating",
+          autoRecoveryEligible: false,
+          cancelTokenHash: hashRazorpayCancelToken(cancelToken),
+          createdAt: new Date(),
+          pendingPaymentExpiresAt: null,
+        });
+      } catch (reservationError: any) {
+        if (reservationError?.code === 11000) {
+          return res.status(409).json({ message: "This payment attempt is already being prepared. Please retry shortly." });
+        }
+        throw reservationError;
+      }
+      let order: any;
+      try {
+        order = await razorpay.orders.create({
+          amount: Math.round(amount * 100),
+          currency: "INR",
+          receipt: `ft_${Date.now()}`,
+        });
+      } catch (providerCreateError) {
+        await PendingCheckout.deleteOne({ _id: reservation._id }).catch(() => undefined);
+        throw providerCreateError;
+      }
 
       // Payment must not be presented to the shopper unless the server has a
       // durable recovery payload and a provisional Order document for
       // webhook/reconciliation finalization.
       try {
-        const PendingCheckout = getPendingCheckoutModel();
-        await PendingCheckout.findOneAndUpdate(
-          { razorpayOrderId: order.id },
+        const storedCheckout = await PendingCheckout.findOneAndUpdate(
+          { _id: reservation._id, finalizationStatus: "initiating" },
           {
             $set: {
               razorpayOrderId: order.id,
@@ -1972,11 +2048,12 @@ export async function registerRoutes(
               heartbeatWatchdogCheckedAt: null,
               heartbeatWatchdogFailedAt: null,
             },
-            $setOnInsert: { createdAt: new Date() },
           },
-          { upsert: true, new: true },
+          { new: true },
         );
+        if (!storedCheckout) throw new Error("Could not persist the Razorpay order reservation.");
       } catch (storeErr) {
+        await PendingCheckout.deleteOne({ _id: reservation._id }).catch(() => undefined);
         console.error("[Razorpay] Failed to store pending checkout; payment order withheld:", storeErr);
         return res.status(503).json({
           message: "Could not safely prepare this payment. Please try again.",
@@ -2024,6 +2101,18 @@ export async function registerRoutes(
             .status(provisionalResponse.status === 409 ? 409 : 503)
             .json(details?.message ? details : { message: "Could not safely prepare this payment. Please try again." });
         }
+        const provisionalOrder = await provisionalResponse.json() as any;
+        const pendingPaymentExpiresAt = new Date(provisionalOrder.pendingPaymentExpiresAt);
+        if (!Number.isFinite(pendingPaymentExpiresAt.getTime())) {
+          throw new Error("Pending order did not return its server-generated expiry.");
+        }
+        const expiryUpdate = await PendingCheckout.updateOne(
+          { _id: reservation._id, razorpayOrderId: order.id },
+          { $set: { pendingPaymentExpiresAt } },
+        );
+        if (!expiryUpdate.matchedCount) {
+          throw new Error("Could not persist the Razorpay payment expiry.");
+        }
       } catch (provisionalOrderErr) {
         await Promise.allSettled([
           getPendingCheckoutModel().deleteOne({ razorpayOrderId: order.id }),
@@ -2041,6 +2130,9 @@ export async function registerRoutes(
         currency: order.currency,
         cancel_token: cancelToken,
         deliveryDate: orderPayload.deliveryDate,
+        pendingPaymentExpiresAt: (
+          await getPendingCheckoutModel().findOne({ razorpayOrderId: order.id }).select("pendingPaymentExpiresAt").lean() as any
+        )?.pendingPaymentExpiresAt ?? null,
       });
     } catch (err: any) {
       console.error("[Razorpay] create-order error:", err);
@@ -2104,6 +2196,10 @@ export async function registerRoutes(
     }
 
     try {
+      const clientAttemptId = req.body?.clientAttemptId;
+      if (!isValidClientAttemptId(clientAttemptId)) {
+        return res.status(400).json({ message: "A valid payment attempt ID is required." });
+      }
       const parsedOrder = api.orders.create.input.safeParse(req.body?.orderPayload);
       if (!parsedOrder.success) {
         return res.status(400).json({ message: "The checkout details are incomplete. Please review your order." });
@@ -2360,6 +2456,34 @@ export async function registerRoutes(
         deliveryCharge,
         total: checkoutTotal,
       };
+      const payloadHash = createPaymentAttemptFingerprint(expectedAmountPaise, normalizedOrderPayload);
+      const PendingPhonePe = getPhonePePendingCheckoutModel();
+      const existingAttempt = await PendingPhonePe.findOne({ clientAttemptId }).lean() as any;
+      if (existingAttempt) {
+        const existingOrder = await getOrderModel().findOne({ phonepeOrderId: existingAttempt.phonepeOrderId }).lean() as any;
+        const reuseDecision = evaluatePaymentAttemptReuse({
+          storedPayloadHash: existingAttempt.payloadHash,
+          requestedPayloadHash: payloadHash,
+          providerOrderReady: Boolean(existingAttempt.redirectUrl),
+          finalizationStatus: existingAttempt.finalizationStatus,
+          order: existingOrder,
+        });
+        if (reuseDecision === "payload_mismatch") {
+          return res.status(409).json({ code: "CHECKOUT_CHANGED", message: "The cart changed during payment. Start a new checkout." });
+        }
+        if (reuseDecision === "still_preparing") {
+          return res.status(409).json({ message: "This payment attempt is still being prepared. Please retry shortly." });
+        }
+        if (reuseDecision === "terminal") {
+          return res.status(409).json({ code: "PAYMENT_ATTEMPT_TERMINAL", message: "This payment attempt has ended. Start a new checkout." });
+        }
+        return res.json({
+          phonepeOrderId: existingAttempt.phonepeOrderId,
+          redirectUrl: existingAttempt.redirectUrl,
+          deliveryDate: existingAttempt.orderPayload?.deliveryDate,
+          pendingPaymentExpiresAt: existingOrder.pendingPaymentExpiresAt,
+        });
+      }
       const requestOrigin = String(req.get("origin") ?? `${req.protocol}://${req.get("host") ?? ""}`);
       let returnUrl: URL;
       try {
@@ -2377,17 +2501,26 @@ export async function registerRoutes(
 
       const phonepeOrderId = `FSX_${Date.now()}_${randomBytes(8).toString("hex")}`;
       returnUrl.searchParams.set("phonepeOrderId", phonepeOrderId);
-      const PendingPhonePe = getPhonePePendingCheckoutModel();
-      await PendingPhonePe.create({
-        phonepeOrderId,
-        orderPayload: normalizedOrderPayload,
-        amountPaise: expectedAmountPaise,
-        currency: "INR",
-        status: "initiating",
-        finalizationStatus: "pending",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      returnUrl.searchParams.set("clientAttemptId", clientAttemptId);
+      try {
+        await PendingPhonePe.create({
+          phonepeOrderId,
+          clientAttemptId,
+          payloadHash,
+          orderPayload: normalizedOrderPayload,
+          amountPaise: expectedAmountPaise,
+          currency: "INR",
+          status: "initiating",
+          finalizationStatus: "pending",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+      } catch (reservationError: any) {
+        if (reservationError?.code === 11000) {
+          return res.status(409).json({ message: "This payment attempt is already being prepared. Please retry shortly." });
+        }
+        throw reservationError;
+      }
 
       try {
         const checkout = await client.createPayment({
@@ -2409,26 +2542,68 @@ export async function registerRoutes(
             },
           },
         );
+        const walletPayments = (normalizedOrderPayload.payments ?? [])
+          .filter((payment: any) => payment?.mode === "wallet");
+        const provisionalOrderPayload = {
+          ...normalizedOrderPayload,
+          phonepeOrderId,
+          paymentStatus: "pending",
+          paymentMode: "upi",
+          paidAmount: 0,
+          dueAmount: Math.max(0, checkoutTotal - walletAmount),
+          payments: [
+            ...walletPayments,
+            { mode: "upi", amount: expectedAmountPaise / 100, reference: "" },
+          ],
+        };
+        const port = process.env.PORT || "5000";
+        const provisionalResponse = await fetch(`http://127.0.0.1:${port}/api/orders`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-FreshStockXchange-Payment-Finalizer": "1",
+            "X-FreshStockXchange-Pending-PhonePe": "1",
+          },
+          body: JSON.stringify(provisionalOrderPayload),
+        });
+        if (!provisionalResponse.ok) {
+          const details = await provisionalResponse.json().catch(() => ({})) as any;
+          await PendingPhonePe.deleteOne({ phonepeOrderId });
+          console.error("[PhonePe] Could not create provisional order:", details?.message ?? provisionalResponse.status);
+          return res.status(provisionalResponse.status === 409 ? 409 : 503).json(
+            details?.message ? details : { message: "Could not safely prepare this payment. Please try again." },
+          );
+        }
+        const provisionalOrder = await provisionalResponse.json() as any;
+        const pendingPaymentExpiresAt = new Date(provisionalOrder.pendingPaymentExpiresAt);
+        if (!Number.isFinite(pendingPaymentExpiresAt.getTime())) {
+          throw new Error("Pending order did not return its server-generated expiry.");
+        }
+        const expiryUpdate = await PendingPhonePe.updateOne(
+          { phonepeOrderId },
+          { $set: { pendingPaymentExpiresAt } },
+        );
+        if (!expiryUpdate.matchedCount) {
+          throw new Error("Could not persist the PhonePe payment expiry.");
+        }
         return res.json({
           phonepeOrderId,
           redirectUrl: checkout.redirectUrl,
           deliveryDate: orderPayload.deliveryDate,
+          pendingPaymentExpiresAt,
         });
       } catch (paymentCreateError: any) {
-        await PendingPhonePe.updateOne(
-          { phonepeOrderId },
-          {
-            $set: {
-              status: "initiating",
-              lastError: "PhonePe checkout initialization did not complete.",
-              updatedAt: new Date(),
-            },
-          },
-        );
+        await Promise.allSettled([
+          PendingPhonePe.deleteOne({ phonepeOrderId }),
+          getOrderModel().deleteOne({ phonepeOrderId, paymentStatus: "pending" }),
+        ]);
         console.error("[PhonePe] Checkout initialization failed.");
         return res.status(503).json({ message: "Could not open PhonePe checkout. Please try again." });
       }
     } catch (error: any) {
+      if (error?.code === 11000) {
+        return res.status(409).json({ message: "This payment attempt is already being prepared. Please retry shortly." });
+      }
       console.error("[PhonePe] Could not prepare checkout:", error?.message ?? "unknown error");
       return res.status(503).json({
         message: error?.statusCode === 400 || error?.statusCode === 409
@@ -2461,6 +2636,19 @@ export async function registerRoutes(
       );
       return { paid: true, order: existingOrder };
     }
+    if (pending.finalizationStatus === "failed" || existingOrder?.paymentStatus === "failed") {
+      return { paid: false, state: "FAILED" };
+    }
+    if (
+      pending.finalizationStatus === "expired" ||
+      !canCompletePendingPayment(existingOrder)
+    ) {
+      await PendingPhonePe.updateOne(
+        { phonepeOrderId, finalizationStatus: { $in: ["pending", "retryable", "processing"] } },
+        { $set: { status: "expired", finalizationStatus: "expired", updatedAt: new Date() } },
+      );
+      return { paid: false, state: "EXPIRED" };
+    }
 
     let status: any;
     let payment: any;
@@ -2486,9 +2674,48 @@ export async function registerRoutes(
     }
     const providerState = String(status.state ?? "PENDING").toUpperCase();
     if (!payment) {
-      if (["FAILED", "EXPIRED", "CANCELLED", "DECLINED"].includes(providerState)) {
+      if (isDefinitiveProviderFailure(providerState)) {
+        const now = new Date();
+        const existingOrder = await OrderModel.findOne({ phonepeOrderId }).select("payments").lean() as any;
+        const walletPayments = (existingOrder?.payments ?? [])
+          .filter((entry: any) => entry?.mode === "wallet");
+        const failedOrder = await OrderModel.findOneAndUpdate(
+          {
+            phonepeOrderId,
+            paymentStatus: "pending",
+            pendingPaymentExpiresAt: { $gt: now },
+          },
+          {
+            $set: {
+              paymentStatus: "failed",
+              paymentMode: "upi",
+              upiVariant: "PHONEPE",
+              payments: [
+                ...walletPayments,
+                {
+                  mode: "upi",
+                  amount: Number(pending.amountPaise ?? 0) / 100,
+                  reference: "",
+                  status: "failed",
+                },
+              ],
+              upiTransactionId: null,
+              failedPaymentCleanupAt: createFailedPaymentCleanupAt(now),
+              updatedAt: now,
+            },
+            $unset: { pendingPaymentExpiresAt: 1 },
+          },
+          { new: true },
+        );
+        if (!failedOrder) {
+          await PendingPhonePe.updateOne(
+            { phonepeOrderId, finalizationStatus: { $in: ["pending", "retryable", "processing"] } },
+            { $set: { status: "expired", finalizationStatus: "expired", updatedAt: now } },
+          );
+          return { paid: false, state: "EXPIRED" };
+        }
         await PendingPhonePe.updateOne(
-          { phonepeOrderId },
+          { phonepeOrderId, finalizationStatus: { $in: ["pending", "retryable", "processing"] } },
           {
             $set: {
               status: "failed",
@@ -2507,6 +2734,7 @@ export async function registerRoutes(
     const claimed = await PendingPhonePe.findOneAndUpdate(
       {
         phonepeOrderId,
+        pendingPaymentExpiresAt: { $gt: now },
         finalizationStatus: { $in: ["pending", "retryable", "processing"] },
         $or: [
           { finalizationStatus: { $ne: "processing" } },
@@ -2530,6 +2758,13 @@ export async function registerRoutes(
       const finalized = await OrderModel.findOne({ phonepeOrderId }).lean() as any;
       if (finalized && ["paid", "completed"].includes(String(finalized.paymentStatus))) {
         return { paid: true, order: finalized };
+      }
+      if (!canCompletePendingPayment(finalized)) {
+        await PendingPhonePe.updateOne(
+          { phonepeOrderId, finalizationStatus: { $in: ["pending", "retryable", "processing"] } },
+          { $set: { status: "expired", finalizationStatus: "expired", updatedAt: new Date() } },
+        );
+        return { paid: false, state: "EXPIRED" };
       }
       throw Object.assign(new Error("PhonePe order finalization is already running. Retry shortly."), { statusCode: 503 });
     }
@@ -2673,6 +2908,7 @@ export async function registerRoutes(
       const pendingCheckouts = await getPhonePePendingCheckoutModel().find({
         status: { $in: ["initiating", "pending", "completed"] },
         finalizationStatus: { $in: ["pending", "retryable", "processing"] },
+        pendingPaymentExpiresAt: { $gt: new Date() },
         createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
       }).sort({ createdAt: 1 }).limit(20).lean() as any[];
       for (const pending of pendingCheckouts) {
@@ -2765,8 +3001,8 @@ export async function registerRoutes(
       }
       if (isRazorpayOrderPaymentComplete(savedOrder.paymentStatus)) return savedOrder;
 
-      if (!["pending", "failed", "unpaid", "partial"].includes(String(savedOrder.paymentStatus))) {
-        throw Object.assign(new Error("The order payment status needs manual review."), { statusCode: 503 });
+      if (!canCompletePendingPayment(savedOrder)) {
+        throw Object.assign(new Error("This payment order has expired or is no longer pending."), { statusCode: 409 });
       }
 
       // A verified capture must never be acknowledged while the provisional
@@ -2784,7 +3020,8 @@ export async function registerRoutes(
         {
           _id: savedOrder._id,
           razorpayOrderId,
-          paymentStatus: savedOrder.paymentStatus,
+          paymentStatus: "pending",
+          pendingPaymentExpiresAt: { $gt: new Date() },
         },
         {
           $set: {
@@ -2847,6 +3084,22 @@ export async function registerRoutes(
       if (!isFtwStorefrontOrder(orderToRepair)) {
         throw Object.assign(new Error("This payment is linked to a non-storefront order and needs manual review."), { statusCode: 409 });
       }
+      if (isRazorpayOrderPaymentComplete(orderToRepair.paymentStatus)) {
+        return markFinalized(orderToRepair);
+      }
+      if (!canCompletePendingPayment(orderToRepair)) {
+        await PendingCheckout.updateOne(
+          { razorpayOrderId, finalizationStatus: { $in: ["pending", "retryable", "processing"] } },
+          {
+            $set: {
+              finalizationStatus: orderToRepair.paymentStatus === "failed" ? "failed" : "expired",
+              lastFinalizationError: "Payment arrived after the order was no longer payable.",
+              finalizationLockAt: null,
+            },
+          },
+        );
+        throw Object.assign(new Error("This payment order has expired or is no longer pending."), { statusCode: 409 });
+      }
       if (!orderToRepair.orderId) {
         const generatedOrderId = await generateOrderId();
         const assigned = await OrderModel.findOneAndUpdate(
@@ -2862,7 +3115,7 @@ export async function registerRoutes(
           throw Object.assign(new Error("The storefront order number is still being assigned."), { statusCode: 503 });
         }
       }
-      if (["pending", "failed"].includes(String(orderToRepair.paymentStatus))) {
+      if (orderToRepair.paymentStatus === "pending") {
         const orderPayload = buildVerifiedOrderPayload(pending.orderPayload);
         let createResponse = await postOrder(orderPayload, false);
         if (createResponse.status === 409) {
@@ -2891,7 +3144,11 @@ export async function registerRoutes(
         existingPayments: orderToRepair.payments,
       });
       const repaired = await OrderModel.findByIdAndUpdate(
-        orderToRepair._id,
+        {
+          _id: orderToRepair._id,
+          paymentStatus: "pending",
+          pendingPaymentExpiresAt: { $gt: new Date() },
+        },
         {
           $set: { ...paymentState, razorpayOrderId, updatedAt: new Date() },
           $unset: { pendingPaymentExpiresAt: 1 },
@@ -2903,88 +3160,21 @@ export async function registerRoutes(
 
     const existing = await findExistingOrder();
     if (existing) return repairExistingOrder(existing);
-    // Historical records without an explicit eligibility marker may already
-    // have a manual replacement order. Repair existing FTW orders above, but
-    // never create a new order automatically for those records.
-    if (
-      pending.autoRecoveryEligible !== true ||
-      !["pending", "retryable", "processing", "finalized"].includes(pending.finalizationStatus)
-    ) {
-      throw Object.assign(new Error("This older checkout requires manual review."), { statusCode: 409 });
-    }
-    if (pending.finalizationStatus === "finalized") {
-      throw Object.assign(new Error("Finalization is marked complete but its order cannot be found."), { statusCode: 503 });
-    }
-
-    const now = new Date();
-    const staleLockBefore = new Date(now.getTime() - 2 * 60 * 1000);
-    const claimed = await PendingCheckout.findOneAndUpdate(
-      {
-        razorpayOrderId,
-        finalizationStatus: { $in: ["pending", "retryable", "processing"] },
-        $or: [
-          { finalizationStatus: { $ne: "processing" } },
-          { finalizationLockAt: { $lte: staleLockBefore } },
-          { finalizationLockAt: null },
-        ],
-      },
-      {
-        $set: {
-          finalizationStatus: "processing",
-          finalizationLockAt: now,
-          lastAttemptAt: now,
-          lastFinalizationError: null,
-        },
-        $inc: { finalizationAttempts: 1 },
-      },
-      { new: true },
-    ).lean();
-
-    if (!claimed) {
-      for (let attempt = 0; attempt < 12; attempt += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 250));
-        const concurrentOrder = await findExistingOrder();
-        if (concurrentOrder) return repairExistingOrder(concurrentOrder);
-      }
-      throw Object.assign(new Error("Payment finalization is already in progress; retry shortly."), { statusCode: 503 });
-    }
-
-    try {
-      const orderPayload = buildVerifiedOrderPayload(pending.orderPayload);
-      let createResponse = await postOrder(orderPayload, false);
-      if (createResponse.status === 409) {
-        const conflict = await createResponse.json().catch(() => ({})) as any;
-        if (conflict.code === "STOCK_UNAVAILABLE") {
-          createResponse = await postOrder(orderPayload, true);
-        } else {
-          throw Object.assign(new Error("Order finalization was rejected."), { statusCode: 503 });
-        }
-      }
-      if (!createResponse.ok) {
-        throw Object.assign(new Error(`Order finalization endpoint returned ${createResponse.status}.`), { statusCode: 503 });
-      }
-
-      const created = await createResponse.json() as any;
-      const savedOrder = await ensureCapturedPaymentPersisted();
-      const finalizedOrderId = savedOrder.orderId ?? created.orderId;
-      if (!finalizedOrderId) {
-        throw Object.assign(new Error("The storefront order number has not been saved yet."), { statusCode: 503 });
-      }
-      return markFinalized({ ...savedOrder, orderId: finalizedOrderId });
-    } catch (error) {
+    const pendingExpiry = pending.pendingPaymentExpiresAt
+      ? new Date(pending.pendingPaymentExpiresAt).getTime()
+      : Number.NaN;
+    if (!Number.isFinite(pendingExpiry) || Date.now() >= pendingExpiry) {
       await PendingCheckout.updateOne(
-        { razorpayOrderId, finalizationStatus: "processing" },
-        {
-          $set: {
-            finalizationStatus: "retryable",
-            finalizationLockAt: null,
-            lastAttemptAt: new Date(),
-            lastFinalizationError: "Order creation did not complete.",
-          },
-        },
+        { razorpayOrderId, finalizationStatus: { $in: ["pending", "retryable", "processing"] } },
+        { $set: { finalizationStatus: "expired", lastFinalizationError: "Payment window expired." } },
       );
-      throw error;
+      throw Object.assign(new Error("This payment order has expired."), { statusCode: 409 });
     }
+    throw Object.assign(
+      new Error("The pending storefront order is missing and cannot be recreated."),
+      { statusCode: 409 },
+    );
+
   };
 
   app.post("/api/razorpay/finalize-order", async (req, res) => {
@@ -3009,14 +3199,24 @@ export async function registerRoutes(
   const markPendingRazorpayOrderFailed = async (
     razorpayOrderId: string,
     failedPayment?: any,
-  ): Promise<{ result: "failed" | "completed" | "processing"; order?: any }> => {
+  ): Promise<{ result: "failed" | "completed" | "processing" | "expired"; order?: any }> => {
     const OrderModel = getOrderModel();
     const existingOrder = await OrderModel.findOne({ razorpayOrderId }).lean() as any;
     if (["completed", "paid"].includes(String(existingOrder?.paymentStatus))) {
       return { result: "completed", order: existingOrder };
     }
-    if (!existingOrder || !["pending", "failed"].includes(String(existingOrder.paymentStatus))) {
+    if (existingOrder?.paymentStatus === "failed") {
+      return { result: "failed", order: existingOrder };
+    }
+    if (!existingOrder || existingOrder.paymentStatus !== "pending") {
       return { result: "processing", order: existingOrder };
+    }
+    if (!canCompletePendingPayment(existingOrder)) {
+      await getPendingCheckoutModel().updateOne(
+        { razorpayOrderId, finalizationStatus: { $in: ["pending", "retryable", "processing"] } },
+        { $set: { finalizationStatus: "expired", lastFinalizationError: "Payment window expired." } },
+      );
+      return { result: "expired", order: existingOrder };
     }
 
     const existingUpiPayment = Array.isArray(existingOrder.payments)
@@ -3036,10 +3236,15 @@ export async function registerRoutes(
     const failedOrder = await OrderModel.findOneAndUpdate(
       {
         razorpayOrderId,
-        paymentStatus: { $in: ["pending", "failed"] },
+        paymentStatus: "pending",
+        pendingPaymentExpiresAt: { $gt: now },
       },
       {
-        $set: { ...failedState, updatedAt: now },
+        $set: {
+          ...failedState,
+          failedPaymentCleanupAt: createFailedPaymentCleanupAt(now),
+          updatedAt: now,
+        },
         $unset: { pendingPaymentExpiresAt: 1 },
       },
       { new: true },
@@ -3048,7 +3253,13 @@ export async function registerRoutes(
     if (failedOrder) {
       await getPendingCheckoutModel().updateOne(
         { razorpayOrderId },
-        { $set: { heartbeatWatchdogCheckedAt: now, heartbeatWatchdogFailedAt: now } },
+        {
+          $set: {
+            heartbeatWatchdogCheckedAt: now,
+            heartbeatWatchdogFailedAt: now,
+            finalizationStatus: "failed",
+          },
+        },
       );
       return { result: "failed", order: failedOrder };
     }
@@ -3056,13 +3267,6 @@ export async function registerRoutes(
     const currentOrder = await OrderModel.findOne({ razorpayOrderId }).lean() as any;
     if (["completed", "paid"].includes(String(currentOrder?.paymentStatus))) {
       return { result: "completed", order: currentOrder };
-    }
-    if (currentOrder?.paymentStatus === "failed") {
-      await getPendingCheckoutModel().updateOne(
-        { razorpayOrderId },
-        { $set: { heartbeatWatchdogCheckedAt: now, heartbeatWatchdogFailedAt: now } },
-      );
-      return { result: "failed", order: currentOrder };
     }
     return { result: "processing", order: currentOrder };
   };
@@ -3094,20 +3298,15 @@ export async function registerRoutes(
         return res.json({ result: "completed", order: { orderId: existingOrder.orderId, total: existingOrder.total, deliveryDate: existingOrder.deliveryDate } });
       }
       if (existingOrder?.paymentStatus === "failed") {
-        const payments = await (razorpay as any).orders.fetchPayments(razorpayOrderId);
-        const captured = (payments.items ?? []).find((payment: any) => payment.status === "captured");
-        if (captured?.id) {
-          const finalized = await finalizeCapturedRazorpayPayment(razorpayOrderId, String(captured.id));
-          return res.json({ result: "completed", order: { orderId: finalized?.orderId, total: finalized?.total, deliveryDate: finalized?.deliveryDate } });
-        }
         return res.json({ result: "failed" });
       }
 
-      if (existingOrder?.pendingPaymentExpiresAt) {
-        await getOrderModel().updateOne(
-          { razorpayOrderId, paymentStatus: "pending" },
-          { $unset: { pendingPaymentExpiresAt: 1 } },
+      if (!canCompletePendingPayment(existingOrder)) {
+        await getPendingCheckoutModel().updateOne(
+          { razorpayOrderId, finalizationStatus: { $in: ["pending", "retryable", "processing"] } },
+          { $set: { finalizationStatus: "expired", lastFinalizationError: "Payment window expired." } },
         );
+        return res.json({ result: "expired" });
       }
 
       const now = new Date();
@@ -3151,7 +3350,6 @@ export async function registerRoutes(
       ? req.body.paymentId.trim()
       : "";
     const reportedFailure = req.body?.reason === "failed";
-    const explicitAbandonment = req.body?.reason === "abandoned";
     if (!razorpayOrderId || typeof cancelToken !== "string") {
       return res.status(400).json({ message: "Razorpay order and cancellation token are required." });
     }
@@ -3165,6 +3363,16 @@ export async function registerRoutes(
       const existingOrder = await getOrderModel().findOne({ razorpayOrderId }).lean() as any;
       if (["completed", "paid"].includes(String(existingOrder?.paymentStatus))) {
         return res.json({ result: "completed", order: existingOrder });
+      }
+      if (existingOrder?.paymentStatus === "failed") {
+        return res.json({ result: "failed", deleted: false });
+      }
+      if (!canCompletePendingPayment(existingOrder)) {
+        await getPendingCheckoutModel().updateOne(
+          { razorpayOrderId, finalizationStatus: { $in: ["pending", "retryable", "processing"] } },
+          { $set: { finalizationStatus: "expired", lastFinalizationError: "Payment window expired." } },
+        );
+        return res.json({ result: "expired", deleted: false });
       }
 
       const payments = await (razorpay as any).orders.fetchPayments(razorpayOrderId);
@@ -3191,23 +3399,21 @@ export async function registerRoutes(
         return res.json({ result: "completed", order: finalizedOrder });
       }
 
-      const paymentInProgress = (payments.items ?? []).some((payment: any) =>
-        isRazorpayPaymentInProgress(payment.status),
-      ) || isRazorpayPaymentInProgress(reportedPayment?.status);
-      if (shouldDeferRazorpayFailure(paymentInProgress, explicitAbandonment)) {
+      const failedPayments = (payments.items ?? [])
+        .filter((payment: any) => isDefinitiveProviderFailure(payment.status))
+        .sort((a: any, b: any) => Number(b.created_at ?? 0) - Number(a.created_at ?? 0));
+      const failedPayment =
+        isDefinitiveProviderFailure(reportedPayment?.status)
+          ? reportedPayment
+          : failedPayments[0];
+      if (!failedPayment) {
+        // A closed modal or a delayed provider response is not a definitive
+        // payment failure. Leave the order pending until its server expiry.
         return res.json({ result: "processing", deleted: false });
       }
-
-      const failedPayments = (payments.items ?? [])
-        .filter((payment: any) => payment.status === "failed")
-        .sort((a: any, b: any) => Number(a.created_at ?? 0) - Number(b.created_at ?? 0));
-      const failedPayment =
-        reportedPayment?.status === "failed"
-          ? reportedPayment
-          : failedPayments[failedPayments.length - 1];
       const failure = await markPendingRazorpayOrderFailed(
         razorpayOrderId,
-        failedPayment ?? (reportedFailure && reportedPaymentId ? { id: reportedPaymentId } : undefined),
+        failedPayment,
       );
       return res.json({ ...failure, deleted: false });
     } catch (error: any) {
@@ -3279,12 +3485,6 @@ export async function registerRoutes(
         { $and: [{ lastHeartbeatAt: null }, { createdAt: { $lte: staleBefore } }] },
       ],
     });
-    const backgroundGraceFilter = (graceExpiredBefore: Date) => ({
-      $or: [
-        { backgroundedAt: null },
-        { backgroundedAt: { $lte: graceExpiredBefore } },
-      ],
-    });
     const reconcileAbandonedCheckouts = async () => {
       if (heartbeatWatchdogRunning) return;
       heartbeatWatchdogRunning = true;
@@ -3293,15 +3493,14 @@ export async function registerRoutes(
         const now = new Date();
         const staleBefore = new Date(now.getTime() - RAZORPAY_HEARTBEAT_STALE_MS);
         const recheckBefore = new Date(now.getTime() - RAZORPAY_HEARTBEAT_RECHECK_MS);
-        const backgroundGraceBefore = new Date(now.getTime() - RAZORPAY_BACKGROUND_GRACE_MS);
         const candidates = await PendingCheckout.find({
           createdAt: { $gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) },
+          pendingPaymentExpiresAt: { $gt: now },
           autoRecoveryEligible: true,
           finalizationStatus: { $in: ["pending", "retryable"] },
           heartbeatWatchdogFailedAt: null,
           $and: [
             staleHeartbeatFilter(staleBefore),
-            backgroundGraceFilter(backgroundGraceBefore),
             {
               $or: [
                 { heartbeatWatchdogCheckedAt: null },
@@ -3316,7 +3515,6 @@ export async function registerRoutes(
             const checkedAt = new Date();
             const staleAtCheck = new Date(checkedAt.getTime() - RAZORPAY_HEARTBEAT_STALE_MS);
             const recheckAtCheck = new Date(checkedAt.getTime() - RAZORPAY_HEARTBEAT_RECHECK_MS);
-            const backgroundGraceAtCheck = new Date(checkedAt.getTime() - RAZORPAY_BACKGROUND_GRACE_MS);
             const checkout = await PendingCheckout.findOneAndUpdate(
               {
                 _id: candidate._id,
@@ -3325,7 +3523,6 @@ export async function registerRoutes(
                 heartbeatWatchdogFailedAt: null,
                 $and: [
                   staleHeartbeatFilter(staleAtCheck),
-                  backgroundGraceFilter(backgroundGraceAtCheck),
                   {
                     $or: [
                       { heartbeatWatchdogCheckedAt: null },
@@ -3359,43 +3556,17 @@ export async function registerRoutes(
               continue;
             }
 
-            // A heartbeat timeout means the checkout owner is gone. If Razorpay
-            // has not captured payment, retain the same order as failed. A later
-            // capture is still allowed to finalize it through the webhook path.
-            const latest = await PendingCheckout.findById(checkout._id)
-              .select("lastHeartbeatAt backgroundedAt createdAt heartbeatWatchdogFailedAt")
-              .lean() as any;
-            if (
-              !latest ||
-              latest.heartbeatWatchdogFailedAt ||
-              !isRazorpayBackgroundGraceExpired({
-                backgroundedAt: latest.backgroundedAt,
-                nowMs: Date.now(),
-                graceMs: RAZORPAY_BACKGROUND_GRACE_MS,
-              }) ||
-              !isRazorpayHeartbeatStale({
-                lastHeartbeatAt: latest.lastHeartbeatAt,
-                createdAt: latest.createdAt,
-                nowMs: Date.now(),
-                staleAfterMs: RAZORPAY_HEARTBEAT_STALE_MS,
-              })
-            ) {
+            const failedPayments = (payments.items ?? [])
+        .filter((payment: any) => isDefinitiveProviderFailure(payment.status))
+              .sort((a: any, b: any) => Number(b.created_at ?? 0) - Number(a.created_at ?? 0));
+            if (failedPayments.length === 0) {
+              // Absence of a capture or failure is not a definitive result.
+              // Keep the order pending until its server-generated expiry.
               continue;
             }
-
-            const failedPayments = (payments.items ?? [])
-              .filter((payment: any) => payment.status === "failed")
-              .sort((a: any, b: any) => Number(b.created_at ?? 0) - Number(a.created_at ?? 0));
             const failure = await markPendingRazorpayOrderFailed(
               String(checkout.razorpayOrderId),
               failedPayments[0],
-            );
-            if (failure.result === "completed") continue;
-
-            const failedAt = new Date();
-            await PendingCheckout.updateOne(
-              { _id: checkout._id, heartbeatWatchdogFailedAt: null },
-              { $set: { heartbeatWatchdogCheckedAt: failedAt, heartbeatWatchdogFailedAt: failedAt } },
             );
             if (failure.result === "failed") {
               console.info(
@@ -3435,6 +3606,7 @@ export async function registerRoutes(
         const staleLockBefore = new Date(now.getTime() - 2 * 60 * 1000);
         const pendingCheckouts = await PendingCheckout.find({
           createdAt: { $gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) },
+          pendingPaymentExpiresAt: { $gt: now },
           autoRecoveryEligible: true,
           finalizationStatus: { $in: ["pending", "retryable", "processing"] },
           $and: [
@@ -3812,7 +3984,7 @@ export async function registerRoutes(
         currency: string;
       } | null = null;
       let inventoryReviewRequired = isPaidWebhookRecovery;
-      if (phonepeOrderId) {
+      if (phonepeOrderId && !isPendingPhonePeCreation) {
         if (!isInternalPhonePeFinalizer || !requestUpiReference) {
           return res.status(400).json({ message: "Incomplete PhonePe payment details." });
         }
@@ -3860,10 +4032,35 @@ export async function registerRoutes(
           }
         }
       }
+      if (isPendingRazorpayCreation && input.razorpayOrderId) {
+        const existingPendingOrder = await getOrderModel()
+          .findOne({ razorpayOrderId: input.razorpayOrderId })
+          .lean() as any;
+        if (existingPendingOrder) {
+          if (!canCompletePendingPayment(existingPendingOrder)) {
+            return res.status(409).json({ message: "This Razorpay order is no longer pending." });
+          }
+          return res.status(200).json({
+            ...existingPendingOrder,
+            id: String(existingPendingOrder._id),
+            pendingPaymentExpiresAt: existingPendingOrder.pendingPaymentExpiresAt,
+          });
+        }
+      }
       let pendingExistingOrderId: string | null = null;
       if (phonepeOrderId) {
         const alreadySaved = await getOrderModel().findOne({ phonepeOrderId }).lean() as any;
         if (alreadySaved) {
+          if (isPendingPhonePeCreation) {
+            if (!canCompletePendingPayment(alreadySaved)) {
+              return res.status(409).json({ message: "This PhonePe order is no longer pending." });
+            }
+            return res.status(200).json({
+              ...alreadySaved,
+              id: String(alreadySaved._id),
+              pendingPaymentExpiresAt: alreadySaved.pendingPaymentExpiresAt,
+            });
+          }
           if (["paid", "completed"].includes(String(alreadySaved.paymentStatus))) {
             return res.status(200).json({ ...alreadySaved, id: String(alreadySaved._id) });
           }
@@ -3993,6 +4190,11 @@ export async function registerRoutes(
           console.warn(`[order:dedupe] Duplicate order-create request for razorpay reference=${upiReference} — returning existing order ${existing.orderId ?? existing._id}`);
           return res.status(200).json({ ...existing, id: String(existing._id) });
         }
+      }
+      if ((verifiedRazorpayPayment || verifiedPhonePePayment) && !pendingExistingOrderId) {
+        return res.status(409).json({
+          message: "The pending online order was not found. A payment cannot create or reopen an order.",
+        });
       }
 
       // Validate the selected slot against the requested calendar date on the
@@ -4317,8 +4519,9 @@ export async function registerRoutes(
             upiVariant: input.upiVariant ?? null,
             upiTransactionId,
           };
-      const pendingPaymentExpiresAt = isPendingOnlinePaymentCreation
-        ? createPendingPaymentExpiry(new Date())
+      const pendingPaymentCreatedAt = isPendingOnlinePaymentCreation ? new Date() : null;
+      const pendingPaymentExpiresAt = pendingPaymentCreatedAt
+        ? createPendingPaymentExpiry(pendingPaymentCreatedAt)
         : null;
 
       const orderInput: any = {
@@ -4359,6 +4562,7 @@ export async function registerRoutes(
         coupons,
         ...paymentState,
         ...(pendingPaymentExpiresAt ? { pendingPaymentExpiresAt } : {}),
+        ...(pendingPaymentCreatedAt ? { createdAt: pendingPaymentCreatedAt } : {}),
         inventoryDeducted: false,
         inventoryReviewRequired,
          orderType: input.orderType ?? null,
@@ -5380,6 +5584,70 @@ export async function registerRoutes(
       res.status(500).json({ message: "Failed to fetch customers" });
     }
   });
+
+  let paymentCleanupRunning = false;
+  const paymentCleanupTimer = setInterval(async () => {
+    if (paymentCleanupRunning) return;
+    paymentCleanupRunning = true;
+    try {
+      const OrderModel = getOrderModel();
+      const now = new Date();
+      const abandonedInitializationCutoff = new Date(now.getTime() - 2 * 60 * 1000);
+      await getPendingCheckoutModel().deleteMany({
+        razorpayOrderId: /^RZP_INIT_/,
+        finalizationStatus: "initiating",
+        createdAt: { $lte: abandonedInitializationCutoff },
+      });
+      await getPhonePePendingCheckoutModel().deleteMany({
+        status: "initiating",
+        createdAt: { $lte: abandonedInitializationCutoff },
+      });
+      const expiredOrders = await OrderModel.find({
+        source: "online",
+        paymentStatus: "pending",
+        pendingPaymentExpiresAt: { $lte: now },
+      }).select("razorpayOrderId phonepeOrderId").lean() as any[];
+      const razorpayOrderIds = expiredOrders
+        .map((order) => String(order.razorpayOrderId ?? ""))
+        .filter(Boolean);
+      const phonepeOrderIds = expiredOrders
+        .map((order) => String(order.phonepeOrderId ?? ""))
+        .filter(Boolean);
+      if (razorpayOrderIds.length) {
+        await getPendingCheckoutModel().updateMany(
+          { razorpayOrderId: { $in: razorpayOrderIds }, finalizationStatus: { $in: ["pending", "retryable", "processing"] } },
+          {
+            $set: {
+              finalizationStatus: "expired",
+              lastFinalizationError: "Payment window expired.",
+              finalizationLockAt: null,
+            },
+          },
+        );
+      }
+      if (phonepeOrderIds.length) {
+        await getPhonePePendingCheckoutModel().updateMany(
+          { phonepeOrderId: { $in: phonepeOrderIds }, finalizationStatus: { $in: ["pending", "retryable", "processing"] } },
+          { $set: { status: "expired", finalizationStatus: "expired", finalizationLockAt: null, updatedAt: now } },
+        );
+      }
+      await OrderModel.deleteMany({
+        source: "online",
+        paymentStatus: "pending",
+        pendingPaymentExpiresAt: { $lte: now },
+      });
+      await OrderModel.deleteMany({
+        source: "online",
+        paymentStatus: "failed",
+        failedPaymentCleanupAt: { $lte: now },
+      });
+    } catch (error: any) {
+      console.error("[Payment lifecycle] Pending order cleanup failed:", error?.message ?? "unknown error");
+    } finally {
+      paymentCleanupRunning = false;
+    }
+  }, 15_000);
+  paymentCleanupTimer.unref?.();
 
   return httpServer;
 }

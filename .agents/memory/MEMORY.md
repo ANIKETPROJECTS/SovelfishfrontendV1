@@ -5,7 +5,7 @@
 - [Customer order soft-delete visibility](customer-order-soft-delete.md) — Hide isDeleted:true only from customer My Orders; keep admin deleted-order and restore flows unchanged.
 - [.replit userenv secrets exposure](dotreplit-secrets-check.md) — check .replit's [userenv.shared] for committed plaintext credentials during import setup; migrate to Secrets/env vars and rewrite via verifyAndReplaceDotReplit.
 - [Delivery charge checkout race](delivery-charge-race.md) — checkout must gate submit on `isHubReady`; async pincode-config fetch can otherwise let a ₹0 charge slip through.
-- [Razorpay payment recovery](razorpay-webhook.md) — Only captured payments complete orders; never acknowledge finalization until Mongo shows completed/paid.
+- [Online payment lifecycle](razorpay-webhook.md) — verified payment must arrive before the server expiry; failed, expired, and deleted orders are terminal.
 - [TypeScript check heap limit](typescript-check-heap.md) — repository-wide tsc can exhaust Node memory here; use the production build as compile verification.
 - [Environment precedence](env-precedence.md) — keep ecosystem defaults intact; runtime Replit Secrets override them in the launcher.
 - [Preorder date eligibility](preorder-date-slots.md) — future preorder dates follow product schedules; checkout no longer requires a timeslot.

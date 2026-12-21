@@ -268,6 +268,49 @@ function getCartStockWarnings(
   );
 }
 
+const PAYMENT_ATTEMPT_STORAGE_PREFIX = "fsx-online-payment-attempt:";
+
+function paymentAttemptStorageKey(payload: unknown): string {
+  const value = JSON.stringify(payload);
+  let first = 0x811c9dc5;
+  let second = 0x9e3779b9;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    first = Math.imul(first ^ code, 0x01000193);
+    second = Math.imul(second ^ code, 0x85ebca6b);
+  }
+  return `${PAYMENT_ATTEMPT_STORAGE_PREFIX}${(first >>> 0).toString(36)}${(second >>> 0).toString(36)}`;
+}
+
+function getOrCreatePaymentAttempt(payload: unknown): { id: string; key: string } {
+  const key = paymentAttemptStorageKey(payload);
+  try {
+    const existing = localStorage.getItem(key);
+    if (existing) {
+      localStorage.setItem(`${PAYMENT_ATTEMPT_STORAGE_PREFIX}id:${existing}`, key);
+      return { id: existing, key };
+    }
+    const id = globalThis.crypto?.randomUUID?.().replace(/-/g, "") ??
+      `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+    localStorage.setItem(key, id);
+    localStorage.setItem(`${PAYMENT_ATTEMPT_STORAGE_PREFIX}id:${id}`, key);
+    return { id, key };
+  } catch {
+    const id = globalThis.crypto?.randomUUID?.().replace(/-/g, "") ??
+      `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+    return { id, key };
+  }
+}
+
+function clearPaymentAttemptById(id?: string | null, fallbackKey?: string | null) {
+  try {
+    const idKey = id ? `${PAYMENT_ATTEMPT_STORAGE_PREFIX}id:${id}` : "";
+    const storageKey = (idKey && localStorage.getItem(idKey)) || fallbackKey;
+    if (storageKey) localStorage.removeItem(storageKey);
+    if (idKey) localStorage.removeItem(idKey);
+  } catch {}
+}
+
 function areStockWarningsEqual(
   current: Record<string, string>,
   next: Record<string, string>,
@@ -312,6 +355,8 @@ export function CartDrawer() {
   const [isStockIssueDialogOpen, setIsStockIssueDialogOpen] = useState(false);
   const [stockIssueRows, setStockIssueRows] = useState<CartStockIssueRow[]>([]);
   const paymentSucceededRef = useRef(false);
+  const paymentAttemptIdRef = useRef<string | null>(null);
+  const paymentAttemptKeyRef = useRef<string | null>(null);
   // Guards against a duplicate order: Razorpay's own `handler` callback and the
   // `visibilitychange` UPI-resume poll can BOTH detect the same successful payment
   // (e.g. the tab regains focus and fires visibilitychange slightly before/after
@@ -379,6 +424,9 @@ export function CartDrawer() {
 
   const showRazorpaySuccess = useCallback((order?: { id?: string | null; orderId?: string | null; total?: number | null; deliveryDate?: string | null }) => {
     if (order) trackPurchase(order);
+    clearPaymentAttemptById(paymentAttemptIdRef.current, paymentAttemptKeyRef.current);
+    paymentAttemptIdRef.current = null;
+    paymentAttemptKeyRef.current = null;
     orderClaimedRef.current = true;
     paymentSucceededRef.current = true;
     razorpayOpenRef.current = false;
@@ -404,6 +452,7 @@ export function CartDrawer() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const phonepeOrderId = params.get("phonepeOrderId");
+    const clientAttemptId = params.get("clientAttemptId");
     if (!phonepeOrderId) return;
 
     let cancelled = false;
@@ -414,6 +463,7 @@ export function CartDrawer() {
     const cleanReturnUrl = () => {
       const current = new URL(window.location.href);
       current.searchParams.delete("phonepeOrderId");
+      current.searchParams.delete("clientAttemptId");
       window.history.replaceState(
         {},
         "",
@@ -433,8 +483,10 @@ export function CartDrawer() {
         if (!response.ok) throw new Error(result.message || "Could not verify PhonePe payment.");
         if (result.paid === true) {
           cleanReturnUrl();
+          clearPaymentAttemptById(clientAttemptId);
           queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
           queryClient.invalidateQueries({ queryKey: ["/api/customer/me"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/customer/me/orders"] });
           showRazorpaySuccess({ orderId: result.orderId, total: result.total, deliveryDate: result.deliveryDate });
           return;
         }
@@ -451,6 +503,7 @@ export function CartDrawer() {
         }
         if (["FAILED", "EXPIRED", "CANCELLED", "DECLINED"].includes(String(result.state).toUpperCase())) {
           cleanReturnUrl();
+          clearPaymentAttemptById(clientAttemptId);
           setIsProcessingPayment(false);
           setIsCartOpen(true);
           toast({
@@ -495,7 +548,7 @@ export function CartDrawer() {
     orderId: string | null | undefined,
     cancelToken: string | null | undefined,
     options?: { reason?: "failed" | "abandoned"; paymentId?: string | null },
-  ): Promise<"completed" | "processing" | "failed" | "cancelled" | "unknown"> => {
+  ): Promise<"completed" | "processing" | "failed" | "cancelled" | "expired" | "unknown"> => {
     if (!orderId || !cancelToken) return "unknown";
     try {
       const response = await fetch("/api/razorpay/cancel-order", {
@@ -512,6 +565,7 @@ export function CartDrawer() {
       }
       if (result.result === "processing") return "processing";
       if (result.result === "failed") return "failed";
+      if (result.result === "expired") return "expired";
       if (result.result === "cancelled") return "cancelled";
       return "unknown";
     } catch {
@@ -519,6 +573,9 @@ export function CartDrawer() {
     }
   }, [showRazorpaySuccess]);
   const handlePendingRazorpayFailure = useCallback((message: string) => {
+    clearPaymentAttemptById(paymentAttemptIdRef.current, paymentAttemptKeyRef.current);
+    paymentAttemptIdRef.current = null;
+    paymentAttemptKeyRef.current = null;
     const instance = razorpayInstanceRef.current;
     orderClaimedRef.current = true;
     paymentSucceededRef.current = true;
@@ -1419,6 +1476,9 @@ export function CartDrawer() {
     if (onlineGateway === "phonepe") {
       setIsProcessingPayment(true);
       try {
+        const paymentAttempt = getOrCreatePaymentAttempt(plannedOrderPayload);
+        paymentAttemptIdRef.current = paymentAttempt.id;
+        paymentAttemptKeyRef.current = paymentAttempt.key;
         const response = await fetch("/api/phonepe/create-payment", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1426,10 +1486,16 @@ export function CartDrawer() {
           body: JSON.stringify({
             amount: finalTotal,
             orderPayload: plannedOrderPayload,
+            clientAttemptId: paymentAttempt.id,
           }),
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) {
+          if (result.code === "PAYMENT_ATTEMPT_TERMINAL") {
+            clearPaymentAttemptById(paymentAttempt.id, paymentAttempt.key);
+            paymentAttemptIdRef.current = null;
+            paymentAttemptKeyRef.current = null;
+          }
           if (result.code === "STOCK_UNAVAILABLE") {
             openStockIssueDialog({
               inStock: false,
@@ -1486,14 +1552,26 @@ export function CartDrawer() {
       // the browser closes before the client-side handler fires.
       const pendingOrderPayload = buildOrderPayload(selected);
       pendingDeliveryDateRef.current = pendingOrderPayload.deliveryDate ?? null;
+      const paymentAttempt = getOrCreatePaymentAttempt(pendingOrderPayload);
+      paymentAttemptIdRef.current = paymentAttempt.id;
+      paymentAttemptKeyRef.current = paymentAttempt.key;
 
       const res = await fetch("/api/razorpay/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: finalTotal, orderPayload: pendingOrderPayload }),
+        body: JSON.stringify({
+          amount: finalTotal,
+          orderPayload: pendingOrderPayload,
+          clientAttemptId: paymentAttempt.id,
+        }),
       });
       if (!res.ok) {
         const errorData = await res.json().catch(() => null);
+        if (errorData?.code === "PAYMENT_ATTEMPT_TERMINAL") {
+          clearPaymentAttemptById(paymentAttempt.id, paymentAttempt.key);
+          paymentAttemptIdRef.current = null;
+          paymentAttemptKeyRef.current = null;
+        }
         const stockUnavailable = errorData?.code === "STOCK_UNAVAILABLE";
         if (stockUnavailable) {
           openStockIssueDialog({
@@ -1655,9 +1733,11 @@ export function CartDrawer() {
               if (result === "processing") {
                 toast({ title: "Payment is still processing. We'll update your order shortly." });
               } else if (result === "failed") {
-                toast({ title: "Payment failed. The order is recorded as failed.", variant: "destructive" });
+                handlePendingRazorpayFailure("Payment failed. The order is recorded as failed; you can try again.");
+              } else if (result === "expired") {
+                handlePendingRazorpayFailure("The payment window expired. You can start a new checkout.");
               } else if (result !== "completed") {
-                toast({ title: "Payment cancelled", variant: "destructive" });
+                toast({ title: "Payment status is still pending. Please check My Orders before trying again." });
               }
             });
           },
@@ -1694,6 +1774,8 @@ export function CartDrawer() {
             );
           } else if (result === "processing") {
             toast({ title: "Payment is still processing. We'll update your order shortly." });
+          } else if (result === "expired") {
+            handlePendingRazorpayFailure("The payment window expired. You can start a new checkout.");
           }
         });
       });
@@ -1761,6 +1843,8 @@ export function CartDrawer() {
           handlePendingRazorpayFailure(
             "Payment was not completed. The order is recorded as failed; you can try again.",
           );
+        } else if (result.result === "expired") {
+          handlePendingRazorpayFailure("The payment window expired. You can start a new checkout.");
         }
       } catch {
         // The server watchdog remains authoritative if a heartbeat is lost.

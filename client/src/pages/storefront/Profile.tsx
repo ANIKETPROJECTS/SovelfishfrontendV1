@@ -49,6 +49,7 @@ import { OtpModal } from "@/components/storefront/OtpModal";
 import { CartDrawer } from "@/components/storefront/CartDrawer";
 import { apiRequest } from "@/lib/queryClient";
 import { resolveProductImageUrl } from "@/lib/productImageUrl";
+import { PaymentCountdown } from "@/components/PaymentCountdown";
 import type { Customer, CustomerAddress, OrderRequest, Product, UpdateCustomerAddress } from "@shared/schema";
 import { isCustomerOrderVisible } from "@shared/customerOrderVisibility";
 import { getValidAddressCoordinates } from "@shared/addressCoordinates";
@@ -581,6 +582,14 @@ function OrderCard({ order, productImageMap }: { order: OrderRequest; productIma
         />
         <p className="text-xs text-muted-foreground leading-relaxed">{order.address}, {order.deliveryArea}</p>
       </div>
+      {order.paymentStatus === "pending" && order.pendingPaymentExpiresAt && (
+        <div className="mx-4 mt-2 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">
+          <span className="text-xs font-semibold">Awaiting online payment</span>
+          <span className="text-xs">
+            <PaymentCountdown expiresAt={order.pendingPaymentExpiresAt} />
+          </span>
+        </div>
+      )}
       {order.voiceNoteId && (
         <div
           className="mx-4 mt-2 mb-3 rounded-xl border border-[#DCE3EB] bg-[#F3F6FA] px-3 py-2"
@@ -797,6 +806,12 @@ function OrderCard({ order, productImageMap }: { order: OrderRequest; productIma
                         {statusLabel}
                       </span>
                     </div>
+                    {isPaymentPending && order.pendingPaymentExpiresAt && (
+                      <div className="flex items-center justify-between gap-3 text-sm text-amber-700">
+                        <span>Payment time left</span>
+                        <PaymentCountdown expiresAt={order.pendingPaymentExpiresAt} />
+                      </div>
+                    )}
                   </div>
 
                   {order.notes && (
@@ -1011,6 +1026,7 @@ export default function Profile() {
     },
     enabled: !!customer && activeSection === "orders",
     refetchOnMount: true,
+    refetchInterval: 15_000,
   });
 
   const { data: products = [] } = useProducts();

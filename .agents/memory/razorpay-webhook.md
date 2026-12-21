@@ -12,7 +12,7 @@ Only a server-verified Razorpay payment with `status: "captured"` counts as paid
 - Persist the complete checkout payload and expected Razorpay amount before returning the payment order to the browser. Fail closed if that recovery record cannot be saved.
 - Browser callbacks, signed `payment.captured` webhooks, and production reconciliation must use the same finalizer.
 - Serialize finalization with a database lease. Look up by Razorpay order/payment reference first and repair an existing FTW order instead of creating another.
-- The pending-checkout record has a 24-hour TTL, aligned with Razorpay's webhook retry window. The production reconciliation loop retries eligible captured payments after missed callbacks/webhooks.
+- The pending-checkout record has a 24-hour TTL, aligned with Razorpay's webhook retry window. Reconciliation may finalize a verified capture only while its online order is still pending and inside the server-generated 10-minute payment window.
 - Client retries may repeat finalization safely; the Razorpay order ID is unique on storefront orders.
 
 ## Persisted completion check
@@ -45,12 +45,14 @@ Only pending checkouts explicitly marked eligible by the new checkout flow may b
 
 In Razorpay Dashboard → Settings → Webhooks, configure the published URL ending in `/api/webhooks/razorpay`, select `payment.captured`, and store the webhook secret in Replit Secrets.
 
-## Checkout close versus app switching
+## Online payment expiry and terminal states
 
-Keep failed checkouts visible in Admin: mark the existing FTW order failed; do not delete it. Only a server-confirmed capture can change that order to completed, including after it was marked failed.
+- Create a pending customer order before exposing either provider's checkout UI. Set its expiry on the server to 10 minutes from order creation; the customer and Admin read that same timestamp.
+- Only a provider-verified capture for the correct order and amount may complete an order, and only while the order is pending and before expiry.
+- Mark failed only after a definitive provider failure. A closed modal, timeout, missing response, or delayed status stays pending until a definitive result or server expiry.
+- Failed is terminal: a later success must never revive a failed, expired, or deleted order. Delete failed orders after a two-minute grace period; delete expired pending orders server-side.
+- A browser countdown is display-only. The server owns state transitions and cleanup.
 
-Browser `beforeunload`/`pagehide` signals are best-effort, not guaranteed when the browser process is force-stopped. Treat `visibilitychange` to hidden as a temporary background/app switch, not abandonment; resume heartbeats when visible. Retain a server watchdog fallback for missing close signals.
+**Why:** Payment state must stay consistent across provider delays, customer refreshes, Admin views, and server cleanup. Treating an unknown result as failure can mislabel a real payment; accepting a late capture can reopen a terminal order.
 
-**Why:** A shopper may leave the browser to approve a UPI intent, and that must not look like a cancelled checkout. Conversely, a genuine close should update Admin promptly without risking a captured payment.
-
-**How to apply:** Check Razorpay for capture before marking failure. Use document-close signals for immediate abandonment, never hidden visibility alone; preserve the same order for late-capture recovery.
+**How to apply:** Keep retries idempotent within the same live attempt. Require a new checkout after a failed or expired attempt, and never let browser lifecycle signals decide payment state.

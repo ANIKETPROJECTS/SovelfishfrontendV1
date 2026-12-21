@@ -6,6 +6,7 @@ import { getActiveHubDb } from "@/lib/queryClient";
 export function useOrders() {
   return useQuery({
     queryKey: [api.orders.list.path],
+    refetchInterval: 15_000,
     queryFn: async () => {
       const res = await fetch(api.orders.list.path, { credentials: "include" });
       if (res.status === 401) throw new Error("Unauthorized");
