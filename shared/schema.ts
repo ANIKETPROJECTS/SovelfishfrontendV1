@@ -335,6 +335,8 @@ export type OrderRequest = {
   coupon?: OrderCoupon | null;
   paymentMethod?: string | null;
   paymentStatus?: string | null;
+  pendingPaymentExpiresAt?: Date | string | null;
+  failedPaymentCleanupAt?: Date | string | null;
   payments?: Array<{ mode: string; amount: number; reference?: string; paidAt?: string }> | null;
   paidAmount?: number | null;
   dueAmount?: number | null;
@@ -404,6 +406,7 @@ export type InsertOrderRequest = {
   paidAmount?: number | null;
   dueAmount?: number | null;
   paymentStatus?: string | null;
+  pendingPaymentExpiresAt?: Date | string | null;
   superHubId?: string | null;
   subHubId?: string | null;
   subHubName?: string | null;

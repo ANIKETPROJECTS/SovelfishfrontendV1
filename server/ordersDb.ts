@@ -73,6 +73,7 @@ const orderSchema = new mongoose.Schema(
     couponCodes: { type: [String], default: [] },
     coupons: { type: mongoose.Schema.Types.Mixed, default: [] },
     paymentStatus: { type: String, default: "unpaid" },
+    failedPaymentCleanupAt: { type: Date, default: null },
     payments: { type: mongoose.Schema.Types.Mixed, default: [] },
     paidAmount: { type: Number, default: 0 },
     dueAmount: { type: Number, default: 0 },
@@ -123,6 +124,14 @@ orderSchema.index(
     name: "expire_pending_razorpay_orders",
   },
 );
+orderSchema.index(
+  { failedPaymentCleanupAt: 1 },
+  {
+    expireAfterSeconds: 0,
+    partialFilterExpression: { paymentStatus: "failed" },
+    name: "expire_failed_online_orders",
+  },
+);
 
 export async function connectOrdersDb() {
   if (!ordersConnection) {
@@ -150,6 +159,7 @@ export function getOrderModel() {
 const pendingCheckoutSchema = new mongoose.Schema(
   {
     razorpayOrderId: { type: String, required: true, unique: true, index: true },
+    clientAttemptId: { type: String, default: null },
     cancelTokenHash: { type: String, default: null },
     orderPayload: { type: mongoose.Schema.Types.Mixed, required: true },
     amountPaise: { type: Number, default: null },
@@ -168,6 +178,7 @@ const pendingCheckoutSchema = new mongoose.Schema(
     heartbeatWatchdogCheckedAt: { type: Date, default: null },
     heartbeatWatchdogFailedAt: { type: Date, default: null },
     createdAt: { type: Date, default: Date.now, expires: 86400 }, // 24h TTL
+    pendingPaymentExpiresAt: { type: Date, default: null },
   },
   { versionKey: false }
 );
@@ -191,6 +202,7 @@ export function getPendingCheckoutModel() {
 const phonePePendingCheckoutSchema = new mongoose.Schema(
   {
     phonepeOrderId: { type: String, required: true, unique: true, index: true },
+    clientAttemptId: { type: String, default: null },
     providerOrderId: { type: String, default: null },
     redirectUrl: { type: String, default: null },
     orderPayload: { type: mongoose.Schema.Types.Mixed, required: true },
@@ -203,6 +215,7 @@ const phonePePendingCheckoutSchema = new mongoose.Schema(
     finalizedOrderId: { type: String, default: null },
     lastError: { type: String, default: null },
     createdAt: { type: Date, default: Date.now, expires: 86400 },
+    pendingPaymentExpiresAt: { type: Date, default: null },
     updatedAt: { type: Date, default: Date.now },
   },
   { versionKey: false },

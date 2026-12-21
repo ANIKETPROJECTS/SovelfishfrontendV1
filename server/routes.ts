@@ -85,6 +85,11 @@ import {
   shouldDeferRazorpayFailure,
   shouldValidatePrePaymentGuards,
 } from "./razorpayPayment";
+import {
+  canCompletePendingPayment,
+  createFailedPaymentCleanupAt,
+  createPendingPaymentExpiry,
+} from "./paymentLifecycle";
 
 declare module "express-session" {
   interface SessionData {
@@ -3613,12 +3618,16 @@ export async function registerRoutes(
     req.headers["x-freshstockxchange-payment-finalizer"] === "1" && isLocalRequest;
       const isInternalPhonePeFinalizer =
         req.headers["x-freshstockxchange-phonepe-finalizer"] === "1" && isInternalPaymentFinalizer;
+      const isPendingPhonePeCreation =
+    req.headers["x-freshstockxchange-pending-phonepe"] === "1" && isInternalPaymentFinalizer;
       const isPaidWebhookRecovery =
     req.headers["x-freshstockxchange-paid-recovery"] === "1" &&
         isInternalPaymentFinalizer;
       const isPendingRazorpayCreation =
     req.headers["x-freshstockxchange-pending-payment"] === "1" &&
         isInternalPaymentFinalizer;
+      const isPendingOnlinePaymentCreation =
+        isPendingRazorpayCreation || isPendingPhonePeCreation;
       // Payment initiation already stored the authoritative delivery date.
       // Trusted finalizers reuse it rather than recalculating after callbacks
       // or retries cross 5 PM or midnight in India.
@@ -3692,7 +3701,7 @@ export async function registerRoutes(
           });
         }
       }
-      const shouldValidateCuttingMethods = !isInternalPaymentFinalizer || isPendingRazorpayCreation;
+      const shouldValidateCuttingMethods = !isInternalPaymentFinalizer || isPendingOnlinePaymentCreation;
       if (shouldValidateCuttingMethods && (input.items as any[]).length > 0) {
         try {
           const cuttingHub = await getCheckoutHubModels(input.hubDbName);
@@ -3764,7 +3773,7 @@ export async function registerRoutes(
       if (input.razorpayOrderId && phonepeOrderId) {
         return res.status(400).json({ message: "Choose one payment provider for this order." });
       }
-      if (phonepeOrderId && !isInternalPhonePeFinalizer) {
+      if (phonepeOrderId && !isInternalPhonePeFinalizer && !isPendingPhonePeCreation) {
         return res.status(403).json({ message: "PhonePe orders must use the payment finalization endpoint." });
       }
       if (
@@ -3774,17 +3783,23 @@ export async function registerRoutes(
         return res.status(403).json({ message: "Razorpay orders must use the payment finalization endpoint." });
       }
 
-      if (isPendingRazorpayCreation) {
-        if (!input.razorpayOrderId || input.paymentStatus !== "pending" || requestUpiReference) {
-          return res.status(400).json({ message: "Incomplete pending Razorpay order details." });
+      if (isPendingOnlinePaymentCreation) {
+        const hasOnlyOneProvider = Boolean(input.razorpayOrderId) !== Boolean(phonepeOrderId);
+        if (!hasOnlyOneProvider || input.paymentStatus !== "pending" || requestUpiReference) {
+          return res.status(400).json({ message: "Incomplete pending online order details." });
         }
-        const pendingCheckout = await getPendingCheckoutModel().findOne({
-          razorpayOrderId: input.razorpayOrderId,
-          finalizationStatus: "pending",
-          autoRecoveryEligible: true,
-        }).select("_id").lean();
+        const pendingCheckout = input.razorpayOrderId
+          ? await getPendingCheckoutModel().findOne({
+              razorpayOrderId: input.razorpayOrderId,
+              finalizationStatus: "pending",
+              autoRecoveryEligible: true,
+            }).select("_id").lean()
+          : await getPhonePePendingCheckoutModel().findOne({
+              phonepeOrderId,
+              finalizationStatus: "pending",
+            }).select("_id").lean();
         if (!pendingCheckout) {
-          return res.status(404).json({ message: "The pending checkout recovery record was not found." });
+          return res.status(404).json({ message: "The pending payment record was not found." });
         }
       }
 
@@ -3845,13 +3860,17 @@ export async function registerRoutes(
           }
         }
       }
+      let pendingExistingOrderId: string | null = null;
       if (phonepeOrderId) {
         const alreadySaved = await getOrderModel().findOne({ phonepeOrderId }).lean() as any;
         if (alreadySaved) {
           if (["paid", "completed"].includes(String(alreadySaved.paymentStatus))) {
             return res.status(200).json({ ...alreadySaved, id: String(alreadySaved._id) });
           }
-          return res.status(409).json({ message: "This PhonePe order is already being finalized." });
+          if (!canCompletePendingPayment(alreadySaved)) {
+            return res.status(409).json({ message: "This PhonePe order is no longer pending." });
+          }
+          pendingExistingOrderId = String(alreadySaved._id);
         }
       }
       const runPrePaymentGuards = shouldValidatePrePaymentGuards(
@@ -3919,7 +3938,6 @@ export async function registerRoutes(
       // submission and return the existing order instead of creating a new one —
       // this is the server-side safety net in case the client-side guard is ever
       // bypassed (double network retry, multiple tabs, etc.).
-      let pendingExistingOrderId: string | null = null;
       const upiReference = phonepeOrderId
         ? null
         : (input.payments ?? []).find((p: any) => p.mode === "upi" && p.reference)?.reference;
@@ -3943,9 +3961,12 @@ export async function registerRoutes(
           }
 
           if (isFtwStorefrontOrder(existing)) {
-            if (["pending", "failed"].includes(String(existing.paymentStatus))) {
+            if (canCompletePendingPayment(existing)) {
               pendingExistingOrderId = String(existing._id);
             } else {
+              if (existing.paymentStatus === "failed" || existing.paymentStatus === "pending") {
+                return res.status(409).json({ message: "This payment order is no longer pending." });
+              }
               const paymentState = buildSuccessfulRazorpayPaymentState({
                 total: Number(existing.total ?? verifiedPayment.amount),
                 paymentAmount: verifiedPayment.amount,
@@ -4296,6 +4317,9 @@ export async function registerRoutes(
             upiVariant: input.upiVariant ?? null,
             upiTransactionId,
           };
+      const pendingPaymentExpiresAt = isPendingOnlinePaymentCreation
+        ? createPendingPaymentExpiry(new Date())
+        : null;
 
       const orderInput: any = {
         customerId: input.customerId ?? null,
@@ -4334,6 +4358,7 @@ export async function registerRoutes(
         couponCodes,
         coupons,
         ...paymentState,
+        ...(pendingPaymentExpiresAt ? { pendingPaymentExpiresAt } : {}),
         inventoryDeducted: false,
         inventoryReviewRequired,
          orderType: input.orderType ?? null,
@@ -4353,10 +4378,14 @@ export async function registerRoutes(
       let generatedOrderId: string;
       if (pendingExistingOrderId) {
         const updatedPendingOrder = await OrderModel.findOneAndUpdate(
-          { _id: pendingExistingOrderId, paymentStatus: { $in: ["pending", "failed"] } },
+          {
+            _id: pendingExistingOrderId,
+            paymentStatus: "pending",
+            pendingPaymentExpiresAt: { $gt: new Date() },
+          },
           {
             $set: { ...orderInput, updatedAt: new Date() },
-            $unset: { pendingPaymentExpiresAt: 1 },
+            $unset: { pendingPaymentExpiresAt: 1, failedPaymentCleanupAt: 1 },
           },
           { new: true },
         ).lean() as any;
@@ -4406,7 +4435,7 @@ export async function registerRoutes(
       // A provisional Razorpay order is intentionally visible in MongoDB, but it
       // must not be presented as a placed/paid order to the customer or downstream
       // systems until the capture has been verified.
-      if (isPendingRazorpayCreation) {
+      if (isPendingOnlinePaymentCreation) {
         return res.status(201).json(order);
       }
 

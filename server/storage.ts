@@ -127,6 +127,8 @@ function toOrder(doc: any): OrderRequest {
       : null,
     paymentMethod: doc.paymentMethod ?? null,
     paymentStatus: doc.paymentStatus ?? "unpaid",
+    pendingPaymentExpiresAt: doc.pendingPaymentExpiresAt ?? null,
+    failedPaymentCleanupAt: doc.failedPaymentCleanupAt ?? null,
     payments: doc.payments ?? [],
     paidAmount: doc.paidAmount ?? 0,
     dueAmount: doc.dueAmount ?? (doc.total ?? 0),
