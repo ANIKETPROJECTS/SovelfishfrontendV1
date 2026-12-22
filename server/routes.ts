@@ -91,6 +91,7 @@ import {
   isDefinitiveProviderFailure,
   isValidClientAttemptId,
 } from "./paymentLifecycle";
+import { cleanupExpiredPaymentRecords } from "./paymentExpiryCleanup";
 
 declare module "express-session" {
   interface SessionData {
@@ -5590,56 +5591,9 @@ export async function registerRoutes(
     if (paymentCleanupRunning) return;
     paymentCleanupRunning = true;
     try {
-      const OrderModel = getOrderModel();
-      const now = new Date();
-      const abandonedInitializationCutoff = new Date(now.getTime() - 2 * 60 * 1000);
-      await getPendingCheckoutModel().deleteMany({
-        razorpayOrderId: /^RZP_INIT_/,
-        finalizationStatus: "initiating",
-        createdAt: { $lte: abandonedInitializationCutoff },
-      });
-      await getPhonePePendingCheckoutModel().deleteMany({
-        status: "initiating",
-        createdAt: { $lte: abandonedInitializationCutoff },
-      });
-      const expiredOrders = await OrderModel.find({
-        source: "online",
-        paymentStatus: "pending",
-        pendingPaymentExpiresAt: { $lte: now },
-      }).select("razorpayOrderId phonepeOrderId").lean() as any[];
-      const razorpayOrderIds = expiredOrders
-        .map((order) => String(order.razorpayOrderId ?? ""))
-        .filter(Boolean);
-      const phonepeOrderIds = expiredOrders
-        .map((order) => String(order.phonepeOrderId ?? ""))
-        .filter(Boolean);
-      if (razorpayOrderIds.length) {
-        await getPendingCheckoutModel().updateMany(
-          { razorpayOrderId: { $in: razorpayOrderIds }, finalizationStatus: { $in: ["pending", "retryable", "processing"] } },
-          {
-            $set: {
-              finalizationStatus: "expired",
-              lastFinalizationError: "Payment window expired.",
-              finalizationLockAt: null,
-            },
-          },
-        );
-      }
-      if (phonepeOrderIds.length) {
-        await getPhonePePendingCheckoutModel().updateMany(
-          { phonepeOrderId: { $in: phonepeOrderIds }, finalizationStatus: { $in: ["pending", "retryable", "processing"] } },
-          { $set: { status: "expired", finalizationStatus: "expired", finalizationLockAt: null, updatedAt: now } },
-        );
-      }
-      await OrderModel.deleteMany({
-        source: "online",
-        paymentStatus: "pending",
-        pendingPaymentExpiresAt: { $lte: now },
-      });
-      await OrderModel.deleteMany({
-        source: "online",
-        paymentStatus: "failed",
-        failedPaymentCleanupAt: { $lte: now },
+      await cleanupExpiredPaymentRecords({
+        PendingCheckoutModel: getPendingCheckoutModel(),
+        PhonePePendingCheckoutModel: getPhonePePendingCheckoutModel(),
       });
     } catch (error: any) {
       console.error("[Payment lifecycle] Pending order cleanup failed:", error?.message ?? "unknown error");

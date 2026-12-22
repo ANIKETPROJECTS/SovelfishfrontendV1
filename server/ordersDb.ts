@@ -116,22 +116,6 @@ orderSchema.index(
     name: "uniq_phonepe_order_id",
   },
 );
-orderSchema.index(
-  { pendingPaymentExpiresAt: 1 },
-  {
-    expireAfterSeconds: 0,
-    partialFilterExpression: { paymentStatus: "pending" },
-    name: "expire_pending_razorpay_orders",
-  },
-);
-orderSchema.index(
-  { failedPaymentCleanupAt: 1 },
-  {
-    expireAfterSeconds: 0,
-    partialFilterExpression: { paymentStatus: "failed" },
-    name: "expire_failed_online_orders",
-  },
-);
 
 export async function connectOrdersDb() {
   if (!ordersConnection) {

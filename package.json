@@ -8,8 +8,9 @@
     "build": "npx tsx script/build.ts",
     "start": "node script/start-with-ecosystem.mjs",
     "check": "tsc",
+    "migrate:remove-order-expiry-ttl-indexes": "node script/migrations/remove-order-expiry-ttl-indexes.mjs",
     "test:whatsapp": "node --import tsx --test server/metaWhatsApp.test.ts",
-    "test:payments": "node --import tsx --test server/razorpayPayment.test.ts server/phonepe.test.ts server/paymentLifecycle.test.ts"
+    "test:payments": "node --import tsx --test server/razorpayPayment.test.ts server/phonepe.test.ts server/paymentLifecycle.test.ts server/paymentExpiryCleanup.test.ts script/migrations/remove-order-expiry-ttl-indexes.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

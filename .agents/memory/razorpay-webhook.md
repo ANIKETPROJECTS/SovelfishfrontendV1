@@ -50,9 +50,11 @@ In Razorpay Dashboard → Settings → Webhooks, configure the published URL end
 - Create a pending customer order before exposing either provider's checkout UI. Set its expiry on the server to 10 minutes from order creation; the customer and Admin read that same timestamp.
 - Only a provider-verified capture for the correct order and amount may complete an order, and only while the order is pending and before expiry.
 - Mark failed only after a definitive provider failure. A closed modal, timeout, missing response, or delayed status stays pending until a definitive result or server expiry.
-- Failed is terminal: a later success must never revive a failed, expired, or deleted order. Delete failed orders after a two-minute grace period; delete expired pending orders server-side.
-- A browser countdown is display-only. The server owns state transitions and cleanup.
+- Failed is terminal: a later success must never revive a failed, expired, or deleted order.
+- Keep saved failed and expired FTW orders in the shared orders database. The storefront worker may expire temporary Razorpay/PhonePe checkout records, but Admin owns moving saved orders into its Deleted section.
+- Do not define TTL indexes on saved-order expiry fields. Run the idempotent index migration to drop only `expire_pending_razorpay_orders` and `expire_failed_online_orders`; Mongoose must not recreate them.
+- A browser countdown is display-only. The server owns payment-state transitions; Admin owns saved-order timeout cleanup.
 
-**Why:** Payment state must stay consistent across provider delays, customer refreshes, Admin views, and server cleanup. Treating an unknown result as failure can mislabel a real payment; accepting a late capture can reopen a terminal order.
+**Why:** Payment state must stay consistent across provider delays, customer refreshes, and Admin views. Saved orders must remain available for Admin review instead of disappearing through a storefront worker or MongoDB TTL index.
 
-**How to apply:** Keep retries idempotent within the same live attempt. Require a new checkout after a failed or expired attempt, and never let browser lifecycle signals decide payment state.
+**How to apply:** Keep retries idempotent within the same live attempt. Require a new checkout after a failed or expired attempt, never let browser lifecycle signals decide payment state, and leave saved-order deletion to Admin.
