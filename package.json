@@ -10,7 +10,7 @@
     "check": "tsc",
     "migrate:remove-order-expiry-ttl-indexes": "node script/migrations/remove-order-expiry-ttl-indexes.mjs",
     "test:whatsapp": "node --import tsx --test server/metaWhatsApp.test.ts",
-    "test:payments": "node --import tsx --test server/razorpayPayment.test.ts server/phonepe.test.ts server/paymentLifecycle.test.ts server/paymentExpiryCleanup.test.ts script/migrations/remove-order-expiry-ttl-indexes.test.mjs"
+    "test:payments": "node --import tsx --test server/razorpayPayment.test.ts server/phonepe.test.ts server/phonepeInitialization.test.ts server/paymentLifecycle.test.ts server/paymentExpiryCleanup.test.ts script/migrations/remove-order-expiry-ttl-indexes.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

@@ -2596,7 +2596,6 @@ export async function registerRoutes(
       } catch (paymentCreateError: any) {
         await Promise.allSettled([
           PendingPhonePe.deleteOne({ phonepeOrderId }),
-          getOrderModel().deleteOne({ phonepeOrderId, paymentStatus: "pending" }),
         ]);
         console.error("[PhonePe] Checkout initialization failed.");
         return res.status(503).json({ message: "Could not open PhonePe checkout. Please try again." });
