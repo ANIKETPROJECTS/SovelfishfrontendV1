@@ -50,8 +50,7 @@ async function buildAll() {
       "process.env.NODE_ENV": '"production"',
     },
     minify: true,
-    // Mongoose and raw-driver code must share the same instrumented driver.
-    external: [...externals, "mongodb"],
+    external: externals,
     logLevel: "info",
   });
 }
