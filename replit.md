@@ -68,7 +68,7 @@ Per-hub collections include: products, sections, carousel, categories, combos, *
 - `MONGODB_URI` — MongoDB connection string (required, set as a secret)
 - `SESSION_SECRET` — Express session secret (required — `server/auth.ts` reads it as `process.env.SESSION_SECRET!`; missing it breaks session setup at boot)
 - `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` — Razorpay payment credentials (secrets)
-- `VITE_RAZORPAY_KEY_ID` — Razorpay publishable key exposed to the client bundle (shared env var, not a secret — same key as `RAZORPAY_KEY_ID`)
+- `RAZORPAY_WEBHOOK_SECRET` — optional Razorpay webhook signature secret (secret)
 - `VITE_GOOGLE_MAPS_API_KEY` — Google Maps key exposed to the client bundle (shared env var, restricted by domain, not a secret)
 - `ADMARK_API_KEY` / `ADMARK_PHONE_NUMBER_ID` — WhatsApp/messaging credentials (secrets)
 - `PORT` — Server port (defaults to 5000)
@@ -127,7 +127,7 @@ All required values are documented in `.env.example`. On Replit, set them as **S
 | `SESSION_SECRET` | Replit Secret | Long random string |
 | `RAZORPAY_KEY_ID` | Replit Secret | Live key from Razorpay dashboard |
 | `RAZORPAY_KEY_SECRET` | Replit Secret | Secret from Razorpay dashboard |
-| `VITE_RAZORPAY_KEY_ID` | Replit env var | Same value as `RAZORPAY_KEY_ID`; baked into client bundle |
+| `RAZORPAY_WEBHOOK_SECRET` | Replit Secret | Optional; enables signed Razorpay webhook recovery |
 | `VITE_GOOGLE_MAPS_API_KEY` | Replit env var | Domain-restricted; baked into client bundle |
 | `ADMARK_API_KEY` | Replit Secret | WhatsApp notifications (optional) |
 | `ADMARK_PHONE_NUMBER_ID` | Replit env var | Admark sender phone number ID |

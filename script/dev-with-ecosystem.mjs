@@ -11,10 +11,6 @@ if (!appConfig?.env) {
 
 const appEnv = {
   ...appConfig.env,
-  // The storefront reads the public Razorpay identifier through Vite's
-  // client-exposed prefix; keep it in sync with the configured server key.
-  VITE_RAZORPAY_KEY_ID:
-    appConfig.env.VITE_RAZORPAY_KEY_ID || appConfig.env.RAZORPAY_KEY_ID,
 };
 
 const child = spawn(

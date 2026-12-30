@@ -1983,6 +1983,7 @@ export async function registerRoutes(
         }
         return res.json({
           order_id: existingOrderId,
+          key_id: process.env.RAZORPAY_KEY_ID,
           amount: existingAttempt.amountPaise,
           currency: existingAttempt.currency ?? "INR",
           cancel_token: cancelToken,
@@ -2127,6 +2128,7 @@ export async function registerRoutes(
 
       return res.json({
         order_id: order.id,
+        key_id: process.env.RAZORPAY_KEY_ID,
         amount: order.amount,
         currency: order.currency,
         cancel_token: cancelToken,

@@ -398,30 +398,10 @@ export function CartDrawer() {
     setIsCartOpen(false);
   };
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "online">("online");
-  const onlineGateway = "phonepe" as const;
-  const [phonePeEnabled, setPhonePeEnabled] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [guestAddress, setGuestAddress] = useState<CustomerAddress | null>(null);
   const [expandedInstructions, setExpandedInstructions] = useState<Record<number, boolean>>({});
   const [useWallet, setUseWallet] = useState(false);
-  useEffect(() => {
-    let active = true;
-    fetch("/api/phonepe/config")
-      .then((response) => response.ok ? response.json() : { enabled: false })
-      .then((data) => {
-        if (active) {
-          const enabled = data.enabled === true;
-          setPhonePeEnabled(enabled);
-        }
-      })
-      .catch(() => {
-        if (active) setPhonePeEnabled(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const showRazorpaySuccess = useCallback((order?: { id?: string | null; orderId?: string | null; total?: number | null; deliveryDate?: string | null }) => {
     if (order) trackPurchase(order);
     clearPaymentAttemptById(paymentAttemptIdRef.current, paymentAttemptKeyRef.current);
@@ -1473,62 +1453,6 @@ export function CartDrawer() {
       return;
     }
 
-    if (onlineGateway === "phonepe") {
-      setIsProcessingPayment(true);
-      try {
-        const paymentAttempt = getOrCreatePaymentAttempt(plannedOrderPayload);
-        paymentAttemptIdRef.current = paymentAttempt.id;
-        paymentAttemptKeyRef.current = paymentAttempt.key;
-        const response = await fetch("/api/phonepe/create-payment", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            amount: finalTotal,
-            orderPayload: plannedOrderPayload,
-            clientAttemptId: paymentAttempt.id,
-          }),
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          if (result.code === "PAYMENT_ATTEMPT_TERMINAL") {
-            clearPaymentAttemptById(paymentAttempt.id, paymentAttempt.key);
-            paymentAttemptIdRef.current = null;
-            paymentAttemptKeyRef.current = null;
-          }
-          if (result.code === "STOCK_UNAVAILABLE") {
-            openStockIssueDialog({
-              inStock: false,
-              unavailableItems: result.unavailableItems ?? [],
-            });
-            queryClient.invalidateQueries({ queryKey: ["/api/products"] });
-          } else {
-            toast({
-              title: result.message || "Could not start PhonePe checkout.",
-              variant: "destructive",
-            });
-          }
-          setIsProcessingPayment(false);
-          setIsCartOpen(true);
-          return;
-        }
-        if (!result.redirectUrl) {
-          throw new Error("PhonePe did not provide a checkout link.");
-        }
-        pendingDeliveryDateRef.current =
-          result.deliveryDate ?? plannedOrderPayload.deliveryDate ?? null;
-        window.location.assign(result.redirectUrl);
-      } catch (error: any) {
-        setIsProcessingPayment(false);
-        setIsCartOpen(true);
-        toast({
-          title: error?.message || "Could not start PhonePe checkout.",
-          variant: "destructive",
-        });
-      }
-      return;
-    }
-
     // UPI flow: go through Razorpay
     setIsProcessingPayment(true);
 
@@ -1591,12 +1515,13 @@ export function CartDrawer() {
       }
       const {
         order_id,
+        key_id: razorpayKeyId,
         amount: rzpAmount,
         currency,
         cancel_token: cancelToken,
         deliveryDate: authoritativeDeliveryDate,
       } = await res.json();
-      if (!order_id || !cancelToken) {
+      if (!order_id || !cancelToken || !razorpayKeyId) {
         throw new Error("The payment session could not be prepared.");
       }
       pendingRzpOrderIdRef.current = order_id;
@@ -1639,7 +1564,7 @@ export function CartDrawer() {
       }
 
       const options = {
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+        key: razorpayKeyId,
         amount: rzpAmount,
         currency,
         name: "Fresh Stock Xchange",
@@ -3120,27 +3045,15 @@ export function CartDrawer() {
                         Payment Method
                       </h3>
                       <div
-                        aria-label="UPI"
-                        aria-disabled={!phonePeEnabled}
-                        className={`w-full flex items-center gap-2.5 p-3 rounded-xl border-2 ${
-                          phonePeEnabled
-                            ? "border-[#c8651b] bg-[#fff7ed]"
-                            : "border-[#e6c7a9] bg-white opacity-60"
-                        }`}
+                        aria-label="UPI via Razorpay"
+                        className="w-full flex items-center gap-2.5 p-3 rounded-xl border-2 border-[#c8651b] bg-[#fff7ed]"
                         data-testid="payment-upi"
                       >
-                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                          phonePeEnabled ? "border-[#c8651b]" : "border-[#d3bba7]"
-                        }`}>
-                          {phonePeEnabled && <div className="w-2 h-2 rounded-full bg-[#c8651b]" />}
+                        <div className="w-4 h-4 rounded-full border-2 border-[#c8651b] flex items-center justify-center flex-shrink-0">
+                          <div className="w-2 h-2 rounded-full bg-[#c8651b]" />
                         </div>
-                        <span className="text-sm font-medium text-foreground">UPI</span>
+                        <span className="text-sm font-medium text-foreground">UPI via Razorpay</span>
                       </div>
-                      {!phonePeEnabled && (
-                        <p className="text-xs text-muted-foreground">
-                          UPI is unavailable until live payment credentials are configured on this server.
-                        </p>
-                      )}
                     </div>
                     )}
                     </aside>
@@ -3172,8 +3085,7 @@ export function CartDrawer() {
                           !isHubReady ||
                           !selectedCityArea ||
                           isCityAreasLoading ||
-                          Boolean(cityAreasError) ||
-                          (paymentMethod === "online" && finalTotal > 0 && !phonePeEnabled)
+                          Boolean(cityAreasError)
                         }
                         className="h-12 px-8 !rounded-full font-bold bg-primary text-white hover:brightness-105 shadow-sm flex items-center gap-2"
                         data-testid="button-place-order"
