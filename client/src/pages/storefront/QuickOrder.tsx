@@ -779,10 +779,10 @@ function QuickOrder() {
                                   const weightLabel = formatProductWeight(product.weight, product.unit);
                                  return (
                                       <li key={product.optionKey} className="px-1 py-3 sm:px-6 sm:py-4">
-                                        <div className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-x-1 gap-y-1 sm:gap-x-5">
-                                          <p className="min-w-0 truncate text-[14px] font-semibold text-black sm:text-base" title={product.name}>{product.name}</p>
-                                          <span className="whitespace-nowrap text-[14px] font-medium text-black sm:text-base">{weightLabel || "—"}</span>
-                                          <span className="ml-2 whitespace-nowrap text-[14px] font-semibold tabular-nums text-black sm:ml-0 sm:text-base">{formatProductPrice(product.price)}</span>
+                                         <div className="flex min-h-10 items-center justify-between gap-2">
+                                           <p className="min-w-0 max-w-[54%] truncate text-[14px] font-semibold text-black sm:text-base" title={product.name}>{product.name}</p>
+                                           <span className="shrink-0 whitespace-nowrap text-[14px] font-medium text-black sm:text-base">{weightLabel || "—"}</span>
+                                           <span className="shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-black sm:text-base">{formatProductPrice(product.price)}</span>
                                           {quantity === 0 ? (
                                             <button
                                               type="button"
@@ -792,7 +792,7 @@ function QuickOrder() {
                                               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#1B324D] bg-[#1B324D] text-lg font-semibold leading-none text-white transition-colors hover:bg-[#294666] disabled:opacity-40"
                                             >+</button>
                                           ) : (
-                                            <div className="ml-1 flex shrink-0 items-center gap-1 sm:ml-0">
+                                            <div className="flex shrink-0 items-center gap-1">
                                               <button
                                                 type="button"
                                                 aria-label={`Remove one ${product.name}`}
@@ -805,15 +805,15 @@ function QuickOrder() {
                                                 aria-label={`Add one ${product.name}`}
                                                 onClick={() => setQuantity(product, quantity + 1)}
                                                 disabled={quantity >= product.availableQuantity}
-                                              className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#1B324D] bg-[#1B324D] text-lg font-semibold leading-none text-white transition-colors hover:bg-[#294666] disabled:opacity-40 sm:ml-0"
+                                              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#1B324D] bg-[#1B324D] text-lg font-semibold leading-none text-white transition-colors hover:bg-[#294666] disabled:opacity-40"
                                               >+</button>
                                             </div>
                                           )}
                                         </div>
                                       {quantity > 0 && product.cuttingMethods.length > 0 && (
-                                         <div className="mt-3 border-t border-[#edf1ee] pt-3">
-                                           <p className="mb-2 text-sm font-semibold text-black">
-                                            Cutting method required
+                                          <div className="mt-2 border-t border-[#edf1ee] pt-2">
+                                            <p className="mb-1 text-xs font-medium text-[#1B324D]">
+                                             Select cutting method
                                           </p>
                                           <CuttingMethodSelector
                                             methods={product.cuttingMethods}
@@ -823,6 +823,7 @@ function QuickOrder() {
                                               [product.optionKey]: methods,
                                             }))}
                                             compact
+                                             dense
                                             title={`Cutting method for ${product.name}`}
                                           />
                                         </div>

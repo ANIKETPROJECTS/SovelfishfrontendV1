@@ -7,6 +7,7 @@ interface CuttingMethodSelectorProps {
   onChange: (methods: string[]) => void;
   title?: string;
   compact?: boolean;
+  dense?: boolean;
   variant?: "default" | "product";
 }
 
@@ -16,6 +17,7 @@ export function CuttingMethodSelector({
   onChange,
   title = "Choose cutting method",
   compact = false,
+  dense = false,
   variant = "default",
 }: CuttingMethodSelectorProps) {
   const options = normalizeCuttingMethods(methods);
@@ -31,7 +33,11 @@ export function CuttingMethodSelector({
     return (
       <label
         key={method}
-        className={`flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-3 text-sm font-semibold transition-colors ${
+        className={`flex min-w-0 cursor-pointer items-center border font-semibold transition-colors ${
+          dense
+            ? "min-h-9 gap-2 rounded-sm px-2.5 py-1.5 text-xs"
+            : "min-h-12 gap-2.5 rounded-xl px-3.5 py-3 text-sm"
+        } ${
           checked
             ? "border-[#C8651B] bg-[#FFF5EB] text-[#7B3A14]"
             : "border-border/50 bg-white text-foreground hover:border-[#E8883A]"
@@ -80,7 +86,7 @@ export function CuttingMethodSelector({
         <span className="sr-only"> required</span>
       </legend>
       {!compact && <p className="mb-3 text-xs text-muted-foreground">Select one option.</p>}
-      <div className={compact ? "mt-2 flex flex-wrap gap-2" : "grid grid-cols-1 gap-2 sm:grid-cols-2"}>
+      <div className={compact ? "mt-1 flex flex-wrap gap-1.5" : "grid grid-cols-1 gap-2 sm:grid-cols-2"}>
         {optionChoices}
       </div>
     </fieldset>

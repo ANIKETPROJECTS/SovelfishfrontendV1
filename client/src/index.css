@@ -959,6 +959,24 @@
   font-family: "Poppins", sans-serif !important;
 }
 
+.quick-order-page .rounded-2xl,
+.quick-order-page .rounded-xl,
+.quick-order-page .rounded-lg,
+.quick-order-page .rounded-md,
+.quick-order-page .rounded-sm,
+.quick-order-page .rounded-t-2xl {
+  border-radius: 2px !important;
+}
+
+.quick-order-page .rounded-t-2xl {
+  border-top-left-radius: 2px !important;
+  border-top-right-radius: 2px !important;
+}
+
+.quick-order-page .rounded-full {
+  border-radius: 9999px !important;
+}
+
 .quick-order-page .text-xs {
   font-size: 0.8125rem;
   line-height: 1.25rem;
