@@ -1515,6 +1515,8 @@ export async function registerRoutes(
         return [{
           optionKey: buildQuickOrderOptionKey(productId, kind, String(variantId)),
           name: String(doc.name ?? ""),
+          category: typeof doc.category === "string" ? doc.category : null,
+          subCategory: typeof doc.subCategory === "string" ? doc.subCategory : null,
           weight: String(variant.label ?? ""),
           unit: null,
           price,
@@ -1536,6 +1538,8 @@ export async function registerRoutes(
     return [{
       optionKey: buildQuickOrderOptionKey(productId, "standard"),
       name: String(doc.name ?? ""),
+      category: typeof doc.category === "string" ? doc.category : null,
+      subCategory: typeof doc.subCategory === "string" ? doc.subCategory : null,
       weight,
       unit: product.unit ?? null,
       price,

@@ -4,6 +4,8 @@ import { apiRequest } from "@/lib/queryClient";
 type QuickOrderProduct = {
   optionKey: string;
   name: string;
+  category?: string | null;
+  subCategory?: string | null;
   weight?: string | number | null;
   unit?: string | null;
   price: number;
@@ -108,9 +110,31 @@ function isVerificationPending(payload: any): boolean {
     ["pending", "processing", "captured_pending_order"].includes(status);
 }
 
+function categoryForProduct(product: QuickOrderProduct): string {
+  const productCategory = product.category?.trim();
+  if (productCategory) return productCategory;
+  const subCategory = product.subCategory?.trim();
+  if (subCategory) return subCategory;
+
+  const explicitCategory = product.name.split(/\s(?:—|–|-|\||:|\/)\s/)[0]?.trim();
+  if (explicitCategory && explicitCategory !== product.name.trim()) return explicitCategory;
+
+  const name = product.name.toLowerCase();
+  const categories: Array<[RegExp, string]> = [
+    [/\b(prawns?|shrimp)\b/, "Prawns"],
+    [/\b(crabs?)\b/, "Crabs"],
+    [/\b(squid|cuttlefish)\b/, "Squid & cuttlefish"],
+    [/\b(lobsters?)\b/, "Lobster"],
+    [/\b(mussels?|oysters?|clams?)\b/, "Shellfish"],
+    [/\b(fish)\b/, "Fish"],
+  ];
+  return categories.find(([pattern]) => pattern.test(name))?.[1] ?? "Other seafood";
+}
+
 function QuickOrder() {
   const [catalog, setCatalog] = useState<QuickOrderCatalog | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
   const [customer, setCustomer] = useState<QuickOrderCustomer>({
     name: "",
     phone: "",
@@ -151,6 +175,8 @@ function QuickOrder() {
       ).map((product: any) => ({
         optionKey: product.optionKey,
         name: product.name,
+        category: typeof product.category === "string" ? product.category : null,
+        subCategory: typeof product.subCategory === "string" ? product.subCategory : null,
         weight: product.weight ?? null,
         unit: product.unit ?? null,
         price: Number(product.price),
@@ -206,6 +232,14 @@ function QuickOrder() {
   const selectedArea = catalog?.areas.find((area) => area.name === customer.cityArea) ?? null;
   const deliveryCharge = Number(selectedArea?.deliveryCharge ?? selectedArea?.charge ?? 0);
   const estimatedTotal = subtotal + deliveryCharge;
+  const productGroups = useMemo(() => {
+    const groups = new Map<string, QuickOrderProduct[]>();
+    for (const product of catalog?.products ?? []) {
+      const category = categoryForProduct(product);
+      groups.set(category, [...(groups.get(category) ?? []), product]);
+    }
+    return Array.from(groups.entries());
+  }, [catalog]);
 
   const setQuantity = (product: QuickOrderProduct, nextQuantity: number) => {
     const capped = Math.max(0, Math.min(product.availableQuantity, Math.floor(nextQuantity)));
@@ -397,11 +431,11 @@ function QuickOrder() {
   }
 
   return (
-    <main className="min-h-screen bg-white px-4 pb-12 pt-7 text-[#1B324D] sm:px-6">
+    <main className={`min-h-[100dvh] bg-[#f4f7f4] px-4 pb-12 pt-7 text-[#183b43] sm:px-6 ${step === "products" && catalog ? "pb-44" : ""}`}>
       <div className="mx-auto w-full max-w-xl">
         <header className="mb-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#59C39E]">Fresh Stock Xchange</p>
-          <h1 className="mt-1 text-2xl font-semibold">Quick order</h1>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#397b68]">Fresh Stock Xchange</p>
+          <h1 className="mt-1 font-serif text-3xl font-semibold tracking-[-0.04em]">Quick order</h1>
         </header>
 
         <nav aria-label="Checkout steps" className="mb-6 grid grid-cols-3 gap-2">
@@ -424,60 +458,69 @@ function QuickOrder() {
           <section aria-labelledby="quick-order-products-title">
             <h2 id="quick-order-products-title" className="sr-only">Choose products</h2>
             {loadingCatalog ? (
-              <p role="status" className="py-8 text-center text-sm text-slate-500">Loading products…</p>
+                <div role="status" className="space-y-3 py-3">
+                  {[0, 1, 2].map((item) => <div key={item} className="h-[72px] animate-pulse rounded-xl bg-[#e7eeea]" />)}
+                  <span className="sr-only">Loading products…</span>
+                </div>
             ) : catalog ? (
               <>
                 {catalog.products.length === 0 ? (
-                  <p className="rounded-xl border border-slate-200 p-5 text-sm text-slate-600">No products are available right now.</p>
+                   <p className="rounded-xl border border-[#dce6df] bg-white p-5 text-sm text-[#526b68]">No products are available right now.</p>
                 ) : (
-                  <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
-                    {catalog.products.map((product) => {
-                      const quantity = quantities[product.optionKey] ?? 0;
-                      const weightLabel = [product.weight, product.unit].filter(Boolean).join(" ");
-                      return (
-                        <li key={product.optionKey} className="flex items-center justify-between gap-3 p-4">
-                          <div className="min-w-0">
-                            <p className="font-medium">{product.name}</p>
-                            {weightLabel && <p className="mt-0.5 text-sm text-slate-500">{weightLabel}</p>}
-                            <p className="mt-1 text-sm font-semibold">{formatRupees(product.price)}</p>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-3">
-                            <button
-                              type="button"
-                              aria-label={`Remove one ${product.name}`}
-                              onClick={() => setQuantity(product, quantity - 1)}
-                              disabled={quantity === 0}
-                              className="h-10 w-10 rounded-full border border-slate-300 text-lg disabled:opacity-40"
-                            >−</button>
-                            <span className="w-5 text-center tabular-nums" aria-live="polite">{quantity}</span>
-                            <button
-                              type="button"
-                              aria-label={`Add one ${product.name}`}
-                              onClick={() => setQuantity(product, quantity + 1)}
-                              disabled={quantity >= product.availableQuantity}
-                              className="h-10 w-10 rounded-full border border-slate-300 text-lg disabled:opacity-40"
-                            >+</button>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                   <div className="space-y-3">
+                     {productGroups.map(([category, products]) => {
+                       const collapsed = collapsedCategories[category] ?? false;
+                       return (
+                         <section key={category} className="overflow-hidden rounded-xl border border-[#dce6df] bg-white shadow-[0_2px_10px_rgba(24,59,67,0.035)]">
+                           <h3>
+                             <button
+                               type="button"
+                               aria-expanded={!collapsed}
+                               aria-controls={`category-${category.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`}
+                               onClick={() => setCollapsedCategories((current) => ({ ...current, [category]: !collapsed }))}
+                               className="flex min-h-12 w-full items-center justify-between px-4 text-left font-semibold"
+                             >
+                               <span>{category}<span className="ml-2 text-xs font-medium text-[#78908a]">{products.length}</span></span>
+                               <span className={`text-[#397b68] transition-transform ${collapsed ? "-rotate-90" : "rotate-0"}`} aria-hidden="true">⌄</span>
+                             </button>
+                           </h3>
+                           {!collapsed && (
+                             <ul id={`category-${category.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`} className="divide-y divide-[#edf1ee] border-t border-[#edf1ee]">
+                               {products.map((product) => {
+                                 const quantity = quantities[product.optionKey] ?? 0;
+                                 const weightLabel = [product.weight, product.unit].filter(Boolean).join(" ");
+                                 return (
+                                   <li key={product.optionKey} className="grid min-h-[64px] grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4">
+                                     <p className="min-w-0 truncate text-sm font-medium text-[#244b50]" title={product.name}>{product.name}</p>
+                                     <span className="whitespace-nowrap text-xs text-[#718783] sm:text-sm">{weightLabel || "—"}</span>
+                                     <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-[#183b43] sm:text-sm">{formatRupees(product.price)}</span>
+                                     <div className="flex shrink-0 items-center gap-1">
+                                       <button
+                                         type="button"
+                                         aria-label={`Remove one ${product.name}`}
+                                         onClick={() => setQuantity(product, quantity - 1)}
+                                         disabled={quantity === 0}
+                                         className="h-8 w-8 rounded-full border border-[#d5e1db] text-base text-[#315b56] transition-colors hover:bg-[#eff5f1] disabled:opacity-35"
+                                       >−</button>
+                                       <span className="w-5 text-center text-sm tabular-nums" aria-live="polite">{quantity}</span>
+                                       <button
+                                         type="button"
+                                         aria-label={`Add one ${product.name}`}
+                                         onClick={() => setQuantity(product, quantity + 1)}
+                                         disabled={quantity >= product.availableQuantity}
+                                         className="h-8 w-8 rounded-full border border-[#b9d4c5] bg-[#edf5ef] text-base text-[#27634f] transition-colors hover:bg-[#dfede3] disabled:opacity-35"
+                                       >+</button>
+                                     </div>
+                                   </li>
+                                 );
+                               })}
+                             </ul>
+                           )}
+                         </section>
+                       );
+                     })}
+                   </div>
                 )}
-                <div className="mt-4 flex items-center justify-between text-base font-semibold">
-                  <span>Cart total</span>
-                  <span>{formatRupees(subtotal)}</span>
-                </div>
-                {catalog.deliveryDate && (
-                  <p className="mt-2 text-sm text-slate-500">Delivery: {catalog.deliveryDate}</p>
-                )}
-                <button
-                  type="button"
-                  onClick={() => { setError(""); setStep("details"); }}
-                  disabled={selectedProducts.length === 0}
-                  className="mt-6 min-h-12 w-full rounded-lg bg-[#1B324D] px-4 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Continue to details
-                </button>
               </>
             ) : (
               <button
@@ -651,6 +694,26 @@ function QuickOrder() {
           <p role="alert" className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>
         )}
       </div>
+      {step === "products" && catalog && (
+        <aside className="fixed inset-x-0 bottom-0 z-20 border-t border-[#dce6df] bg-[#fbfcfa]/95 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_28px_rgba(24,59,67,0.08)] backdrop-blur-md">
+          <div className="mx-auto flex w-full max-w-xl items-center gap-4 px-4 sm:px-6">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#718783]">Cart total</p>
+              <p className="truncate text-lg font-semibold tabular-nums text-[#183b43]">{formatRupees(subtotal)}</p>
+              {catalog.deliveryDate && <p className="truncate text-[11px] text-[#718783]">Delivery {catalog.deliveryDate}</p>}
+            </div>
+            <button
+              type="button"
+              onClick={() => { setError(""); setStep("details"); }}
+              disabled={selectedProducts.length === 0}
+              className="min-h-12 shrink-0 rounded-lg bg-[#1d594d] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#174a41] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Continue
+              <span className="ml-2" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </aside>
+      )}
     </main>
   );
 }
