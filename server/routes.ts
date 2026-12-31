@@ -92,6 +92,13 @@ import {
   isValidClientAttemptId,
 } from "./paymentLifecycle";
 import { cleanupExpiredPaymentRecords } from "./paymentExpiryCleanup";
+import {
+  buildQuickOrderOptionKey,
+  parseQuickOrderOptionKey,
+  quickOrderCheckoutRequestSchema,
+  quickOrderPaymentVerificationSchema,
+  verifyQuickOrderRazorpaySignature,
+} from "./quickOrder";
 
 declare module "express-session" {
   interface SessionData {
@@ -1461,6 +1468,208 @@ export async function registerRoutes(
     includes: (doc.includes ?? []).map((i: any) => ({ productId: i.productId, label: i.label })),
     tags: doc.tags ?? [], nutrition: (doc.nutrition ?? []).map((n: any) => ({ label: n.label, value: n.value, icon: n.icon ?? "" })),
     isActive: doc.isActive ?? true, sortOrder: doc.sortOrder ?? 0,
+  });
+
+  const getQuickOrderStore = async () => {
+    const activeStores = await SubHubModel.find({ status: "Active" })
+      .select("_id name dbName superHubId")
+      .lean() as any[];
+    if (activeStores.length !== 1 || !activeStores[0]?.dbName) {
+      throw Object.assign(
+        new Error("Quick Order requires exactly one active store to be configured."),
+        { statusCode: 503, code: "QUICK_ORDER_STORE_NOT_CONFIGURED" },
+      );
+    }
+    return {
+      subHub: activeStores[0],
+      hub: await getHubModels(String(activeStores[0].dbName)),
+    };
+  };
+
+  const getQuickOrderCatalogProducts = (documents: any[]) => documents.flatMap((doc) => {
+    const product = toProduct(doc);
+    const productId = String(doc._id);
+    if (
+      doc.isArchived === true ||
+      product.status === "unavailable" ||
+      product.preorderMode === "preorder_only"
+    ) return [];
+
+    const variants: any[] = Array.isArray(product.weightVariants)
+      ? product.weightVariants
+      : [];
+    if (variants.length > 0) {
+      return variants.flatMap((variant) => {
+        const kind = variant.batchId ? "fish" : variant.optionId ? "bulk" : null;
+        const variantId = variant.batchId ?? variant.optionId;
+        const price = Number(variant.price);
+        const availableQuantity = Math.floor(Number(variant.availableQuantity));
+        if (
+          !kind ||
+          !variantId ||
+          !Number.isFinite(price) ||
+          price <= 0 ||
+          !Number.isFinite(availableQuantity) ||
+          availableQuantity <= 0
+        ) return [];
+        return [{
+          optionKey: buildQuickOrderOptionKey(productId, kind, String(variantId)),
+          name: String(doc.name ?? ""),
+          weight: String(variant.label ?? ""),
+          unit: null,
+          price,
+          availableQuantity,
+        }];
+      });
+    }
+
+    const price = Number(product.price);
+    const availableQuantity = Math.floor(Number(product.availableQty));
+    if (
+      !Number.isFinite(price) ||
+      price <= 0 ||
+      !Number.isFinite(availableQuantity) ||
+      availableQuantity <= 0
+    ) return [];
+    const weight = [product.netWeight, product.grossWeight]
+      .find((value) => typeof value === "string" && value.trim()) ?? null;
+    return [{
+      optionKey: buildQuickOrderOptionKey(productId, "standard"),
+      name: String(doc.name ?? ""),
+      weight,
+      unit: product.unit ?? null,
+      price,
+      availableQuantity,
+    }];
+  });
+
+  const resolveQuickOrderItems = (documents: any[], selections: QuickOrderCheckoutRequest["items"]) => {
+    const documentsById = new Map(documents.map((doc) => [String(doc._id).toLowerCase(), doc]));
+    return selections.map((selection) => {
+      const option = parseQuickOrderOptionKey(selection.optionKey);
+      if (!option) {
+        throw Object.assign(new Error("One of the selected product options is invalid."), { statusCode: 400 });
+      }
+      const doc = documentsById.get(option.productId);
+      if (!doc || doc.isArchived === true) {
+        throw Object.assign(new Error("A selected product is no longer available. Refresh the catalog."), {
+          statusCode: 409,
+          code: "STOCK_UNAVAILABLE",
+        });
+      }
+      const product = toProduct(doc);
+      if (product.status === "unavailable" || product.preorderMode === "preorder_only") {
+        throw Object.assign(new Error(`"${doc.name}" is no longer available. Refresh the catalog.`), {
+          statusCode: 409,
+          code: "STOCK_UNAVAILABLE",
+        });
+      }
+
+      let price: number;
+      let unit: string | null;
+      let variantFields: Record<string, unknown> = {};
+      if (option.kind === "standard") {
+        if ((product.weightVariants ?? []).length > 0) {
+          throw Object.assign(new Error("Choose a weight option for this product."), { statusCode: 400 });
+        }
+        price = Number(product.price);
+        unit = product.unit == null ? null : String(product.unit);
+        const availableQuantity = Math.floor(Number(product.availableQty));
+        if (!Number.isFinite(availableQuantity) || selection.quantity > availableQuantity) {
+          throw Object.assign(new Error(`"${doc.name}" no longer has that quantity available.`), {
+            statusCode: 409,
+            code: "STOCK_UNAVAILABLE",
+          });
+        }
+      } else {
+        const variant = (product.weightVariants ?? []).find((candidate: any) => {
+          const expectedKey = candidate.batchId
+            ? buildQuickOrderOptionKey(String(doc._id), "fish", String(candidate.batchId))
+            : candidate.optionId
+              ? buildQuickOrderOptionKey(String(doc._id), "bulk", String(candidate.optionId))
+              : "";
+          return expectedKey === selection.optionKey;
+        });
+        const expectedKind = option.kind === "fish" ? "fish" : "bulk";
+        if (
+          !variant ||
+          (expectedKind === "fish" && !variant.batchId) ||
+          (expectedKind === "bulk" && !variant.optionId)
+        ) {
+          throw Object.assign(new Error("That weight option changed. Refresh the catalog and review your order."), {
+            statusCode: 409,
+            code: "STOCK_UNAVAILABLE",
+          });
+        }
+        const availableQuantity = Math.floor(Number(variant.availableQuantity));
+        if (!Number.isFinite(availableQuantity) || selection.quantity > availableQuantity) {
+          throw Object.assign(new Error(`"${doc.name}" no longer has that quantity available.`), {
+            statusCode: 409,
+            code: "STOCK_UNAVAILABLE",
+          });
+        }
+        price = Number(variant.price);
+        unit = String(variant.label ?? product.unit ?? "");
+        variantFields = {
+          weightKgPerUnit: Number(variant.weightKg),
+          ...(variant.minWeightKg == null ? {} : { weightMinKgPerUnit: Number(variant.minWeightKg) }),
+          ...(variant.maxWeightKg == null ? {} : { weightMaxKgPerUnit: Number(variant.maxWeightKg) }),
+          ...(variant.batchId ? {
+            fishBatchId: String(variant.batchId),
+            fishWeightKg: Number(variant.weightKg),
+            inventoryBatchId: String(variant.batchId),
+            ...(variant.batchNumber ? { batchNumber: String(variant.batchNumber) } : {}),
+          } : {}),
+          ...(variant.optionId ? { bulkOptionId: String(variant.optionId) } : {}),
+          pieces: variant.pieces == null ? null : String(variant.pieces),
+          serves: variant.serves == null ? null : String(variant.serves),
+        };
+      }
+      if (!Number.isFinite(price) || price <= 0) {
+        throw Object.assign(new Error(`Could not verify the current price for "${doc.name}".`), { statusCode: 409 });
+      }
+      return {
+        productId: option.productId,
+        quantity: selection.quantity,
+        name: String(doc.name),
+        price,
+        basePrice: price,
+        unit,
+        imageUrl: doc.imageUrl == null ? null : String(doc.imageUrl),
+        cuttingMethods: [],
+        ...variantFields,
+      };
+    });
+  };
+
+  app.get("/api/public/quick-order/catalog", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const { hub } = await getQuickOrderStore();
+      const [documents, areas] = await Promise.all([
+        hub.Product.find({ isArchived: { $ne: true } }).lean() as Promise<any[]>,
+        getCityAreaOptions(hub),
+      ]);
+      const delivery = applyAutomaticNextDayDelivery({
+        deliveryType: "delivery",
+        orderType: "normal",
+        scheduleType: "standard",
+      });
+      return res.json({
+        products: getQuickOrderCatalogProducts(documents),
+        areas: areas.map((area) => ({
+          name: area.name,
+          charge: area.charge,
+          deliveryCharge: area.charge,
+        })),
+        deliveryDate: delivery.deliveryDate,
+      });
+    } catch (error: any) {
+      return res.status(error?.statusCode ?? 503).json({
+        code: error?.code ?? "QUICK_ORDER_CATALOG_UNAVAILABLE",
+        message: error?.message ?? "The Quick Order catalog is unavailable. Please try again.",
+      });
+    }
   });
 
   // Products routes
@@ -3179,6 +3388,395 @@ export async function registerRoutes(
 
   };
 
+  const failQuickOrderPreparation = async (
+    reservation: any,
+    razorpayOrderId: string | null,
+    reason: string,
+  ) => {
+    const now = new Date();
+    await getPendingCheckoutModel().updateOne(
+      { _id: reservation._id },
+      {
+        $set: {
+          finalizationStatus: "failed",
+          autoRecoveryEligible: false,
+          finalizationLockAt: null,
+          lastFinalizationError: reason,
+          lastAttemptAt: now,
+        },
+      },
+    );
+    if (razorpayOrderId) {
+      await getOrderModel().updateOne(
+        { razorpayOrderId, paymentStatus: "pending" },
+        {
+          $set: {
+            paymentStatus: "failed",
+            failedPaymentCleanupAt: createFailedPaymentCleanupAt(now),
+            updatedAt: now,
+          },
+        },
+      );
+    }
+  };
+
+  const quickOrderCheckoutResponse = (
+    razorpayOrderId: string,
+    amountPaise: number,
+    currency: string,
+    orderPayload: any,
+  ) => ({
+    razorpayKeyId: process.env.RAZORPAY_KEY_ID,
+    razorpayOrderId,
+    amount: amountPaise,
+    currency,
+    total: Number(orderPayload.total),
+    deliveryDate: String(orderPayload.deliveryDate),
+  });
+
+  app.post("/api/public/quick-order/checkouts", async (req, res) => {
+    if (!razorpay) {
+      return res.status(503).json({ message: "Secure payment is not configured." });
+    }
+    res.setHeader("Cache-Control", "no-store");
+    const rawAttemptId = String(req.get("Idempotency-Key") ?? "").trim();
+    if (!isValidClientAttemptId(rawAttemptId)) {
+      return res.status(400).json({ message: "A valid checkout attempt ID is required." });
+    }
+
+    let reservation: any = null;
+    let providerOrderId: string | null = null;
+    try {
+      const parsed = quickOrderCheckoutRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          message: "Enter valid delivery details and select at least one product.",
+        });
+      }
+      const customerPhoneDigits = parsed.data.customer.phone.replace(/\D/g, "");
+      const customerPhone =
+        customerPhoneDigits.length === 12 && customerPhoneDigits.startsWith("91")
+          ? customerPhoneDigits.slice(2)
+          : customerPhoneDigits;
+      if (!/^[6-9]\d{9}$/.test(customerPhone)) {
+        return res.status(400).json({ message: "Enter a valid 10-digit Indian mobile number." });
+      }
+      const customerEmail = parsed.data.customer.email.trim();
+      if (customerEmail && !z.string().email().safeParse(customerEmail).success) {
+        return res.status(400).json({ message: "Enter a valid email address or leave it blank." });
+      }
+
+      const { subHub, hub } = await getQuickOrderStore();
+      const areaOptions = await getCityAreaOptions(hub);
+      const cityArea = findCityAreaOption(areaOptions, parsed.data.customer.cityArea);
+      if (!cityArea) {
+        return res.status(400).json({ message: "Choose an active delivery area." });
+      }
+      const selectedProductIds = parsed.data.items.map((item) =>
+        parseQuickOrderOptionKey(item.optionKey)?.productId ?? "",
+      );
+      if (selectedProductIds.some((productId) => !productId)) {
+        return res.status(400).json({ message: "A selected product option is invalid." });
+      }
+      const productIds = [...new Set(selectedProductIds)];
+      const productDocuments = await hub.Product.find({
+        _id: { $in: productIds },
+        isArchived: { $ne: true },
+      }).lean() as any[];
+      const itemsWithCatalogPrices = resolveQuickOrderItems(productDocuments, parsed.data.items);
+      const stockResult = await validateCheckoutStock(hub, itemsWithCatalogPrices);
+      if (!stockResult.inStock) {
+        return res.status(409).json({
+          code: "STOCK_UNAVAILABLE",
+          message: "One or more items are no longer available in the requested quantity. Refresh and review your order.",
+        });
+      }
+
+      const items = priceItemsForCityArea(itemsWithCatalogPrices, cityArea);
+      const subtotal = Math.round(sumPricedItems(items) * 100) / 100;
+      const deliveryCharge = Math.round(getCityAreaDeliveryCharge(cityArea) * 100) / 100;
+      const total = Math.round((subtotal + deliveryCharge) * 100) / 100;
+      const amountPaise = Math.round(total * 100);
+      if (
+        !Number.isFinite(total) ||
+        total <= 0 ||
+        !Number.isSafeInteger(amountPaise) ||
+        amountPaise <= 0
+      ) {
+        return res.status(400).json({ message: "The verified checkout total is invalid." });
+      }
+      const schedule = applyAutomaticNextDayDelivery({
+        deliveryType: "delivery",
+        orderType: "normal",
+        scheduleType: "standard",
+      });
+      const orderPayload = {
+        quickOrder: true,
+        source: "quickorder",
+        customerName: parsed.data.customer.name,
+        phone: customerPhone,
+        email: customerEmail || null,
+        address: parsed.data.customer.address,
+        deliveryArea: cityArea.name,
+        cityArea: cityArea.name,
+        cityAreaCharge: 0,
+        items,
+        subtotal,
+        discount: 0,
+        deliveryCharge,
+        slotCharge: 0,
+        total,
+        deliveryType: "delivery",
+        orderType: "normal",
+        scheduleType: "standard",
+        deliveryDate: schedule.deliveryDate,
+        nextDayOrder: schedule.nextDayOrder,
+        hubDbName: String(subHub.dbName),
+      };
+      const clientAttemptId = `quickorder_${rawAttemptId}`;
+      const payloadHash = createPaymentAttemptFingerprint(amountPaise, orderPayload);
+      const PendingCheckout = getPendingCheckoutModel();
+      const OrderModel = getOrderModel();
+      const previousAttempt = await PendingCheckout.findOne({ clientAttemptId }).lean() as any;
+      if (previousAttempt) {
+        const previousOrderId = String(previousAttempt.razorpayOrderId ?? "");
+        const providerOrderReady = Boolean(
+          previousOrderId && !previousOrderId.startsWith("RZP_INIT_"),
+        );
+        const previousOrder = providerOrderReady
+          ? await OrderModel.findOne({ razorpayOrderId: previousOrderId }).lean() as any
+          : null;
+        const reuse = evaluatePaymentAttemptReuse({
+          storedPayloadHash: previousAttempt.payloadHash,
+          requestedPayloadHash: payloadHash,
+          providerOrderReady,
+          finalizationStatus: previousAttempt.finalizationStatus,
+          order: previousOrder,
+        });
+        if (reuse === "payload_mismatch") {
+          return res.status(409).json({
+            code: "CHECKOUT_CHANGED",
+            message: "Checkout details changed. Start a fresh checkout.",
+          });
+        }
+        if (reuse === "still_preparing") {
+          return res.status(409).json({ message: "This checkout is still being prepared. Try again shortly." });
+        }
+        if (reuse === "terminal") {
+          return res.status(409).json({
+            code: "PAYMENT_ATTEMPT_TERMINAL",
+            message: "This payment attempt has ended. Start a new checkout.",
+          });
+        }
+        return res.json(quickOrderCheckoutResponse(
+          previousOrderId,
+          Number(previousAttempt.amountPaise),
+          String(previousAttempt.currency ?? "INR"),
+          previousAttempt.orderPayload,
+        ));
+      }
+
+      const now = new Date();
+      try {
+        reservation = await PendingCheckout.create({
+          razorpayOrderId: `RZP_INIT_${clientAttemptId}`,
+          clientAttemptId,
+          payloadHash,
+          orderPayload,
+          amountPaise,
+          currency: "INR",
+          finalizationStatus: "initiating",
+          autoRecoveryEligible: false,
+          finalizationAttempts: 0,
+          createdAt: now,
+          pendingPaymentExpiresAt: null,
+        });
+      } catch (reservationError: any) {
+        if (reservationError?.code === 11000) {
+          return res.status(409).json({ message: "This checkout is already being prepared. Try again shortly." });
+        }
+        throw reservationError;
+      }
+
+      let providerOrder: any;
+      try {
+        providerOrder = await razorpay.orders.create({
+          amount: amountPaise,
+          currency: "INR",
+          receipt: `qo_${Date.now()}_${randomInt(1000, 9999)}`,
+        });
+        providerOrderId = String(providerOrder.id);
+      } catch {
+        await PendingCheckout.deleteOne({ _id: reservation._id }).catch(() => undefined);
+        reservation = null;
+        throw Object.assign(new Error("Could not prepare secure payment. Please try again."), {
+          statusCode: 503,
+        });
+      }
+
+      const persistedCheckout = await PendingCheckout.findOneAndUpdate(
+        { _id: reservation._id, finalizationStatus: "initiating" },
+        {
+          $set: {
+            razorpayOrderId: providerOrderId,
+            orderPayload,
+            amountPaise: Number(providerOrder.amount),
+            currency: String(providerOrder.currency ?? "INR"),
+            finalizationStatus: "pending",
+            autoRecoveryEligible: true,
+            finalizationAttempts: 0,
+            finalizedOrderId: null,
+            lastFinalizationError: null,
+            lastHeartbeatAt: now,
+            backgroundedAt: null,
+            visibilitySequence: 0,
+            heartbeatWatchdogCheckedAt: null,
+            heartbeatWatchdogFailedAt: null,
+          },
+        },
+        { new: true },
+      );
+      if (!persistedCheckout) {
+        await failQuickOrderPreparation(reservation, providerOrderId, "Checkout reservation could not be saved.");
+        return res.status(503).json({ message: "Could not safely prepare this payment. Please try again." });
+      }
+
+      const provisionalOrderPayload = {
+        ...orderPayload,
+        paymentStatus: "pending",
+        paymentMode: "upi",
+        paymentMethod: "upi",
+        paidAmount: 0,
+        dueAmount: total,
+        payments: [{ mode: "upi", amount: total, reference: "" }],
+        razorpayOrderId: providerOrderId,
+      };
+      const port = process.env.PORT || "5000";
+      let provisionalResponse: Response;
+      try {
+        provisionalResponse = await fetch(`http://127.0.0.1:${port}/api/orders`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-FreshStockXchange-Payment-Finalizer": "1",
+            "X-FreshStockXchange-Pending-Payment": "1",
+          },
+          body: JSON.stringify(provisionalOrderPayload),
+        });
+      } catch {
+        await failQuickOrderPreparation(reservation, providerOrderId, "Provisional order could not be saved.");
+        return res.status(503).json({ message: "Could not safely prepare this payment. Please try again." });
+      }
+      if (!provisionalResponse.ok) {
+        const details = await provisionalResponse.json().catch(() => ({})) as any;
+        await failQuickOrderPreparation(reservation, providerOrderId, "Provisional order could not be saved.");
+        return res.status(provisionalResponse.status === 409 ? 409 : 503).json({
+          code: details?.code,
+          message: details?.message ?? "Could not safely prepare this payment. Please try again.",
+        });
+      }
+
+      const provisionalOrder = await provisionalResponse.json() as any;
+      const pendingPaymentExpiresAt = new Date(provisionalOrder.pendingPaymentExpiresAt);
+      if (!Number.isFinite(pendingPaymentExpiresAt.getTime())) {
+        await failQuickOrderPreparation(reservation, providerOrderId, "Payment expiry could not be saved.");
+        return res.status(503).json({ message: "Could not safely prepare this payment. Please try again." });
+      }
+      const expiryUpdate = await PendingCheckout.updateOne(
+        { _id: reservation._id, razorpayOrderId: providerOrderId },
+        { $set: { pendingPaymentExpiresAt } },
+      );
+      if (!expiryUpdate.matchedCount) {
+        await failQuickOrderPreparation(reservation, providerOrderId, "Payment expiry could not be saved.");
+        return res.status(503).json({ message: "Could not safely prepare this payment. Please try again." });
+      }
+
+      return res.json(quickOrderCheckoutResponse(
+        providerOrderId,
+        Number(providerOrder.amount),
+        String(providerOrder.currency ?? "INR"),
+        orderPayload,
+      ));
+    } catch (error: any) {
+      if (reservation && !providerOrderId) {
+        await getPendingCheckoutModel().updateOne(
+          { _id: reservation._id, finalizationStatus: "initiating" },
+          {
+            $set: {
+              finalizationStatus: "failed",
+              autoRecoveryEligible: false,
+              lastFinalizationError: "Quick Order checkout preparation failed.",
+            },
+          },
+        ).catch(() => undefined);
+      }
+      const statusCode = Number(error?.statusCode);
+      if (statusCode === 400 || statusCode === 409 || statusCode === 503) {
+        return res.status(statusCode).json({
+          ...(error?.code ? { code: error.code } : {}),
+          message: error?.message ?? "Checkout could not be prepared. Please try again.",
+        });
+      }
+      console.error("[Quick Order checkout] Preparation failed:", error?.message ?? "unknown error");
+      return res.status(503).json({ message: "Checkout could not be prepared. Please try again." });
+    }
+  });
+
+  app.post("/api/public/quick-order/verify-payment", async (req, res) => {
+    if (!razorpay) {
+      return res.status(503).json({ message: "Secure payment is not configured." });
+    }
+    res.setHeader("Cache-Control", "no-store");
+    const parsed = quickOrderPaymentVerificationSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: "The payment confirmation details are invalid." });
+    }
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = parsed.data;
+    const pending = await getPendingCheckoutModel()
+      .findOne({ razorpayOrderId: razorpay_order_id })
+      .lean() as any;
+    if (!pending?.orderPayload?.quickOrder || !pending.autoRecoveryEligible) {
+      return res.status(404).json({ message: "The Quick Order payment was not found." });
+    }
+    if (!verifyQuickOrderRazorpaySignature(
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      process.env.RAZORPAY_KEY_SECRET ?? "",
+    )) {
+      return res.status(400).json({ message: "The payment signature could not be verified." });
+    }
+
+    try {
+      const order = await finalizeCapturedRazorpayPayment(razorpay_order_id, razorpay_payment_id);
+      if (
+        order?.orderId &&
+        isRazorpayOrderPaymentComplete(order.paymentStatus)
+      ) {
+        return res.json({
+          status: "completed",
+          orderId: String(order.orderId),
+          total: Number(order.total ?? pending.orderPayload.total),
+          deliveryDate: String(order.deliveryDate ?? pending.orderPayload.deliveryDate),
+        });
+      }
+      return res.status(202).json({
+        status: "processing",
+        processing: true,
+        message: "Payment is verified and the order is still being finalized.",
+      });
+    } catch (error: any) {
+      if (error?.statusCode === 400 || error?.statusCode === 409) {
+        return res.status(error.statusCode).json({ message: error.message });
+      }
+      return res.status(202).json({
+        status: "processing",
+        processing: true,
+        message: "Payment confirmation is still processing.",
+      });
+    }
+  });
+
   app.post("/api/razorpay/finalize-order", async (req, res) => {
     if (!razorpay) return res.status(503).json({ message: "Payment service not configured" });
     const razorpayOrderId = String(req.body?.razorpayOrderId ?? "");
@@ -3802,6 +4400,10 @@ export async function registerRoutes(
         isInternalPaymentFinalizer;
       const isPendingOnlinePaymentCreation =
         isPendingRazorpayCreation || isPendingPhonePeCreation;
+      const isQuickOrderFinalizer =
+        isInternalPaymentFinalizer &&
+        parsedInput.source === "quickorder" &&
+        Boolean(parsedInput.razorpayOrderId);
       // Payment initiation already stored the authoritative delivery date.
       // Trusted finalizers reuse it rather than recalculating after callbacks
       // or retries cross 5 PM or midnight in India.
@@ -4547,7 +5149,7 @@ export async function registerRoutes(
         notes: input.notes?.trim() || null,
         voiceNoteId: input.voiceNoteId ?? null,
         status: "pending",
-        source: "online",
+        source: isQuickOrderFinalizer ? "quickorder" : "online",
         ...(input.attribution && input.attribution.ts <= Date.now() && Date.now() - input.attribution.ts <= 7 * 24 * 60 * 60 * 1000 ? {
           utm_source: input.attribution.utm_source || null,
           utm_medium: input.attribution.utm_medium || null,
@@ -4662,27 +5264,29 @@ export async function registerRoutes(
         }, input.customerId);
       }
 
-      // Send order confirmation WhatsApp message (fire-and-forget)
-      try {
-        const itemsList = (order.items as any[])
-          .flatMap((item: any) => [
-            `• ${item.name} x${item.quantity ?? 1} — ₹${(item.price ?? 0) * (item.quantity ?? 1)}`,
-            ...(item.addOns ?? []).map((addOn: any) =>
-              `  • Add-on: ${addOn.name} x${addOn.quantity} — ₹${addOn.price * addOn.quantity}`,
-            ),
-          ])
-          .join("\n");
-        const paymentLabel = (order as any).paymentMethod === "upi" ? "UPI (Paid)" : "Cash on Delivery";
-        sendWhatsApp("order_confirmed_fishtokri", order.phone, [
-          order.customerName || "Customer",
-          generatedOrderId,
-          order.address || order.deliveryArea || "Your address",
-          itemsList,
-          total.toString(),
-          paymentLabel,
-        ]).catch(() => {});
-      } catch (waErr) {
-        console.error("[WhatsApp] Order confirmation error:", waErr);
+      // Quick Order has no WhatsApp connection or notification side effect.
+      if (!isQuickOrderFinalizer) {
+        try {
+          const itemsList = (order.items as any[])
+            .flatMap((item: any) => [
+              `• ${item.name} x${item.quantity ?? 1} — ₹${(item.price ?? 0) * (item.quantity ?? 1)}`,
+              ...(item.addOns ?? []).map((addOn: any) =>
+                `  • Add-on: ${addOn.name} x${addOn.quantity} — ₹${addOn.price * addOn.quantity}`,
+              ),
+            ])
+            .join("\n");
+          const paymentLabel = (order as any).paymentMethod === "upi" ? "UPI (Paid)" : "Cash on Delivery";
+          sendWhatsApp("order_confirmed_fishtokri", order.phone, [
+            order.customerName || "Customer",
+            generatedOrderId,
+            order.address || order.deliveryArea || "Your address",
+            itemsList,
+            total.toString(),
+            paymentLabel,
+          ]).catch(() => {});
+        } catch (waErr) {
+          console.error("[WhatsApp] Order confirmation error:", waErr);
+        }
       }
 
       // Track coupon in activeCoupons after successful order creation

@@ -28,7 +28,14 @@ export function getHubHeaders(): Record<string, string> {
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
-    throw new Error(`${res.status}: ${text}`);
+    let message = `${res.status}: ${text}`;
+    let code: string | undefined;
+    try {
+      const payload = JSON.parse(text);
+      if (typeof payload?.message === "string") message = `${res.status}: ${payload.message}`;
+      if (typeof payload?.code === "string") code = payload.code;
+    } catch {}
+    throw Object.assign(new Error(message), { status: res.status, code });
   }
 }
 
@@ -36,8 +43,9 @@ export async function apiRequest(
   method: string,
   url: string,
   data?: unknown | undefined,
+  extraHeaders: Record<string, string> = {},
 ): Promise<Response> {
-  const headers: Record<string, string> = { ...getHubHeaders() };
+  const headers: Record<string, string> = { ...getHubHeaders(), ...extraHeaders };
   if (data) headers["Content-Type"] = "application/json";
 
   const res = await fetch(url, {

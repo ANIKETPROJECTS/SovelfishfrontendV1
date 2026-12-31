@@ -129,6 +129,7 @@ function QuickOrder() {
   const [orderId, setOrderId] = useState("");
   const verificationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const paymentCallbackReceived = useRef(false);
+  const checkoutAttemptId = useRef("");
   const alive = useRef(true);
 
   const refreshCatalog = useCallback(async () => {
@@ -291,6 +292,11 @@ function QuickOrder() {
             quantity: quantities[product.optionKey],
           })),
         },
+        {
+          "Idempotency-Key": checkoutAttemptId.current || (
+            checkoutAttemptId.current = window.crypto.randomUUID()
+          ),
+        },
       );
       const checkout = await readJsonResponse<any>(response);
       const key = checkout?.razorpayKeyId;
@@ -341,6 +347,7 @@ function QuickOrder() {
       payment.on("payment.failed", (failure) => {
         if (!alive.current) return;
         paymentCallbackReceived.current = false;
+        checkoutAttemptId.current = "";
         setNotice("");
         setError(failure?.error?.description ?? "Payment did not complete. You can try again.");
         setSubmitting(false);
@@ -349,10 +356,14 @@ function QuickOrder() {
     } catch (cause: any) {
       if (!alive.current) return;
       if (cause?.status === 409 || cause?.code === "STOCK_UNAVAILABLE") {
+        checkoutAttemptId.current = "";
         await refreshCatalog();
         setStep("products");
         setError("Availability changed. We refreshed the catalog; please review your quantities.");
       } else {
+        if (["PAYMENT_ATTEMPT_TERMINAL", "CHECKOUT_CHANGED"].includes(cause?.code)) {
+          checkoutAttemptId.current = "";
+        }
         setError(cause?.message ?? "Checkout could not be started. Please try again.");
       }
       setSubmitting(false);
