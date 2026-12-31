@@ -20,6 +20,7 @@ import Profile from "@/pages/storefront/Profile";
 import ComboDetail from "@/pages/storefront/ComboDetail";
 import CombosPage from "@/pages/storefront/CombosPage";
 import AddAddress from "@/pages/storefront/AddAddress";
+import QuickOrder from "@/pages/storefront/QuickOrder";
 import { PolicyPage } from "@/pages/storefront/PolicyPage";
 import Login from "@/pages/admin/Login";
 import Dashboard from "@/pages/admin/Dashboard";
@@ -66,6 +67,7 @@ function Router() {
       />
       <Route path="/category/:categoryName" component={CategoryPage} />
       <Route path="/preorder" component={PreorderPage} />
+      <Route path="/quickorder" component={QuickOrder} />
       <Route path="/product/:id" component={ProductDetail} />
       <Route path="/recipe/product/:productId/:recipeIndex" component={RecipeDetail} />
       <Route path="/recipe/:category/:index" component={RecipeDetail} />

@@ -1,0 +1,670 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useHub } from "@/context/HubContext";
+import { apiRequest } from "@/lib/queryClient";
+
+type QuickOrderProduct = {
+  optionKey: string;
+  name: string;
+  weight?: string | number | null;
+  unit?: string | null;
+  price: number;
+  availableQuantity: number;
+};
+
+type QuickOrderArea = {
+  name: string;
+  charge?: number;
+  deliveryCharge?: number;
+};
+
+type QuickOrderCatalog = {
+  products: QuickOrderProduct[];
+  areas: QuickOrderArea[];
+  deliveryDate: string;
+};
+
+type QuickOrderCustomer = {
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+  cityArea: string;
+};
+
+type VerificationValues = {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+};
+
+type RazorpayOptions = {
+  key: string;
+  order_id: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  prefill: { name: string; email?: string; contact: string };
+  handler: (response: VerificationValues) => void;
+  modal?: { ondismiss?: () => void };
+};
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayOptions) => {
+      open: () => void;
+      on: (event: string, callback: (response: any) => void) => void;
+    };
+  }
+}
+
+const formatRupees = (amount: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(Number.isFinite(amount) ? amount : 0);
+
+async function readJsonResponse<T>(response: Response): Promise<T> {
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = typeof payload?.message === "string"
+      ? payload.message
+      : `Request failed (${response.status}).`;
+    throw Object.assign(new Error(message), {
+      status: response.status,
+      code: payload?.code,
+    });
+  }
+  return payload as T;
+}
+
+async function loadRazorpayCheckout(): Promise<boolean> {
+  if (window.Razorpay) return true;
+  const existing = document.querySelector<HTMLScriptElement>(
+    'script[src="https://checkout.razorpay.com/v1/checkout.js"]',
+  );
+  if (existing) {
+    return new Promise((resolve) => {
+      existing.addEventListener("load", () => resolve(Boolean(window.Razorpay)), { once: true });
+      existing.addEventListener("error", () => resolve(false), { once: true });
+      if (window.Razorpay) resolve(true);
+    });
+  }
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
+function isVerificationPending(payload: any): boolean {
+  const status = String(
+    payload?.status ?? payload?.state ?? payload?.paymentStatus ?? payload?.orderStatus ?? "",
+  ).toLowerCase();
+  return payload?.processing === true ||
+    ["pending", "processing", "captured_pending_order"].includes(status);
+}
+
+function QuickOrder() {
+  const { selectedSubHub, isHubReady, openPicker } = useHub();
+  const subHubId = selectedSubHub?.id ?? "";
+  const [catalog, setCatalog] = useState<QuickOrderCatalog | null>(null);
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [customer, setCustomer] = useState<QuickOrderCustomer>({
+    name: "",
+    phone: "",
+    email: "",
+    address: "",
+    cityArea: "",
+  });
+  const [step, setStep] = useState<"products" | "details" | "pay">("products");
+  const [loadingCatalog, setLoadingCatalog] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [pendingVerification, setPendingVerification] = useState<VerificationValues | null>(null);
+  const [pendingTotal, setPendingTotal] = useState<number | null>(null);
+  const [pendingDeliveryDate, setPendingDeliveryDate] = useState("");
+  const [orderId, setOrderId] = useState("");
+  const verificationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const paymentCallbackReceived = useRef(false);
+  const alive = useRef(true);
+
+  const catalogUrl = useMemo(
+    () => `/api/public/quick-order/${encodeURIComponent(subHubId)}/catalog`,
+    [subHubId],
+  );
+
+  const refreshCatalog = useCallback(async () => {
+    if (!subHubId || !isHubReady) return;
+    setLoadingCatalog(true);
+    setError("");
+    try {
+      const response = await apiRequest("GET", catalogUrl);
+      const payload = await readJsonResponse<any>(response);
+      if (!Array.isArray(payload?.products) || !Array.isArray(payload?.areas)) {
+        throw new Error("The guest checkout catalog is not available from this server yet.");
+      }
+      const products = payload.products.filter((product: any) =>
+        typeof product?.optionKey === "string" &&
+        product.optionKey.length > 0 &&
+        typeof product?.name === "string" &&
+        Number.isFinite(Number(product?.price)) &&
+        Number.isFinite(Number(product?.availableQuantity)) &&
+        Number(product.availableQuantity) > 0,
+      ).map((product: any) => ({
+        optionKey: product.optionKey,
+        name: product.name,
+        weight: product.weight ?? null,
+        unit: product.unit ?? null,
+        price: Number(product.price),
+        availableQuantity: Math.max(0, Math.floor(Number(product.availableQuantity))),
+      }));
+      setCatalog({
+        products,
+        areas: payload.areas.filter((area: any) =>
+          typeof area?.name === "string" &&
+          Number.isFinite(Number(area?.deliveryCharge ?? area?.charge)),
+        ).map((area: any) => ({
+          name: area.name,
+          charge: Number(area.charge ?? area.deliveryCharge),
+          deliveryCharge: Number(area.deliveryCharge ?? area.charge),
+        })),
+        deliveryDate: typeof payload.deliveryDate === "string" ? payload.deliveryDate : "",
+      });
+      setQuantities((previous) => {
+        const next: Record<string, number> = {};
+        for (const product of products) {
+          next[product.optionKey] = Math.min(
+            previous[product.optionKey] ?? 0,
+            product.availableQuantity,
+          );
+        }
+        return next;
+      });
+    } catch (cause: any) {
+      setError(cause?.message ?? "The product list could not be loaded. Please try again.");
+      setCatalog(null);
+    } finally {
+      setLoadingCatalog(false);
+    }
+  }, [catalogUrl, isHubReady, subHubId]);
+
+  useEffect(() => {
+    alive.current = true;
+    void refreshCatalog();
+    return () => {
+      alive.current = false;
+      if (verificationTimer.current) clearTimeout(verificationTimer.current);
+    };
+  }, [refreshCatalog]);
+
+  const selectedProducts = useMemo(
+    () => (catalog?.products ?? []).filter((product) => (quantities[product.optionKey] ?? 0) > 0),
+    [catalog, quantities],
+  );
+  const subtotal = selectedProducts.reduce(
+    (sum, product) => sum + product.price * (quantities[product.optionKey] ?? 0),
+    0,
+  );
+  const selectedArea = catalog?.areas.find((area) => area.name === customer.cityArea) ?? null;
+  const deliveryCharge = Number(selectedArea?.deliveryCharge ?? selectedArea?.charge ?? 0);
+  const estimatedTotal = subtotal + deliveryCharge;
+
+  const setQuantity = (product: QuickOrderProduct, nextQuantity: number) => {
+    const capped = Math.max(0, Math.min(product.availableQuantity, Math.floor(nextQuantity)));
+    setQuantities((current) => ({ ...current, [product.optionKey]: capped }));
+  };
+
+  const setCustomerField = (field: keyof QuickOrderCustomer, value: string) => {
+    setCustomer((current) => ({ ...current, [field]: value }));
+  };
+
+  const beginVerification = useCallback(async (
+    values: VerificationValues,
+    attempt = 0,
+  ): Promise<void> => {
+    if (!alive.current) return;
+    setPendingVerification(values);
+    setSubmitting(true);
+    setError("");
+    setNotice("Payment received. Confirming your order…");
+    try {
+      const response = await apiRequest(
+        "POST",
+        "/api/public/quick-order/verify-payment",
+        values,
+      );
+      const result = await readJsonResponse<any>(response);
+      if (typeof result?.orderId === "string" && result.orderId.trim()) {
+        if (!alive.current) return;
+        setOrderId(result.orderId);
+        setPendingVerification(null);
+        setNotice("");
+        setError("");
+        setSubmitting(false);
+        return;
+      }
+      if (isVerificationPending(result)) {
+        setError("");
+        setNotice("Your payment is being confirmed. We’ll keep checking without starting another payment.");
+        setSubmitting(false);
+        if (attempt < 10 && alive.current) {
+          verificationTimer.current = setTimeout(() => {
+            void beginVerification(values, attempt + 1);
+          }, 3000);
+        }
+        return;
+      }
+      throw new Error(result?.message ?? "We could not confirm the order yet.");
+    } catch (cause: any) {
+      if (!alive.current) return;
+      setNotice("We’re still checking your payment. Do not pay again while this check is pending.");
+      setError(cause?.message ?? "Order confirmation is taking longer than expected.");
+      setSubmitting(false);
+      if (attempt < 10 && alive.current) {
+        verificationTimer.current = setTimeout(() => {
+          void beginVerification(values, attempt + 1);
+        }, 3000);
+      }
+    }
+  }, []);
+
+  const openPayment = async () => {
+    if (!catalog || !subHubId || !selectedArea || selectedProducts.length === 0) return;
+    setSubmitting(true);
+    setError("");
+    setNotice("");
+    try {
+      const scriptReady = await loadRazorpayCheckout();
+      if (!scriptReady || !window.Razorpay) {
+        throw new Error("Secure payment could not be loaded. Check your connection and try again.");
+      }
+      const response = await apiRequest(
+        "POST",
+        `/api/public/quick-order/${encodeURIComponent(subHubId)}/checkouts`,
+        {
+          customer: {
+            name: customer.name.trim(),
+            phone: customer.phone.trim(),
+            email: customer.email.trim(),
+            address: customer.address.trim(),
+            cityArea: customer.cityArea,
+          },
+          items: selectedProducts.map((product) => ({
+            optionKey: product.optionKey,
+            quantity: quantities[product.optionKey],
+          })),
+        },
+      );
+      const checkout = await readJsonResponse<any>(response);
+      const key = checkout?.razorpayKeyId;
+      const razorpayOrderId = checkout?.razorpayOrderId;
+      const amount = Number(checkout?.amount);
+      const currency = String(checkout?.currency ?? "INR");
+      if (
+        typeof key !== "string" || !key ||
+        typeof razorpayOrderId !== "string" || !razorpayOrderId ||
+        !Number.isInteger(amount) || amount <= 0
+      ) {
+        throw new Error("The payment service returned an incomplete checkout. Please try again.");
+      }
+      const serverTotal = Number.isFinite(Number(checkout.total))
+        ? Number(checkout.total)
+        : amount / 100;
+      setPendingTotal(serverTotal);
+      setPendingDeliveryDate(
+        typeof checkout.deliveryDate === "string" ? checkout.deliveryDate : catalog.deliveryDate,
+      );
+      setStep("pay");
+      paymentCallbackReceived.current = false;
+
+      const payment = new window.Razorpay({
+        key,
+        order_id: razorpayOrderId,
+        amount,
+        currency,
+        name: "Fresh Stock Xchange",
+        description: "Quick order",
+        prefill: {
+          name: customer.name.trim(),
+          email: customer.email.trim() || undefined,
+          contact: customer.phone.trim(),
+        },
+        handler: (values) => {
+          paymentCallbackReceived.current = true;
+          void beginVerification(values);
+        },
+        modal: {
+          ondismiss: () => {
+            if (!alive.current || paymentCallbackReceived.current) return;
+            setNotice("Payment window closed. You can return to Pay when ready.");
+            setSubmitting(false);
+          },
+        },
+      });
+      payment.on("payment.failed", (failure) => {
+        if (!alive.current) return;
+        paymentCallbackReceived.current = false;
+        setNotice("");
+        setError(failure?.error?.description ?? "Payment did not complete. You can try again.");
+        setSubmitting(false);
+      });
+      payment.open();
+    } catch (cause: any) {
+      if (!alive.current) return;
+      if (cause?.status === 409 || cause?.code === "STOCK_UNAVAILABLE") {
+        await refreshCatalog();
+        setStep("products");
+        setError("Availability changed. We refreshed the catalog; please review your quantities.");
+      } else {
+        setError(cause?.message ?? "Checkout could not be started. Please try again.");
+      }
+      setSubmitting(false);
+    }
+  };
+
+  const retryVerification = () => {
+    if (!pendingVerification || submitting) return;
+    if (verificationTimer.current) clearTimeout(verificationTimer.current);
+    void beginVerification(pendingVerification);
+  };
+
+  const steps = [
+    { key: "products", label: "Products" },
+    { key: "details", label: "Details" },
+    { key: "pay", label: "Pay" },
+  ] as const;
+
+  if (orderId) {
+    return (
+      <main className="min-h-screen bg-white px-4 py-12 text-[#1B324D]">
+        <section className="mx-auto w-full max-w-md rounded-2xl border border-emerald-100 p-6 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-2xl text-emerald-700" aria-hidden="true">✓</div>
+          <h1 className="text-xl font-semibold">Order confirmed</h1>
+          <p className="mt-2 text-sm text-slate-600">Order {orderId}</p>
+          {pendingTotal != null && <p className="mt-3 font-semibold">{formatRupees(pendingTotal)}</p>}
+          {pendingDeliveryDate && <p className="mt-1 text-sm text-slate-600">Delivery: {pendingDeliveryDate}</p>}
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-white px-4 pb-12 pt-7 text-[#1B324D] sm:px-6">
+      <div className="mx-auto w-full max-w-xl">
+        <header className="mb-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#59C39E]">Fresh Stock Xchange</p>
+          <h1 className="mt-1 text-2xl font-semibold">Quick order</h1>
+          {selectedSubHub?.name && <p className="mt-1 text-sm text-slate-500">{selectedSubHub.name}</p>}
+        </header>
+
+        <nav aria-label="Checkout steps" className="mb-6 grid grid-cols-3 gap-2">
+          {steps.map((item, index) => {
+            const active = item.key === step;
+            const completed = steps.findIndex((entry) => entry.key === step) > index;
+            return (
+              <div
+                key={item.key}
+                aria-current={active ? "step" : undefined}
+                className={`border-b-2 pb-2 text-sm ${active ? "border-[#1B324D] font-semibold text-[#1B324D]" : completed ? "border-[#59C39E] text-[#1B324D]" : "border-slate-200 text-slate-400"}`}
+              >
+                {index + 1}. {item.label}
+              </div>
+            );
+          })}
+        </nav>
+
+        {!isHubReady || !subHubId ? (
+          <section className="rounded-xl border border-slate-200 p-5">
+            <p className="text-sm text-slate-700">Choose your delivery location to see available products.</p>
+            <button
+              type="button"
+              onClick={openPicker}
+              className="mt-4 min-h-11 rounded-lg bg-[#1B324D] px-4 text-sm font-semibold text-white"
+            >
+              Choose location
+            </button>
+          </section>
+        ) : null}
+
+        {isHubReady && subHubId && step === "products" && (
+          <section aria-labelledby="quick-order-products-title">
+            <h2 id="quick-order-products-title" className="sr-only">Choose products</h2>
+            {loadingCatalog ? (
+              <p role="status" className="py-8 text-center text-sm text-slate-500">Loading products…</p>
+            ) : catalog ? (
+              <>
+                {catalog.products.length === 0 ? (
+                  <p className="rounded-xl border border-slate-200 p-5 text-sm text-slate-600">No products are available right now.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
+                    {catalog.products.map((product) => {
+                      const quantity = quantities[product.optionKey] ?? 0;
+                      const weightLabel = [product.weight, product.unit].filter(Boolean).join(" ");
+                      return (
+                        <li key={product.optionKey} className="flex items-center justify-between gap-3 p-4">
+                          <div className="min-w-0">
+                            <p className="font-medium">{product.name}</p>
+                            {weightLabel && <p className="mt-0.5 text-sm text-slate-500">{weightLabel}</p>}
+                            <p className="mt-1 text-sm font-semibold">{formatRupees(product.price)}</p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-3">
+                            <button
+                              type="button"
+                              aria-label={`Remove one ${product.name}`}
+                              onClick={() => setQuantity(product, quantity - 1)}
+                              disabled={quantity === 0}
+                              className="h-10 w-10 rounded-full border border-slate-300 text-lg disabled:opacity-40"
+                            >−</button>
+                            <span className="w-5 text-center tabular-nums" aria-live="polite">{quantity}</span>
+                            <button
+                              type="button"
+                              aria-label={`Add one ${product.name}`}
+                              onClick={() => setQuantity(product, quantity + 1)}
+                              disabled={quantity >= product.availableQuantity}
+                              className="h-10 w-10 rounded-full border border-slate-300 text-lg disabled:opacity-40"
+                            >+</button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <div className="mt-4 flex items-center justify-between text-base font-semibold">
+                  <span>Cart total</span>
+                  <span>{formatRupees(subtotal)}</span>
+                </div>
+                {catalog.deliveryDate && (
+                  <p className="mt-2 text-sm text-slate-500">Delivery: {catalog.deliveryDate}</p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setError(""); setStep("details"); }}
+                  disabled={selectedProducts.length === 0}
+                  className="mt-6 min-h-12 w-full rounded-lg bg-[#1B324D] px-4 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Continue to details
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void refreshCatalog()}
+                disabled={loadingCatalog}
+                className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold"
+              >
+                Try loading products again
+              </button>
+            )}
+          </section>
+        )}
+
+        {isHubReady && subHubId && step === "details" && (
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void openPayment();
+            }}
+          >
+            <label className="block text-sm font-medium">
+              Name
+              <input
+                required
+                autoComplete="name"
+                value={customer.name}
+                onChange={(event) => setCustomerField("name", event.target.value)}
+                className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base font-normal outline-none focus:border-[#1B324D] focus:ring-2 focus:ring-[#1B324D]/15"
+              />
+            </label>
+            <label className="block text-sm font-medium">
+              Phone
+              <input
+                required
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                pattern="[6-9][0-9]{9}"
+                title="Enter a valid 10-digit Indian mobile number."
+                value={customer.phone}
+                onChange={(event) => setCustomerField("phone", event.target.value)}
+                className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base font-normal outline-none focus:border-[#1B324D] focus:ring-2 focus:ring-[#1B324D]/15"
+              />
+            </label>
+            <label className="block text-sm font-medium">
+              Email <span className="font-normal text-slate-500">(optional)</span>
+              <input
+                type="email"
+                autoComplete="email"
+                value={customer.email}
+                onChange={(event) => setCustomerField("email", event.target.value)}
+                className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base font-normal outline-none focus:border-[#1B324D] focus:ring-2 focus:ring-[#1B324D]/15"
+              />
+            </label>
+            <label className="block text-sm font-medium">
+              Full delivery address
+              <textarea
+                required
+                autoComplete="street-address"
+                rows={3}
+                value={customer.address}
+                onChange={(event) => setCustomerField("address", event.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-normal outline-none focus:border-[#1B324D] focus:ring-2 focus:ring-[#1B324D]/15"
+              />
+            </label>
+            <label className="block text-sm font-medium">
+              City / area
+              <select
+                required
+                value={customer.cityArea}
+                onChange={(event) => setCustomerField("cityArea", event.target.value)}
+                className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base font-normal outline-none focus:border-[#1B324D] focus:ring-2 focus:ring-[#1B324D]/15"
+              >
+                <option value="">Choose area</option>
+                {(catalog?.areas ?? []).map((area) => (
+                  <option key={area.name} value={area.name}>{area.name}</option>
+                ))}
+              </select>
+            </label>
+            {selectedArea && (
+              <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm">
+                <div className="flex justify-between gap-3"><span>Items</span><span>{formatRupees(subtotal)}</span></div>
+                <div className="flex justify-between gap-3"><span>Delivery</span><span>{formatRupees(deliveryCharge)}</span></div>
+                <div className="flex justify-between gap-3 border-t border-slate-200 pt-2 font-semibold"><span>Estimated total</span><span>{formatRupees(estimatedTotal)}</span></div>
+                {catalog?.deliveryDate && <p className="pt-1 text-slate-500">Delivery date: {catalog.deliveryDate}</p>}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => { setError(""); setStep("products"); }}
+                className="min-h-12 rounded-lg border border-slate-300 px-3 font-semibold"
+              >
+                Back
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || !selectedArea || !customer.name.trim() || !customer.phone.trim() || !customer.address.trim()}
+                className="min-h-12 rounded-lg bg-[#1B324D] px-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {submitting ? "Preparing…" : "Continue to pay"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {isHubReady && subHubId && step === "pay" && (
+          <section className="rounded-xl border border-slate-200 p-5">
+            {pendingVerification ? (
+              <>
+                <h2 className="font-semibold">Confirming your order</h2>
+                <p role="status" className="mt-2 text-sm text-slate-600">{notice}</p>
+                {error && <p className="mt-2 text-sm text-rose-700">{error}</p>}
+                {pendingTotal != null && (
+                  <p className="mt-4 flex justify-between font-semibold">
+                    <span>Total</span><span>{formatRupees(pendingTotal)}</span>
+                  </p>
+                )}
+                {pendingDeliveryDate && <p className="mt-2 text-sm text-slate-500">Delivery: {pendingDeliveryDate}</p>}
+                <button
+                  type="button"
+                  onClick={retryVerification}
+                  disabled={submitting}
+                  className="mt-5 min-h-12 w-full rounded-lg bg-[#1B324D] px-4 font-semibold text-white disabled:opacity-50"
+                >
+                  {submitting ? "Checking…" : "Check payment status"}
+                </button>
+              </>
+            ) : (
+              <>
+                <h2 className="font-semibold">Ready to pay</h2>
+                <p className="mt-2 text-sm text-slate-600">Your total and delivery date are confirmed by the checkout service.</p>
+                {pendingTotal != null && (
+                  <p className="mt-4 flex justify-between font-semibold">
+                    <span>Total</span><span>{formatRupees(pendingTotal)}</span>
+                  </p>
+                )}
+                {pendingDeliveryDate && <p className="mt-2 text-sm text-slate-500">Delivery: {pendingDeliveryDate}</p>}
+                <div className="mt-5 grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => { setError(""); setNotice(""); setStep("details"); }}
+                    disabled={submitting}
+                    className="min-h-12 rounded-lg border border-slate-300 px-3 font-semibold disabled:opacity-50"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void openPayment()}
+                    disabled={submitting}
+                    className="min-h-12 rounded-lg bg-[#1B324D] px-3 font-semibold text-white disabled:opacity-50"
+                  >
+                    {submitting ? "Preparing…" : "Pay securely"}
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
+        {(error || notice) && step !== "pay" && (
+          <div className="mt-4 space-y-2" aria-live="polite">
+            {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+            {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+          </div>
+        )}
+        {error && step === "pay" && !pendingVerification && (
+          <p role="alert" className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>
+        )}
+      </div>
+    </main>
+  );
+}
+
+export default QuickOrder;
