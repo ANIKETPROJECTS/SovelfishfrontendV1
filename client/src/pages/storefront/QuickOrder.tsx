@@ -778,8 +778,8 @@ function QuickOrder() {
                                  const quantity = quantities[product.optionKey] ?? 0;
                                   const weightLabel = formatProductWeight(product.weight, product.unit);
                                  return (
-                                      <li key={product.optionKey} className="px-1 py-3 sm:px-6 sm:py-4">
-                                         <div className="flex min-h-10 items-center justify-between gap-2">
+                                       <li key={product.optionKey} className="px-3 py-3 sm:px-6 sm:py-4">
+                                          <div className="flex min-h-10 items-center justify-between gap-1">
                                            <p className="min-w-0 max-w-[54%] truncate text-[14px] font-semibold text-black sm:text-base" title={product.name}>{product.name}</p>
                                            <span className="shrink-0 whitespace-nowrap text-[14px] font-medium text-black sm:text-base">{weightLabel || "—"}</span>
                                            <span className="shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-black sm:text-base">{formatProductPrice(product.price)}</span>
