@@ -673,9 +673,6 @@ function QuickOrder() {
             {pendingDeliveryDate && (
               <p className="mt-1 text-sm text-slate-600">Delivery date: {formatReceiptDate(pendingDeliveryDate)}</p>
             )}
-            <p className="mt-2 text-xs leading-5 text-slate-500">
-              Orders placed before 5:00 PM are expected within 1 hour. Orders placed after 5:00 PM are scheduled for the next day, 9:00–10:00 AM.
-            </p>
             <div className="mt-4 border-t border-slate-100 pt-4">
               <p className="font-medium">{address.name}</p>
               <p className="mt-1 text-sm text-slate-600">{whatsappPhone}</p>
