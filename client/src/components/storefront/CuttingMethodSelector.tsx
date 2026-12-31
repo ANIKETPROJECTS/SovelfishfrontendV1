@@ -39,8 +39,8 @@ export function CuttingMethodSelector({
             : "min-h-12 gap-2.5 rounded-xl px-3.5 py-3 text-sm"
         } ${
           checked
-            ? "border-[#C8651B] bg-[#FFF5EB] text-[#7B3A14]"
-            : "border-border/50 bg-white text-foreground hover:border-[#E8883A]"
+            ? "border-2 border-[#1B324D] bg-white text-[#1B324D]"
+            : "border border-border/50 bg-white text-foreground hover:border-[#1B324D]"
         }`}
       >
         <input
@@ -50,7 +50,7 @@ export function CuttingMethodSelector({
           required={index === 0}
           checked={checked}
           onChange={() => onChange([method])}
-          className="h-4 w-4 shrink-0 accent-[#C8651B]"
+          className="h-4 w-4 shrink-0 accent-[#1B324D]"
         />
         <span className="leading-snug">{method}</span>
       </label>
