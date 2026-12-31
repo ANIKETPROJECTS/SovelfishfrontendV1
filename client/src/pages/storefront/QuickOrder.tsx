@@ -451,7 +451,6 @@ function QuickOrder() {
     ].filter(Boolean).join(", ");
     const deliveryAddressDetail = {
       ...normalizedAddress,
-      _id: null,
       cityArea: selectedArea.name,
       city: selectedArea.name,
     };

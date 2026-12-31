@@ -72,6 +72,16 @@ test("quick-order checkout schema accepts only trusted selections and detailed a
   }).success, false);
   assert.equal(quickOrderCheckoutRequestSchema.safeParse({
     ...base,
+    customer: {
+      ...base.customer,
+      deliveryAddressDetail: {
+        ...base.customer.deliveryAddressDetail,
+        _id: null,
+      },
+    },
+  }).success, false);
+  assert.equal(quickOrderCheckoutRequestSchema.safeParse({
+    ...base,
     subHubId: PRODUCT_ID,
   }).success, false);
   assert.equal(quickOrderCheckoutRequestSchema.safeParse({
