@@ -16,6 +16,7 @@ const createEmptyOtp = () => Array.from({ length: OTP_DIGIT_COUNT }, () => "");
 
 interface OtpModalProps {
   open: boolean;
+  initialPhone?: string;
   onClose: () => void;
 }
 
@@ -53,7 +54,7 @@ function SolidButton({
   );
 }
 
-export function OtpModal({ open, onClose }: OtpModalProps) {
+export function OtpModal({ open, initialPhone = "", onClose }: OtpModalProps) {
   const [phone, setPhone] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -77,14 +78,14 @@ export function OtpModal({ open, onClose }: OtpModalProps) {
 
   useEffect(() => {
     if (open) {
-      setPhone("");
+      setPhone(initialPhone.replace(/\D/g, "").slice(0, 10));
       setOtpSent(false);
       setShowSuccess(false);
       setOtp(createEmptyOtp());
       // Do not focus the phone field on open: mobile browsers would raise
       // the keyboard before the customer has had a chance to orient.
     }
-  }, [open]);
+  }, [initialPhone, open]);
 
   useEffect(() => {
     if (!open) {

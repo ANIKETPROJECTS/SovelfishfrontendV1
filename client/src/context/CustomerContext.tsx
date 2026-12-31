@@ -9,7 +9,7 @@ interface CustomerContextValue {
   isLoading: boolean;
   refetch: () => void;
   logout: () => Promise<void>;
-  openLoginModal: () => void;
+  openLoginModal: (phone?: string) => void;
 }
 
 const CustomerContext = createContext<CustomerContextValue>({
@@ -23,6 +23,7 @@ const CustomerContext = createContext<CustomerContextValue>({
 export function CustomerProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [loginPhone, setLoginPhone] = useState("");
 
   const { data: customer = null, isLoading, refetch } = useQuery<Customer | null>({
     queryKey: ["/api/customer/me"],
@@ -43,15 +44,22 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
     queryClient.removeQueries({ queryKey: ["/api/customer/me/orders"] });
   }, [queryClient]);
 
-  const openLoginModal = useCallback(() => {
-    if (!TEMPORARY_GUEST_CHECKOUT_ENABLED) setLoginModalOpen(true);
+  const openLoginModal = useCallback((phone = "") => {
+    if (!TEMPORARY_GUEST_CHECKOUT_ENABLED) {
+      setLoginPhone(phone.replace(/\D/g, "").slice(0, 10));
+      setLoginModalOpen(true);
+    }
   }, []);
 
   return (
     <CustomerContext.Provider value={{ customer, isLoading, refetch, logout, openLoginModal }}>
       {children}
       {!TEMPORARY_GUEST_CHECKOUT_ENABLED && (
-        <OtpModal open={loginModalOpen} onClose={() => setLoginModalOpen(false)} />
+        <OtpModal
+          open={loginModalOpen}
+          initialPhone={loginPhone}
+          onClose={() => setLoginModalOpen(false)}
+        />
       )}
     </CustomerContext.Provider>
   );

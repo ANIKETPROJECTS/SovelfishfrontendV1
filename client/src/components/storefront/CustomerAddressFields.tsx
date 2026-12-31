@@ -30,6 +30,8 @@ export function CustomerAddressFields({
   onRetryCityAreas,
   areaSelectId,
   onMapPinChange,
+  showPhone = true,
+  showAddressType = true,
 }: {
   form: CustomerAddressDraft;
   onChange: (form: CustomerAddressDraft) => void;
@@ -39,6 +41,8 @@ export function CustomerAddressFields({
   onRetryCityAreas: () => void;
   areaSelectId: string;
   onMapPinChange?: (coordinates: AddressCoordinates | null) => void;
+  showPhone?: boolean;
+  showAddressType?: boolean;
 }) {
   const updateField = <K extends keyof CustomerAddressDraft>(
     field: K,
@@ -106,24 +110,26 @@ export function CustomerAddressFields({
         />
       </div>
 
-      <div className="space-y-1">
-        <Label htmlFor={`${areaSelectId}-phone`} className="text-xs text-[#80634e]">
-          Phone *
-        </Label>
-        <Input
-          id={`${areaSelectId}-phone`}
-          type="tel"
-          inputMode="numeric"
-          maxLength={10}
-          value={form.phone}
-          onChange={(event) =>
-            updateField("phone", event.target.value.replace(/\D/g, "").slice(0, 10))
-          }
-          placeholder="10-digit mobile number"
-          className={inputClassName}
-          data-testid="input-address-phone"
-        />
-      </div>
+      {showPhone && (
+        <div className="space-y-1">
+          <Label htmlFor={`${areaSelectId}-phone`} className="text-xs text-[#80634e]">
+            Phone *
+          </Label>
+          <Input
+            id={`${areaSelectId}-phone`}
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            value={form.phone}
+            onChange={(event) =>
+              updateField("phone", event.target.value.replace(/\D/g, "").slice(0, 10))
+            }
+            placeholder="10-digit mobile number"
+            className={inputClassName}
+            data-testid="input-address-phone"
+          />
+        </div>
+      )}
 
       <div className="space-y-1">
         <Label htmlFor={`${areaSelectId}-building`} className="text-xs text-[#80634e]">
@@ -189,50 +195,52 @@ export function CustomerAddressFields({
         )}
       </div>
 
-      <div className="space-y-2">
-        <Label className="text-xs text-[#80634e]">Address type *</Label>
-        <div className="flex flex-wrap gap-2">
-          {TYPE_OPTIONS.map((option) => {
-            const selected = form.type === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() =>
-                  onChange({
-                    ...form,
-                    type: option.value,
-                    label:
-                      option.value === "house"
-                        ? "Home"
-                        : option.value === "office"
-                          ? "Office"
-                          : form.label,
-                  })
-                }
-                className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 ${
-                  selected ? "border-[#7b3a14] bg-[#7b3a14]" : "border-[#c8651b] bg-[#c8651b]"
-                }`}
-                data-testid={`button-address-type-${option.value}`}
-              >
-                {option.icon && (
-                  <img src={option.icon} alt="" className="h-3.5 w-3.5 object-contain brightness-0 invert" />
-                )}
-                {option.label}
-              </button>
-            );
-          })}
+      {showAddressType && (
+        <div className="space-y-2">
+          <Label className="text-xs text-[#80634e]">Address type *</Label>
+          <div className="flex flex-wrap gap-2">
+            {TYPE_OPTIONS.map((option) => {
+              const selected = form.type === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      ...form,
+                      type: option.value,
+                      label:
+                        option.value === "house"
+                          ? "Home"
+                          : option.value === "office"
+                            ? "Office"
+                            : form.label,
+                    })
+                  }
+                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 ${
+                    selected ? "border-[#7b3a14] bg-[#7b3a14]" : "border-[#c8651b] bg-[#c8651b]"
+                  }`}
+                  data-testid={`button-address-type-${option.value}`}
+                >
+                  {option.icon && (
+                    <img src={option.icon} alt="" className="h-3.5 w-3.5 object-contain brightness-0 invert" />
+                  )}
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+          {form.type === "other" && (
+            <Input
+              value={form.label}
+              onChange={(event) => updateField("label", event.target.value)}
+              placeholder='Custom label (e.g. "Parents Home")'
+              className={inputClassName}
+              data-testid="input-address-custom-label"
+            />
+          )}
         </div>
-        {form.type === "other" && (
-          <Input
-            value={form.label}
-            onChange={(event) => updateField("label", event.target.value)}
-            placeholder='Custom label (e.g. "Parents Home")'
-            className={inputClassName}
-            data-testid="input-address-custom-label"
-          />
-        )}
-      </div>
+      )}
     </div>
   );
 }

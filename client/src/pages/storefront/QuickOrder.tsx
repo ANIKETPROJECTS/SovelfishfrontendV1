@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCustomer } from "@/context/CustomerContext";
 import { apiRequest } from "@/lib/queryClient";
 import { CustomerAddressFields } from "@/components/storefront/CustomerAddressFields";
 import type { CustomerAddressDraft } from "@/components/storefront/CustomerAddressFields";
@@ -34,7 +35,6 @@ type QuickOrderCatalog = {
 };
 
 type QuickOrderCustomer = {
-  email: string;
   deliveryAddress: CustomerAddressDraft;
 };
 
@@ -152,12 +152,16 @@ function categoryForProduct(product: QuickOrderProduct): string {
 }
 
 function QuickOrder() {
+  const {
+    customer: signedInCustomer,
+    isLoading: isCustomerLoading,
+    openLoginModal,
+  } = useCustomer();
   const [catalog, setCatalog] = useState<QuickOrderCatalog | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
   const [selectedCuttingMethods, setSelectedCuttingMethods] = useState<Record<string, string[]>>({});
   const [customer, setCustomer] = useState<QuickOrderCustomer>({
-    email: "",
     deliveryAddress: { ...EMPTY_DELIVERY_ADDRESS },
   });
   const [step, setStep] = useState<"products" | "details" | "pay">("products");
@@ -173,6 +177,7 @@ function QuickOrder() {
   const paymentCallbackReceived = useRef(false);
   const checkoutAttemptId = useRef("");
   const alive = useRef(true);
+  const prefilledCustomerId = useRef("");
 
   const refreshCatalog = useCallback(async () => {
     setLoadingCatalog(true);
@@ -250,6 +255,60 @@ function QuickOrder() {
     };
   }, [refreshCatalog]);
 
+  useEffect(() => {
+    if (!signedInCustomer || !catalog || prefilledCustomerId.current === signedInCustomer.id) return;
+
+    const rawRegisteredPhone = String(signedInCustomer.phone ?? "").replace(/\D/g, "");
+    const registeredPhone =
+      rawRegisteredPhone.length === 12 && rawRegisteredPhone.startsWith("91")
+        ? rawRegisteredPhone.slice(2)
+        : rawRegisteredPhone;
+    if (!/^[6-9]\d{9}$/.test(registeredPhone)) return;
+
+    const currentAddress = customer.deliveryAddress;
+    const enteredPhone = currentAddress.phone.replace(/\D/g, "");
+    if (enteredPhone && enteredPhone !== registeredPhone) return;
+
+    const savedAddresses = signedInCustomer.addresses ?? [];
+    const savedAddress = [...savedAddresses].reverse().find((address) =>
+      catalog.areas.some((area) =>
+        area.name === (address.cityArea || address.area),
+      ),
+    ) ?? savedAddresses.at(-1);
+    const savedArea = savedAddress
+      ? catalog.areas.find((area) =>
+          area.name === (savedAddress.cityArea || savedAddress.area),
+        )?.name ?? ""
+      : "";
+
+    setCustomer((current) => {
+      const currentForm = current.deliveryAddress;
+      const phone = currentForm.phone.replace(/\D/g, "");
+      if (phone && phone !== registeredPhone) return current;
+      return {
+        deliveryAddress: {
+          ...EMPTY_DELIVERY_ADDRESS,
+          ...(savedAddress ?? {}),
+          ...currentForm,
+          name: currentForm.name.trim() || savedAddress?.name || signedInCustomer.name || "",
+          phone: currentForm.phone || registeredPhone,
+          building: currentForm.building || savedAddress?.building || "",
+          street: currentForm.street || savedAddress?.street || "",
+          area: currentForm.area || savedArea,
+          cityArea: currentForm.cityArea || savedArea,
+          city: currentForm.city || savedArea,
+          pincode: currentForm.pincode || savedAddress?.pincode || "",
+          type: savedAddress?.type ?? currentForm.type ?? "house",
+          label: savedAddress?.label || currentForm.label || "Home",
+          instructions: currentForm.instructions || savedAddress?.instructions || "",
+          latitude: currentForm.latitude ?? savedAddress?.latitude,
+          longitude: currentForm.longitude ?? savedAddress?.longitude,
+        },
+      };
+    });
+    prefilledCustomerId.current = signedInCustomer.id;
+  }, [catalog, customer.deliveryAddress.phone, signedInCustomer]);
+
   const selectedProducts = useMemo(
     () => (catalog?.products ?? []).filter((product) => (quantities[product.optionKey] ?? 0) > 0),
     [catalog, quantities],
@@ -286,10 +345,6 @@ function QuickOrder() {
 
   const setDeliveryAddress = (deliveryAddress: CustomerAddressDraft) => {
     setCustomer((current) => ({ ...current, deliveryAddress }));
-  };
-
-  const setEmail = (email: string) => {
-    setCustomer((current) => ({ ...current, email }));
   };
 
   const beginVerification = useCallback(async (
@@ -398,7 +453,6 @@ function QuickOrder() {
           customer: {
             name: normalizedAddress.name,
             phone: normalizedAddress.phone,
-            email: customer.email.trim(),
             address: fullAddress,
             cityArea: selectedArea.name,
             deliveryAddressDetail,
@@ -446,7 +500,6 @@ function QuickOrder() {
         description: "Quick order",
         prefill: {
           name: normalizedAddress.name,
-          email: customer.email.trim() || undefined,
           contact: normalizedAddress.phone,
         },
         handler: (values) => {
@@ -652,12 +705,35 @@ function QuickOrder() {
               void openPayment();
             }}
           >
-            <div>
-              <h2 className="text-base font-semibold text-[#1B324D]">Full delivery address</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Enter the recipient and address details, then choose the exact delivery pin on Google Maps.
-              </p>
-            </div>
+            <label className="block space-y-1">
+              <span className="text-xs text-[#80634e]">Phone *</span>
+              <input
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                maxLength={10}
+                required
+                value={customer.deliveryAddress.phone}
+                onChange={(event) => setDeliveryAddress({
+                  ...customer.deliveryAddress,
+                  phone: event.target.value.replace(/\D/g, "").slice(0, 10),
+                })}
+                placeholder="10-digit mobile number"
+                className="h-10 w-full rounded-xl border border-[#d9c1ac] bg-white px-3 text-sm text-[#542813] placeholder:text-[#9b806c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c8651b]"
+                data-testid="input-quick-order-phone"
+              />
+            </label>
+            {!isCustomerLoading &&
+              !signedInCustomer &&
+              /^[6-9]\d{9}$/.test(customer.deliveryAddress.phone) && (
+                <button
+                  type="button"
+                  onClick={() => openLoginModal(customer.deliveryAddress.phone)}
+                  className="-mt-2 text-left text-xs font-semibold text-[#1B324D] underline underline-offset-2"
+                >
+                  Verify number to fill saved details
+                </button>
+              )}
             <CustomerAddressFields
               form={customer.deliveryAddress}
               onChange={setDeliveryAddress}
@@ -668,17 +744,9 @@ function QuickOrder() {
                 : "No active delivery areas are configured for this store."}
               onRetryCityAreas={() => void refreshCatalog()}
               areaSelectId="quick-order-city-area"
+              showPhone={false}
+              showAddressType={false}
             />
-            <label className="block text-sm font-medium">
-              Email <span className="font-normal text-slate-500">(optional)</span>
-              <input
-                type="email"
-                autoComplete="email"
-                value={customer.email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base font-normal outline-none focus:border-[#1B324D] focus:ring-2 focus:ring-[#1B324D]/15"
-              />
-            </label>
             {selectedArea && (
               <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm">
                 <div className="flex justify-between gap-3"><span>Items</span><span>{formatRupees(subtotal)}</span></div>
