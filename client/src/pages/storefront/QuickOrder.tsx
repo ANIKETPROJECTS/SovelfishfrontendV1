@@ -88,6 +88,16 @@ const formatRupees = (amount: number) =>
     maximumFractionDigits: 2,
   }).format(Number.isFinite(amount) ? amount : 0);
 
+function formatProductPrice(amount: number): string {
+  const safeAmount = Number.isFinite(amount) ? amount : 0;
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+    minimumFractionDigits: Number.isInteger(safeAmount) ? 0 : 2,
+  }).format(safeAmount);
+}
+
 function formatReceiptDate(value: string): string {
   if (!value) return "";
   const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
@@ -768,11 +778,11 @@ function QuickOrder() {
                                  const quantity = quantities[product.optionKey] ?? 0;
                                   const weightLabel = formatProductWeight(product.weight, product.unit);
                                  return (
-                                      <li key={product.optionKey} className="px-2 py-3 sm:px-6 sm:py-4">
-                                        <div className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-1.5 sm:gap-4">
-                                          <p className="min-w-0 truncate text-[13px] font-semibold text-black sm:text-base" title={product.name}>{product.name}</p>
-                                          <span className="whitespace-nowrap text-[13px] font-medium text-black sm:text-sm">{weightLabel || "—"}</span>
-                                          <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-black sm:text-sm">{formatRupees(product.price)}</span>
+                                      <li key={product.optionKey} className="px-1 py-3 sm:px-6 sm:py-4">
+                                        <div className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-x-1 gap-y-1 sm:gap-x-5">
+                                          <p className="min-w-0 truncate text-[14px] font-semibold text-black sm:text-base" title={product.name}>{product.name}</p>
+                                          <span className="whitespace-nowrap text-[14px] font-medium text-black sm:text-base">{weightLabel || "—"}</span>
+                                          <span className="ml-2 whitespace-nowrap text-[14px] font-semibold tabular-nums text-black sm:ml-0 sm:text-base">{formatProductPrice(product.price)}</span>
                                           {quantity === 0 ? (
                                             <button
                                               type="button"
@@ -782,7 +792,7 @@ function QuickOrder() {
                                               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#1B324D] bg-[#1B324D] text-lg font-semibold leading-none text-white transition-colors hover:bg-[#294666] disabled:opacity-40"
                                             >+</button>
                                           ) : (
-                                            <div className="flex shrink-0 items-center gap-1">
+                                            <div className="ml-1 flex shrink-0 items-center gap-1 sm:ml-0">
                                               <button
                                                 type="button"
                                                 aria-label={`Remove one ${product.name}`}
@@ -795,7 +805,7 @@ function QuickOrder() {
                                                 aria-label={`Add one ${product.name}`}
                                                 onClick={() => setQuantity(product, quantity + 1)}
                                                 disabled={quantity >= product.availableQuantity}
-                                                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#1B324D] bg-[#1B324D] text-lg font-semibold leading-none text-white transition-colors hover:bg-[#294666] disabled:opacity-40"
+                                              className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#1B324D] bg-[#1B324D] text-lg font-semibold leading-none text-white transition-colors hover:bg-[#294666] disabled:opacity-40 sm:ml-0"
                                               >+</button>
                                             </div>
                                           )}
