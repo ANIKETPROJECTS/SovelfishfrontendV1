@@ -6,6 +6,10 @@ import { z } from "zod";
 import { normalizePreorderMode } from "../shared/productVisibility";
 import { normalizePreorderAvailability } from "../shared/preorderAvailability";
 import { validatePreorderOrderInput } from "../shared/preorderOrderValidation";
+import {
+  isValidCuttingMethodSelection,
+  normalizeCuttingMethods,
+} from "../shared/cuttingMethods";
 import passport from "passport";
 import { setupAuth } from "./auth";
 import {
@@ -1517,6 +1521,7 @@ export async function registerRoutes(
           name: String(doc.name ?? ""),
           category: typeof doc.category === "string" ? doc.category : null,
           subCategory: typeof doc.subCategory === "string" ? doc.subCategory : null,
+          cuttingMethods: normalizeCuttingMethods(doc.cuttingMethods),
           weight: String(variant.label ?? ""),
           unit: null,
           price,
@@ -1540,6 +1545,7 @@ export async function registerRoutes(
       name: String(doc.name ?? ""),
       category: typeof doc.category === "string" ? doc.category : null,
       subCategory: typeof doc.subCategory === "string" ? doc.subCategory : null,
+      cuttingMethods: normalizeCuttingMethods(doc.cuttingMethods),
       weight,
       unit: product.unit ?? null,
       price,
@@ -1559,6 +1565,17 @@ export async function registerRoutes(
         throw Object.assign(new Error("A selected product is no longer available. Refresh the catalog."), {
           statusCode: 409,
           code: "STOCK_UNAVAILABLE",
+        });
+      }
+      const availableCuttingMethods = normalizeCuttingMethods(doc.cuttingMethods);
+      const selectedCuttingMethods = selection.cuttingMethods ?? [];
+      if (!isValidCuttingMethodSelection(selectedCuttingMethods, availableCuttingMethods)) {
+        const message = availableCuttingMethods.length > 0
+          ? `Choose one available cutting method for "${doc.name}" before checkout.`
+          : `The cutting choices for "${doc.name}" changed. Refresh the catalog and try again.`;
+        throw Object.assign(new Error(message), {
+          statusCode: 400,
+          code: availableCuttingMethods.length > 0 ? "CUTTING_METHOD_REQUIRED" : "CUTTING_METHOD_INVALID",
         });
       }
       const product = toProduct(doc);
@@ -1640,7 +1657,7 @@ export async function registerRoutes(
         basePrice: price,
         unit,
         imageUrl: doc.imageUrl == null ? null : String(doc.imageUrl),
-        cuttingMethods: [],
+        cuttingMethods: normalizeCuttingMethods(selectedCuttingMethods),
         ...variantFields,
       };
     });
@@ -3476,6 +3493,27 @@ export async function registerRoutes(
       if (!cityArea) {
         return res.status(400).json({ message: "Choose an active delivery area." });
       }
+      const submittedAddress = parsed.data.customer.deliveryAddressDetail;
+      if (
+        normalizeCityAreaName(submittedAddress.cityArea) !==
+        normalizeCityAreaName(cityArea.name)
+      ) {
+        return res.status(400).json({ message: "The selected delivery area does not match the address." });
+      }
+      const deliveryAddressDetail = {
+        ...submittedAddress,
+        _id: null,
+        name: parsed.data.customer.name,
+        phone: customerPhone,
+        cityArea: cityArea.name,
+        city: cityArea.name,
+      };
+      const fullAddress = [
+        deliveryAddressDetail.building,
+        deliveryAddressDetail.street,
+        deliveryAddressDetail.area,
+        deliveryAddressDetail.pincode,
+      ].filter(Boolean).join(", ");
       const selectedProductIds = parsed.data.items.map((item) =>
         parseQuickOrderOptionKey(item.optionKey)?.productId ?? "",
       );
@@ -3520,7 +3558,8 @@ export async function registerRoutes(
         customerName: parsed.data.customer.name,
         phone: customerPhone,
         email: customerEmail || null,
-        address: parsed.data.customer.address,
+        address: fullAddress,
+        deliveryAddressDetail,
         deliveryArea: cityArea.name,
         cityArea: cityArea.name,
         cityAreaCharge: 0,

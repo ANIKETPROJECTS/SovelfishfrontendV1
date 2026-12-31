@@ -33,7 +33,7 @@ test("quick-order option keys round-trip standard products and variants", () => 
   assert.equal(parseQuickOrderOptionKey("not-a-product-id"), null);
 });
 
-test("quick-order checkout schema accepts only option keys and quantities", () => {
+test("quick-order checkout schema accepts only trusted selections and detailed address fields", () => {
   const base = {
     customer: {
       name: "Guest",
@@ -41,8 +41,23 @@ test("quick-order checkout schema accepts only option keys and quantities", () =
       email: "",
       address: "10 Sample Road, Thane",
       cityArea: "Airoli",
+      deliveryAddressDetail: {
+        name: "Guest",
+        phone: "9876543210",
+        building: "Flat 302",
+        street: "Sample Road",
+        area: "Airoli",
+        cityArea: "Airoli",
+        city: "Airoli",
+        pincode: "400708",
+        type: "house",
+        label: "Home",
+        instructions: "",
+        latitude: 19.2183,
+        longitude: 72.9781,
+      },
     },
-    items: [{ optionKey: PRODUCT_ID, quantity: 2 }],
+    items: [{ optionKey: PRODUCT_ID, quantity: 2, cuttingMethods: ["Cleaned"] }],
   };
   assert.equal(quickOrderCheckoutRequestSchema.safeParse(base).success, true);
   assert.equal(quickOrderCheckoutRequestSchema.safeParse({
@@ -52,6 +67,20 @@ test("quick-order checkout schema accepts only option keys and quantities", () =
   assert.equal(quickOrderCheckoutRequestSchema.safeParse({
     ...base,
     items: [{ optionKey: PRODUCT_ID, quantity: 2, price: 1 }],
+  }).success, false);
+  assert.equal(quickOrderCheckoutRequestSchema.safeParse({
+    ...base,
+    items: [{ optionKey: PRODUCT_ID, quantity: 2, cuttingMethods: ["Cleaned", "Whole"] }],
+  }).success, false);
+  assert.equal(quickOrderCheckoutRequestSchema.safeParse({
+    ...base,
+    customer: {
+      ...base.customer,
+      deliveryAddressDetail: {
+        ...base.customer.deliveryAddressDetail,
+        latitude: 91,
+      },
+    },
   }).success, false);
   assert.equal(quickOrderCheckoutRequestSchema.safeParse({
     ...base,

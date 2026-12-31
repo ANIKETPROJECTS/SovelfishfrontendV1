@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/lib/queryClient";
+import { CustomerAddressFields } from "@/components/storefront/CustomerAddressFields";
+import type { CustomerAddressDraft } from "@/components/storefront/CustomerAddressFields";
+import { CuttingMethodSelector } from "@/components/storefront/CuttingMethodSelector";
+import {
+  normalizeCustomerAddressDraft,
+  validateCustomerAddressDraft,
+} from "@/lib/customerAddressForm";
+import { isValidCuttingMethodSelection, normalizeCuttingMethods } from "@shared/cuttingMethods";
 
 type QuickOrderProduct = {
   optionKey: string;
   name: string;
   category?: string | null;
   subCategory?: string | null;
+  cuttingMethods: string[];
   weight?: string | number | null;
   unit?: string | null;
   price: number;
@@ -14,8 +23,8 @@ type QuickOrderProduct = {
 
 type QuickOrderArea = {
   name: string;
-  charge?: number;
-  deliveryCharge?: number;
+  charge: number;
+  deliveryCharge: number;
 };
 
 type QuickOrderCatalog = {
@@ -25,11 +34,22 @@ type QuickOrderCatalog = {
 };
 
 type QuickOrderCustomer = {
-  name: string;
-  phone: string;
   email: string;
-  address: string;
-  cityArea: string;
+  deliveryAddress: CustomerAddressDraft;
+};
+
+const EMPTY_DELIVERY_ADDRESS: CustomerAddressDraft = {
+  name: "",
+  phone: "",
+  building: "",
+  street: "",
+  area: "",
+  cityArea: "",
+  city: "",
+  pincode: "",
+  type: "house",
+  label: "Home",
+  instructions: "",
 };
 
 type VerificationValues = {
@@ -135,12 +155,10 @@ function QuickOrder() {
   const [catalog, setCatalog] = useState<QuickOrderCatalog | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
+  const [selectedCuttingMethods, setSelectedCuttingMethods] = useState<Record<string, string[]>>({});
   const [customer, setCustomer] = useState<QuickOrderCustomer>({
-    name: "",
-    phone: "",
     email: "",
-    address: "",
-    cityArea: "",
+    deliveryAddress: { ...EMPTY_DELIVERY_ADDRESS },
   });
   const [step, setStep] = useState<"products" | "details" | "pay">("products");
   const [loadingCatalog, setLoadingCatalog] = useState(false);
@@ -177,6 +195,7 @@ function QuickOrder() {
         name: product.name,
         category: typeof product.category === "string" ? product.category : null,
         subCategory: typeof product.subCategory === "string" ? product.subCategory : null,
+        cuttingMethods: normalizeCuttingMethods(product.cuttingMethods),
         weight: product.weight ?? null,
         unit: product.unit ?? null,
         price: Number(product.price),
@@ -201,6 +220,16 @@ function QuickOrder() {
             previous[product.optionKey] ?? 0,
             product.availableQuantity,
           );
+        }
+        return next;
+      });
+      setSelectedCuttingMethods((previous) => {
+        const next: Record<string, string[]> = {};
+        for (const product of products) {
+          const selection = previous[product.optionKey] ?? [];
+          if (isValidCuttingMethodSelection(selection, product.cuttingMethods)) {
+            next[product.optionKey] = selection;
+          }
         }
         return next;
       });
@@ -229,7 +258,16 @@ function QuickOrder() {
     (sum, product) => sum + product.price * (quantities[product.optionKey] ?? 0),
     0,
   );
-  const selectedArea = catalog?.areas.find((area) => area.name === customer.cityArea) ?? null;
+  const selectedArea = catalog?.areas.find((area) =>
+    area.name === customer.deliveryAddress.cityArea,
+  ) ?? null;
+  const missingCuttingProduct = selectedProducts.find((product) =>
+    product.cuttingMethods.length > 0 &&
+    !isValidCuttingMethodSelection(
+      selectedCuttingMethods[product.optionKey] ?? [],
+      product.cuttingMethods,
+    ),
+  );
   const deliveryCharge = Number(selectedArea?.deliveryCharge ?? selectedArea?.charge ?? 0);
   const estimatedTotal = subtotal + deliveryCharge;
   const productGroups = useMemo(() => {
@@ -246,8 +284,12 @@ function QuickOrder() {
     setQuantities((current) => ({ ...current, [product.optionKey]: capped }));
   };
 
-  const setCustomerField = (field: keyof QuickOrderCustomer, value: string) => {
-    setCustomer((current) => ({ ...current, [field]: value }));
+  const setDeliveryAddress = (deliveryAddress: CustomerAddressDraft) => {
+    setCustomer((current) => ({ ...current, deliveryAddress }));
+  };
+
+  const setEmail = (email: string) => {
+    setCustomer((current) => ({ ...current, email }));
   };
 
   const beginVerification = useCallback(async (
@@ -302,6 +344,45 @@ function QuickOrder() {
 
   const openPayment = async () => {
     if (!catalog || !selectedArea || selectedProducts.length === 0) return;
+    if (missingCuttingProduct) {
+      setError(`Choose one cutting method for ${missingCuttingProduct.name} before continuing.`);
+      return;
+    }
+    const addressValidation = validateCustomerAddressDraft(customer.deliveryAddress, {
+      cityAreas: catalog.areas,
+      isCityAreasLoading: loadingCatalog,
+      cityAreasError: catalog.areas.length === 0
+        ? "No active delivery areas are configured for this store."
+        : null,
+    });
+    if (addressValidation) {
+      setError(
+        addressValidation.description
+          ? `${addressValidation.title}. ${addressValidation.description}`
+          : addressValidation.title,
+      );
+      return;
+    }
+    const normalizedAddress = normalizeCustomerAddressDraft(
+      customer.deliveryAddress,
+      catalog.areas,
+    );
+    if (!normalizedAddress) {
+      setError("Choose an active delivery area.");
+      return;
+    }
+    const fullAddress = [
+      normalizedAddress.building,
+      normalizedAddress.street,
+      normalizedAddress.area,
+      normalizedAddress.pincode,
+    ].filter(Boolean).join(", ");
+    const deliveryAddressDetail = {
+      ...normalizedAddress,
+      _id: null,
+      cityArea: selectedArea.name,
+      city: selectedArea.name,
+    };
     setSubmitting(true);
     setError("");
     setNotice("");
@@ -315,15 +396,17 @@ function QuickOrder() {
         "/api/public/quick-order/checkouts",
         {
           customer: {
-            name: customer.name.trim(),
-            phone: customer.phone.trim(),
+            name: normalizedAddress.name,
+            phone: normalizedAddress.phone,
             email: customer.email.trim(),
-            address: customer.address.trim(),
-            cityArea: customer.cityArea,
+            address: fullAddress,
+            cityArea: selectedArea.name,
+            deliveryAddressDetail,
           },
           items: selectedProducts.map((product) => ({
             optionKey: product.optionKey,
             quantity: quantities[product.optionKey],
+            cuttingMethods: selectedCuttingMethods[product.optionKey] ?? [],
           })),
         },
         {
@@ -362,9 +445,9 @@ function QuickOrder() {
         name: "Fresh Stock Xchange",
         description: "Quick order",
         prefill: {
-          name: customer.name.trim(),
+          name: normalizedAddress.name,
           email: customer.email.trim() || undefined,
-          contact: customer.phone.trim(),
+          contact: normalizedAddress.phone,
         },
         handler: (values) => {
           paymentCallbackReceived.current = true;
@@ -467,7 +550,8 @@ function QuickOrder() {
                 {catalog.products.length === 0 ? (
                    <p className="rounded-xl border border-[#dce6df] bg-white p-5 text-sm text-[#526b68]">No products are available right now.</p>
                 ) : (
-                   <div className="space-y-3">
+                   <>
+                     <div className="space-y-3">
                      {productGroups.map(([category, products]) => {
                        const collapsed = collapsedCategories[category] ?? false;
                        return (
@@ -490,27 +574,46 @@ function QuickOrder() {
                                  const quantity = quantities[product.optionKey] ?? 0;
                                  const weightLabel = [product.weight, product.unit].filter(Boolean).join(" ");
                                  return (
-                                   <li key={product.optionKey} className="grid min-h-[64px] grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4">
-                                     <p className="min-w-0 truncate text-sm font-medium text-[#244b50]" title={product.name}>{product.name}</p>
-                                     <span className="whitespace-nowrap text-xs text-[#718783] sm:text-sm">{weightLabel || "—"}</span>
-                                     <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-[#183b43] sm:text-sm">{formatRupees(product.price)}</span>
-                                     <div className="flex shrink-0 items-center gap-1">
-                                       <button
-                                         type="button"
-                                         aria-label={`Remove one ${product.name}`}
-                                         onClick={() => setQuantity(product, quantity - 1)}
-                                         disabled={quantity === 0}
-                                         className="h-8 w-8 rounded-full border border-[#d5e1db] text-base text-[#315b56] transition-colors hover:bg-[#eff5f1] disabled:opacity-35"
-                                       >−</button>
-                                       <span className="w-5 text-center text-sm tabular-nums" aria-live="polite">{quantity}</span>
-                                       <button
-                                         type="button"
-                                         aria-label={`Add one ${product.name}`}
-                                         onClick={() => setQuantity(product, quantity + 1)}
-                                         disabled={quantity >= product.availableQuantity}
-                                         className="h-8 w-8 rounded-full border border-[#b9d4c5] bg-[#edf5ef] text-base text-[#27634f] transition-colors hover:bg-[#dfede3] disabled:opacity-35"
-                                       >+</button>
-                                     </div>
+                                    <li key={product.optionKey} className="px-3 py-2 sm:px-4">
+                                      <div className="grid min-h-[48px] grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 sm:gap-3">
+                                        <p className="min-w-0 truncate text-sm font-medium text-[#244b50]" title={product.name}>{product.name}</p>
+                                        <span className="whitespace-nowrap text-xs text-[#718783] sm:text-sm">{weightLabel || "—"}</span>
+                                        <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-[#183b43] sm:text-sm">{formatRupees(product.price)}</span>
+                                        <div className="flex shrink-0 items-center gap-1">
+                                          <button
+                                            type="button"
+                                            aria-label={`Remove one ${product.name}`}
+                                            onClick={() => setQuantity(product, quantity - 1)}
+                                            disabled={quantity === 0}
+                                            className="h-8 w-8 rounded-full border border-[#d5e1db] text-base text-[#315b56] transition-colors hover:bg-[#eff5f1] disabled:opacity-35"
+                                          >−</button>
+                                          <span className="w-5 text-center text-sm tabular-nums" aria-live="polite">{quantity}</span>
+                                          <button
+                                            type="button"
+                                            aria-label={`Add one ${product.name}`}
+                                            onClick={() => setQuantity(product, quantity + 1)}
+                                            disabled={quantity >= product.availableQuantity}
+                                            className="h-8 w-8 rounded-full border border-[#b9d4c5] bg-[#edf5ef] text-base text-[#27634f] transition-colors hover:bg-[#dfede3] disabled:opacity-35"
+                                          >+</button>
+                                        </div>
+                                      </div>
+                                      {quantity > 0 && product.cuttingMethods.length > 0 && (
+                                        <div className="mt-2 border-t border-[#edf1ee] pt-2">
+                                          <p className="mb-1 text-xs font-semibold text-[#526b68]">
+                                            Cutting method required
+                                          </p>
+                                          <CuttingMethodSelector
+                                            methods={product.cuttingMethods}
+                                            selectedMethods={selectedCuttingMethods[product.optionKey] ?? []}
+                                            onChange={(methods) => setSelectedCuttingMethods((current) => ({
+                                              ...current,
+                                              [product.optionKey]: methods,
+                                            }))}
+                                            compact
+                                            title={`Cutting method for ${product.name}`}
+                                          />
+                                        </div>
+                                      )}
                                    </li>
                                  );
                                })}
@@ -519,7 +622,13 @@ function QuickOrder() {
                          </section>
                        );
                      })}
-                   </div>
+                     </div>
+                     {missingCuttingProduct && (
+                       <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                         Choose one cutting method for {missingCuttingProduct.name} before continuing.
+                       </p>
+                     )}
+                   </>
                 )}
               </>
             ) : (
@@ -543,64 +652,32 @@ function QuickOrder() {
               void openPayment();
             }}
           >
-            <label className="block text-sm font-medium">
-              Name
-              <input
-                required
-                autoComplete="name"
-                value={customer.name}
-                onChange={(event) => setCustomerField("name", event.target.value)}
-                className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base font-normal outline-none focus:border-[#1B324D] focus:ring-2 focus:ring-[#1B324D]/15"
-              />
-            </label>
-            <label className="block text-sm font-medium">
-              Phone
-              <input
-                required
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                pattern="[6-9][0-9]{9}"
-                title="Enter a valid 10-digit Indian mobile number."
-                value={customer.phone}
-                onChange={(event) => setCustomerField("phone", event.target.value)}
-                className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base font-normal outline-none focus:border-[#1B324D] focus:ring-2 focus:ring-[#1B324D]/15"
-              />
-            </label>
+            <div>
+              <h2 className="text-base font-semibold text-[#1B324D]">Full delivery address</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Enter the recipient and address details, then choose the exact delivery pin on Google Maps.
+              </p>
+            </div>
+            <CustomerAddressFields
+              form={customer.deliveryAddress}
+              onChange={setDeliveryAddress}
+              cityAreas={catalog?.areas ?? []}
+              isCityAreasLoading={loadingCatalog}
+              cityAreasError={catalog?.areas.length
+                ? null
+                : "No active delivery areas are configured for this store."}
+              onRetryCityAreas={() => void refreshCatalog()}
+              areaSelectId="quick-order-city-area"
+            />
             <label className="block text-sm font-medium">
               Email <span className="font-normal text-slate-500">(optional)</span>
               <input
                 type="email"
                 autoComplete="email"
                 value={customer.email}
-                onChange={(event) => setCustomerField("email", event.target.value)}
+                onChange={(event) => setEmail(event.target.value)}
                 className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base font-normal outline-none focus:border-[#1B324D] focus:ring-2 focus:ring-[#1B324D]/15"
               />
-            </label>
-            <label className="block text-sm font-medium">
-              Full delivery address
-              <textarea
-                required
-                autoComplete="street-address"
-                rows={3}
-                value={customer.address}
-                onChange={(event) => setCustomerField("address", event.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-normal outline-none focus:border-[#1B324D] focus:ring-2 focus:ring-[#1B324D]/15"
-              />
-            </label>
-            <label className="block text-sm font-medium">
-              City / area
-              <select
-                required
-                value={customer.cityArea}
-                onChange={(event) => setCustomerField("cityArea", event.target.value)}
-                className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base font-normal outline-none focus:border-[#1B324D] focus:ring-2 focus:ring-[#1B324D]/15"
-              >
-                <option value="">Choose area</option>
-                {(catalog?.areas ?? []).map((area) => (
-                  <option key={area.name} value={area.name}>{area.name}</option>
-                ))}
-              </select>
             </label>
             {selectedArea && (
               <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm">
@@ -620,7 +697,7 @@ function QuickOrder() {
               </button>
               <button
                 type="submit"
-                disabled={submitting || !selectedArea || !customer.name.trim() || !customer.phone.trim() || !customer.address.trim()}
+                disabled={submitting || !selectedArea || missingCuttingProduct != null}
                 className="min-h-12 rounded-lg bg-[#1B324D] px-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting ? "Preparing…" : "Continue to pay"}

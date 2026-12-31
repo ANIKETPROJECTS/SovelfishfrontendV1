@@ -4,6 +4,23 @@ import { z } from "zod";
 const quickOrderItemSchema = z.object({
   optionKey: z.string().trim().min(1).max(200),
   quantity: z.number().int().min(1),
+  cuttingMethods: z.array(z.string().trim().min(1).max(80)).max(1).optional(),
+}).strict();
+
+const quickOrderAddressDetailSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  phone: z.string().trim().min(1).max(40),
+  building: z.string().trim().min(1).max(240),
+  street: z.string().trim().max(300),
+  area: z.string().trim().min(1).max(160),
+  cityArea: z.string().trim().min(1).max(120),
+  city: z.string().trim().min(1).max(120),
+  pincode: z.string().regex(/^\d{6}$/),
+  type: z.enum(["house", "office", "other"]),
+  label: z.string().trim().min(1).max(80),
+  instructions: z.string().trim().max(500),
+  latitude: z.number().finite().min(-90).max(90),
+  longitude: z.number().finite().min(-180).max(180),
 }).strict();
 
 export const quickOrderCheckoutRequestSchema = z.object({
@@ -13,6 +30,7 @@ export const quickOrderCheckoutRequestSchema = z.object({
     email: z.string().trim().max(254).optional().default(""),
     address: z.string().trim().min(1).max(600),
     cityArea: z.string().trim().min(1).max(120),
+    deliveryAddressDetail: quickOrderAddressDetailSchema,
   }).strict(),
   items: z.array(quickOrderItemSchema).min(1).max(30),
 }).strict().superRefine((request, context) => {
