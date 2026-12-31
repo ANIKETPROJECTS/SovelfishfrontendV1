@@ -631,7 +631,7 @@ function QuickOrder() {
   const phoneDigits = address.phone.replace(/\D/g, "").slice(-10);
   const whatsappPhone = phoneDigits.length === 10 ? `+91 ${phoneDigits}` : address.phone;
   const stepSubtitle = step === "products"
-    ? "Choose weight & cut"
+    ? "Choose fish weight and cutting method"
     : step === "details"
       ? "Delivery details"
       : "Review your order and pay";
@@ -727,7 +727,7 @@ function QuickOrder() {
       <div className="mx-auto w-full max-w-6xl">
         <header className="mb-5 text-center">
           <p className="text-2xl font-bold text-black sm:text-3xl">Fresh Stock Xchange</p>
-          <h1 className="mt-1 whitespace-nowrap text-sm font-medium leading-5 text-black">{stepSubtitle}</h1>
+          <h1 className="mx-auto mt-1 max-w-xs text-center text-sm font-medium leading-5 text-black">{stepSubtitle}</h1>
         </header>
 
         <nav aria-label="Checkout steps" className="mb-6 grid grid-cols-3 gap-2">
@@ -738,9 +738,9 @@ function QuickOrder() {
               <div
                 key={item.key}
                 aria-current={active ? "step" : undefined}
-                className={`border-b-2 pb-2 text-sm ${active ? "border-[#1B324D] font-semibold text-[#1B324D]" : completed ? "border-[#59C39E] text-[#1B324D]" : "border-slate-200 text-slate-400"}`}
+                 className={`border-b-2 pb-2 text-center text-sm ${active ? "border-[#1B324D] font-semibold text-[#1B324D]" : completed ? "border-[#59C39E] text-[#1B324D]" : "border-slate-200 text-slate-400"}`}
               >
-                {index + 1}. {item.label}
+                {item.label}
               </div>
             );
           })}
