@@ -34,6 +34,8 @@ type QuickOrderCatalog = {
   deliveryDate: string;
 };
 
+type QuickOrderDeliveryWindow = "within_one_hour" | "next_morning";
+
 type QuickOrderCustomer = {
   deliveryAddress: CustomerAddressDraft;
 };
@@ -85,6 +87,26 @@ const formatRupees = (amount: number) =>
     currency: "INR",
     maximumFractionDigits: 2,
   }).format(Number.isFinite(amount) ? amount : 0);
+
+function formatReceiptDate(value: string): string {
+  if (!value) return "";
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
+  if (!Number.isFinite(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+function formatProductWeight(weight: string | number | null | undefined, unit: string | null | undefined): string {
+  const weightText = String(weight ?? "").trim();
+  const unitText = String(unit ?? "").trim();
+  if (!weightText) return unitText;
+  if (!unitText || weightText.toLowerCase().endsWith(unitText.toLowerCase())) return weightText;
+  return `${weightText} ${unitText}`;
+}
 
 async function readJsonResponse<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => ({}));
@@ -172,6 +194,7 @@ function QuickOrder() {
   const [pendingVerification, setPendingVerification] = useState<VerificationValues | null>(null);
   const [pendingTotal, setPendingTotal] = useState<number | null>(null);
   const [pendingDeliveryDate, setPendingDeliveryDate] = useState("");
+  const [pendingDeliveryWindow, setPendingDeliveryWindow] = useState<QuickOrderDeliveryWindow | null>(null);
   const [orderId, setOrderId] = useState("");
   const verificationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const paymentCallbackReceived = useRef(false);
@@ -382,6 +405,10 @@ function QuickOrder() {
       const result = await readJsonResponse<any>(response);
       if (typeof result?.orderId === "string" && result.orderId.trim()) {
         if (!alive.current) return;
+        if (typeof result.deliveryDate === "string") setPendingDeliveryDate(result.deliveryDate);
+        if (result.deliveryWindow === "within_one_hour" || result.deliveryWindow === "next_morning") {
+          setPendingDeliveryWindow(result.deliveryWindow);
+        }
         setOrderId(result.orderId);
         setPendingVerification(null);
         setNotice("");
@@ -504,6 +531,11 @@ function QuickOrder() {
       setPendingDeliveryDate(
         typeof checkout.deliveryDate === "string" ? checkout.deliveryDate : catalog.deliveryDate,
       );
+      setPendingDeliveryWindow(
+        checkout.deliveryWindow === "next_morning" || checkout.deliveryWindow === "within_one_hour"
+          ? checkout.deliveryWindow
+          : null,
+      );
       setStep("pay");
       paymentCallbackReceived.current = false;
 
@@ -568,16 +600,100 @@ function QuickOrder() {
     { key: "pay", label: "Pay" },
   ] as const;
 
+  const receiptSubtotal = selectedProducts.reduce(
+    (sum, product) => sum + product.price * (quantities[product.optionKey] ?? 0),
+    0,
+  );
+  const receiptDeliveryCharge = Math.max(0, (pendingTotal ?? estimatedTotal) - receiptSubtotal);
+  const address = customer.deliveryAddress;
+  const addressLine = [
+    address.building,
+    address.street,
+    address.area && address.area !== address.cityArea ? address.area : "",
+    address.cityArea || address.city,
+    address.pincode,
+  ].filter(Boolean).join(", ");
+  const phoneDigits = address.phone.replace(/\D/g, "").slice(-10);
+  const whatsappPhone = phoneDigits.length === 10 ? `+91 ${phoneDigits}` : address.phone;
+
   if (orderId) {
     return (
-      <main className="min-h-screen bg-white px-4 py-12 text-[#1B324D]">
-        <section className="mx-auto w-full max-w-md rounded-2xl border border-emerald-100 p-6 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-2xl text-emerald-700" aria-hidden="true">✓</div>
-          <h1 className="text-xl font-semibold">Order confirmed</h1>
-          <p className="mt-2 text-sm text-slate-600">Order {orderId}</p>
-          {pendingTotal != null && <p className="mt-3 font-semibold">{formatRupees(pendingTotal)}</p>}
-          {pendingDeliveryDate && <p className="mt-1 text-sm text-slate-600">Delivery: {pendingDeliveryDate}</p>}
-        </section>
+      <main className="min-h-[100dvh] bg-[#f4f7f4] px-4 py-7 text-[#1B324D] sm:py-10">
+        <div className="mx-auto w-full max-w-xl space-y-4">
+          <section className="rounded-2xl border border-emerald-100 bg-white p-6 text-center shadow-sm">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-xl font-bold text-emerald-700" aria-hidden="true">✓</div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">Payment successful</p>
+            <h1 className="mt-1 text-2xl font-semibold">Order confirmed</h1>
+            <p className="mt-2 text-sm text-slate-600">Order number</p>
+            <p className="mt-0.5 font-semibold tracking-wide">{orderId}</p>
+          </section>
+
+          <section aria-labelledby="quick-order-receipt-title" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 id="quick-order-receipt-title" className="text-lg font-semibold">Order receipt</h2>
+            <div className="mt-4 divide-y divide-slate-100">
+              {selectedProducts.map((product) => {
+                const quantity = quantities[product.optionKey] ?? 0;
+                return (
+                  <div key={product.optionKey} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                    <div className="min-w-0">
+                      <p className="font-medium">{product.name}</p>
+                      <p className="mt-0.5 text-sm text-slate-600">
+                        {formatProductWeight(product.weight, product.unit)} · {formatRupees(product.price)} each × {quantity}
+                      </p>
+                    </div>
+                    <p className="shrink-0 font-semibold tabular-nums">
+                      {formatRupees(product.price * quantity)}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-4 space-y-2 border-t border-slate-200 pt-4 text-sm">
+              <p className="flex justify-between gap-4 text-slate-600">
+                <span>Items</span><span className="tabular-nums">{formatRupees(receiptSubtotal)}</span>
+              </p>
+              <p className="flex justify-between gap-4 text-slate-600">
+                <span>Delivery</span><span className="tabular-nums">{formatRupees(receiptDeliveryCharge)}</span>
+              </p>
+              <p className="flex justify-between gap-4 border-t border-slate-100 pt-3 text-base font-bold">
+                <span>Paid total</span><span className="tabular-nums">{formatRupees(pendingTotal ?? estimatedTotal)}</span>
+              </p>
+            </div>
+          </section>
+
+          <section aria-labelledby="quick-order-delivery-title" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 id="quick-order-delivery-title" className="font-semibold">Delivery details</h2>
+            <p className="mt-2 text-sm font-semibold text-[#1d594d]">
+              {pendingDeliveryWindow === "next_morning"
+                ? "Expected tomorrow, 9:00–10:00 AM"
+                : pendingDeliveryWindow === "within_one_hour"
+                  ? "Expected within 1 hour"
+                  : "Estimated delivery"}
+            </p>
+            {pendingDeliveryDate && (
+              <p className="mt-1 text-sm text-slate-600">Delivery date: {formatReceiptDate(pendingDeliveryDate)}</p>
+            )}
+            <p className="mt-2 text-xs leading-5 text-slate-500">
+              Orders placed before 5:00 PM are expected within 1 hour. Orders placed after 5:00 PM are scheduled for the next day, 9:00–10:00 AM.
+            </p>
+            <div className="mt-4 border-t border-slate-100 pt-4">
+              <p className="font-medium">{address.name}</p>
+              <p className="mt-1 text-sm text-slate-600">{whatsappPhone}</p>
+              <p className="mt-1 text-sm leading-6 text-slate-600">{addressLine}</p>
+            </div>
+          </section>
+
+          <section aria-label="WhatsApp dispatch updates" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+            <p className="font-semibold text-emerald-900">Dispatch updates on WhatsApp</p>
+            <p className="mt-1 text-sm leading-6 text-emerald-900">
+              When your order is out for delivery, we’ll send the dispatch update to {whatsappPhone}.
+            </p>
+          </section>
+
+          <a href="/" className="block rounded-xl bg-[#1B324D] px-4 py-3 text-center text-sm font-semibold text-white">
+            Continue shopping
+          </a>
+        </div>
       </main>
     );
   }

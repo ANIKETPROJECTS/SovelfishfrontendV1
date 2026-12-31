@@ -60,7 +60,7 @@ import { resolveOfferBulkOrderItems } from "./offerBulk";
 import Razorpay from "razorpay";
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { getPhonePeClient } from "./phonepe";
-import { sendMetaWhatsAppOtp } from "./metaWhatsApp";
+import { sendMetaWhatsAppOtp, sendMetaWhatsAppTemplate } from "./metaWhatsApp";
 import { allowOtpAttempt } from "./otpRateLimit";
 import { OTP_DIGIT_COUNT } from "@shared/otp";
 import {
@@ -367,6 +367,42 @@ async function sendWhatsApp(templateName: string, phone: string, csvVariables: s
   } catch (err) {
     console.error(`[WhatsApp] ${templateName} error:`, err);
   }
+}
+
+function notifyQuickOrderDispatch(order: any) {
+  const accessToken = process.env.META_WHATSAPP_ACCESS_TOKEN?.trim();
+  const phoneNumberId = process.env.META_WHATSAPP_PHONE_NUMBER_ID?.trim();
+  const phoneDigits = String(order?.phone ?? "").replace(/\D/g, "").slice(-10);
+  const orderNumber = String(order?.orderId ?? "").trim();
+  const total = Number(order?.total);
+
+  if (!accessToken || !phoneNumberId || !/^[6-9]\d{9}$/.test(phoneDigits) || !orderNumber) {
+    console.warn("[Quick Order WhatsApp] Dispatch update skipped because its recipient or provider configuration is unavailable.");
+    return;
+  }
+
+  void sendMetaWhatsAppTemplate({
+    accessToken,
+    phoneNumberId,
+    recipientPhone: `91${phoneDigits}`,
+    templateName: "order_out_for_delivery",
+    languageCode: "en_US",
+    bodyParameters: [
+      String(order.customerName ?? "Customer"),
+      orderNumber,
+      Number.isFinite(total) ? total.toFixed(2) : "0.00",
+    ],
+    apiVersion: process.env.META_GRAPH_API_VERSION?.trim() || "v26.0",
+  }).then((result) => {
+    if (!result.ok) {
+      console.warn(
+        `[Quick Order WhatsApp] Out-for-delivery template failed with HTTP ${result.status}` +
+        `${result.errorCode ? `, Meta code ${result.errorCode}` : ""}.`,
+      );
+    }
+  }).catch(() => {
+    console.error("[Quick Order WhatsApp] Out-for-delivery notification request failed.");
+  });
 }
 
 // ── Coupon lifecycle helpers ──────────────────────────────────────────────
@@ -3441,6 +3477,7 @@ export async function registerRoutes(
     currency,
     total: Number(orderPayload.total),
     deliveryDate: String(orderPayload.deliveryDate),
+    deliveryWindow: orderPayload.nextDayOrder ? "next_morning" : "within_one_hour",
   });
 
   app.post("/api/public/quick-order/checkouts", async (req, res) => {
@@ -3789,6 +3826,9 @@ export async function registerRoutes(
           orderId: String(order.orderId),
           total: Number(order.total ?? pending.orderPayload.total),
           deliveryDate: String(order.deliveryDate ?? pending.orderPayload.deliveryDate),
+          deliveryWindow: Boolean(order.nextDayOrder || pending.orderPayload.nextDayOrder)
+            ? "next_morning"
+            : "within_one_hour",
         });
       }
       return res.status(202).json({
@@ -5418,6 +5458,14 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Order not found" });
       }
       await storage.updateCustomerOrderStatus(order.phone, order.id, input.status);
+      if (
+        oldStatus !== input.status &&
+        input.status === "out_for_delivery" &&
+        order.source === "quickorder" &&
+        isRazorpayOrderPaymentComplete(order.paymentStatus)
+      ) {
+        notifyQuickOrderDispatch(order);
+      }
 
       // ── Coupon lifecycle ────────────────────────────────────────────────
       const couponCode = order.coupon?.code;

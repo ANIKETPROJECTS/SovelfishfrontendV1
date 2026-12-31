@@ -9,20 +9,42 @@ export type MetaWhatsAppOtpOptions = {
   fetcher?: typeof fetch;
 };
 
+export type MetaWhatsAppTemplateOptions = {
+  accessToken: string;
+  phoneNumberId: string;
+  recipientPhone: string;
+  templateName: string;
+  languageCode: string;
+  bodyParameters: string[];
+  apiVersion?: string;
+  fetcher?: typeof fetch;
+};
+
 export type MetaWhatsAppSendResult =
   | { ok: true; messageId?: string }
   | { ok: false; status: number; errorCode?: number; errorSubcode?: number };
 
-export async function sendMetaWhatsAppOtp({
+type MetaWhatsAppRequestOptions = {
+  accessToken: string;
+  phoneNumberId: string;
+  recipientPhone: string;
+  template: {
+    name: string;
+    language: { code: string };
+    components: Array<Record<string, unknown>>;
+  };
+  apiVersion: string;
+  fetcher: typeof fetch;
+};
+
+async function sendMetaWhatsAppTemplateRequest({
   accessToken,
   phoneNumberId,
   recipientPhone,
-  otp,
-  templateName,
-  languageCode,
-  apiVersion = "v26.0",
-  fetcher = fetch,
-}: MetaWhatsAppOtpOptions): Promise<MetaWhatsAppSendResult> {
+  template,
+  apiVersion,
+  fetcher,
+}: MetaWhatsAppRequestOptions): Promise<MetaWhatsAppSendResult> {
   if (!/^v\d+\.\d+$/.test(apiVersion)) {
     throw new Error("Invalid Meta Graph API version.");
   }
@@ -40,22 +62,7 @@ export async function sendMetaWhatsAppOtp({
         recipient_type: "individual",
         to: recipientPhone,
         type: "template",
-        template: {
-          name: templateName,
-          language: { code: languageCode },
-          components: [
-            {
-              type: "body",
-              parameters: [{ type: "text", text: otp }],
-            },
-            {
-              type: "button",
-              sub_type: "url",
-              index: "0",
-              parameters: [{ type: "text", text: otp }],
-            },
-          ],
-        },
+        template,
       }),
     },
   );
@@ -84,4 +91,68 @@ export async function sendMetaWhatsAppOtp({
   }
 
   return { ok: true, messageId };
+}
+
+export async function sendMetaWhatsAppTemplate({
+  accessToken,
+  phoneNumberId,
+  recipientPhone,
+  templateName,
+  languageCode,
+  bodyParameters,
+  apiVersion = "v26.0",
+  fetcher = fetch,
+}: MetaWhatsAppTemplateOptions): Promise<MetaWhatsAppSendResult> {
+  return sendMetaWhatsAppTemplateRequest({
+    accessToken,
+    phoneNumberId,
+    recipientPhone,
+    template: {
+      name: templateName,
+      language: { code: languageCode },
+      components: bodyParameters.length > 0
+        ? [{
+            type: "body",
+            parameters: bodyParameters.map((text) => ({ type: "text", text })),
+          }]
+        : [],
+    },
+    apiVersion,
+    fetcher,
+  });
+}
+
+export async function sendMetaWhatsAppOtp({
+  accessToken,
+  phoneNumberId,
+  recipientPhone,
+  otp,
+  templateName,
+  languageCode,
+  apiVersion = "v26.0",
+  fetcher = fetch,
+}: MetaWhatsAppOtpOptions): Promise<MetaWhatsAppSendResult> {
+  return sendMetaWhatsAppTemplateRequest({
+    accessToken,
+    phoneNumberId,
+    recipientPhone,
+    template: {
+      name: templateName,
+      language: { code: languageCode },
+      components: [
+        {
+          type: "body",
+          parameters: [{ type: "text", text: otp }],
+        },
+        {
+          type: "button",
+          sub_type: "url",
+          index: "0",
+          parameters: [{ type: "text", text: otp }],
+        },
+      ],
+    },
+    apiVersion,
+    fetcher,
+  });
 }
