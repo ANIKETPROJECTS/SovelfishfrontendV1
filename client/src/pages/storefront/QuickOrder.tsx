@@ -727,10 +727,9 @@ function QuickOrder() {
       <div className="mx-auto w-full max-w-6xl">
         <header className="mb-5 text-center">
           <p className="text-2xl font-bold text-black sm:text-3xl">Fresh Stock Xchange</p>
-          <h1 className="mx-auto mt-1 max-w-xs text-center text-sm font-medium leading-5 text-black">{stepSubtitle}</h1>
         </header>
 
-        <nav aria-label="Checkout steps" className="mb-6 grid grid-cols-3 gap-2">
+        <nav aria-label="Checkout steps" className="mb-3 grid grid-cols-3 gap-2">
           {steps.map((item, index) => {
             const active = item.key === step;
             const completed = steps.findIndex((entry) => entry.key === step) > index;
@@ -745,6 +744,8 @@ function QuickOrder() {
             );
           })}
         </nav>
+
+        <h1 className="mx-auto mb-5 max-w-xs text-center text-sm font-medium leading-5 text-black">{stepSubtitle}</h1>
 
         {step === "products" && (
           <section aria-labelledby="quick-order-products-title">
