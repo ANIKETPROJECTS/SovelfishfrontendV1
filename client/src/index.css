@@ -953,3 +953,18 @@
     font-size: 1.45rem;
   }
 }
+
+.quick-order-page,
+.quick-order-page :where(*) {
+  font-family: "Poppins", sans-serif !important;
+}
+
+.quick-order-page .text-xs {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.quick-order-page .text-sm {
+  font-size: 0.9375rem;
+  line-height: 1.45rem;
+}

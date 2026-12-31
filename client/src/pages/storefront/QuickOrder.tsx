@@ -615,11 +615,20 @@ function QuickOrder() {
   ].filter(Boolean).join(", ");
   const phoneDigits = address.phone.replace(/\D/g, "").slice(-10);
   const whatsappPhone = phoneDigits.length === 10 ? `+91 ${phoneDigits}` : address.phone;
+  const stepSubtitle = step === "products"
+    ? "Select products by weight and choose a cutting method"
+    : step === "details"
+      ? "Delivery details"
+      : "Review your order and pay";
 
   if (orderId) {
     return (
-      <main className="min-h-[100dvh] bg-[#f4f7f4] px-4 py-7 text-[#1B324D] sm:py-10">
+      <main
+        className="quick-order-page min-h-[100dvh] bg-[#f4f7f4] px-3 py-7 text-[#1B324D] sm:px-6 sm:py-10"
+        style={{ fontFamily: "'Poppins', sans-serif" }}
+      >
         <div className="mx-auto w-full max-w-xl space-y-4">
+          <p className="mb-5 text-center text-2xl font-bold text-black">Fresh Stock Xchange</p>
           <section className="rounded-2xl border border-emerald-100 bg-white p-6 text-center shadow-sm">
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-xl font-bold text-emerald-700" aria-hidden="true">✓</div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">Payment successful</p>
@@ -696,11 +705,14 @@ function QuickOrder() {
   }
 
   return (
-    <main className={`min-h-[100dvh] bg-[#f4f7f4] px-4 pb-12 pt-7 text-[#183b43] sm:px-6 ${step === "products" && catalog ? "pb-44" : ""}`}>
-      <div className="mx-auto w-full max-w-xl">
-        <header className="mb-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#397b68]">Fresh Stock Xchange</p>
-          <h1 className="mt-1 font-serif text-3xl font-semibold tracking-[-0.04em]">Quick order</h1>
+    <main
+      className={`quick-order-page min-h-[100dvh] bg-[#f4f7f4] px-3 pb-12 pt-6 text-black sm:px-6 sm:pt-8 ${step === "products" && catalog ? "pb-44" : ""}`}
+      style={{ fontFamily: "'Poppins', sans-serif" }}
+    >
+      <div className="mx-auto w-full max-w-5xl">
+        <header className="mb-5 text-center">
+          <p className="text-2xl font-bold text-black sm:text-3xl">Fresh Stock Xchange</p>
+          <h1 className="mt-1 text-base font-medium leading-6 text-black sm:text-lg">{stepSubtitle}</h1>
         </header>
 
         <nav aria-label="Checkout steps" className="mb-6 grid grid-cols-3 gap-2">
@@ -733,55 +745,59 @@ function QuickOrder() {
                    <p className="rounded-xl border border-[#dce6df] bg-white p-5 text-sm text-[#526b68]">No products are available right now.</p>
                 ) : (
                    <>
-                     <div className="space-y-3">
+                      <div className="space-y-4">
                      {productGroups.map(([category, products]) => {
                        const collapsed = collapsedCategories[category] ?? false;
                        return (
-                         <section key={category} className="overflow-hidden rounded-xl border border-[#dce6df] bg-white shadow-[0_2px_10px_rgba(24,59,67,0.035)]">
+                          <section key={category} className="overflow-hidden rounded-2xl border border-[#dce6df] bg-white shadow-[0_3px_14px_rgba(24,59,67,0.06)]">
                            <h3>
                              <button
                                type="button"
                                aria-expanded={!collapsed}
                                aria-controls={`category-${category.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`}
                                onClick={() => setCollapsedCategories((current) => ({ ...current, [category]: !collapsed }))}
-                               className="flex min-h-12 w-full items-center justify-between px-4 text-left font-semibold"
+                                className="flex min-h-14 w-full items-center justify-between px-4 text-left text-base font-semibold text-black sm:px-6 sm:text-lg"
                              >
-                               <span>{category}<span className="ml-2 text-xs font-medium text-[#78908a]">{products.length}</span></span>
+                                <span>{category}<span className="ml-2 text-sm font-medium text-black">({products.length})</span></span>
                                <span className={`text-[#397b68] transition-transform ${collapsed ? "-rotate-90" : "rotate-0"}`} aria-hidden="true">⌄</span>
                              </button>
                            </h3>
                            {!collapsed && (
                              <ul id={`category-${category.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`} className="divide-y divide-[#edf1ee] border-t border-[#edf1ee]">
-                               {products.map((product) => {
+                                {products.map((product) => {
                                  const quantity = quantities[product.optionKey] ?? 0;
-                                 const weightLabel = [product.weight, product.unit].filter(Boolean).join(" ");
+                                  const weightLabel = formatProductWeight(product.weight, product.unit);
                                  return (
-                                    <li key={product.optionKey} className="px-3 py-2 sm:px-4">
-                                      <div className="grid min-h-[48px] grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 sm:gap-3">
-                                        <p className="min-w-0 truncate text-sm font-medium text-[#244b50]" title={product.name}>{product.name}</p>
-                                        <span className="whitespace-nowrap text-xs text-[#718783] sm:text-sm">{weightLabel || "—"}</span>
-                                        <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-[#183b43] sm:text-sm">{formatRupees(product.price)}</span>
-                                        <div className="flex shrink-0 items-center gap-1">
+                                      <li key={product.optionKey} className="px-3 py-3 sm:px-6 sm:py-4">
+                                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(90px,0.42fr)_minmax(110px,0.42fr)_auto] sm:gap-4">
+                                          <p className="min-w-0 break-words text-base font-semibold leading-6 text-black sm:col-start-1 sm:row-start-1" title={product.name}>{product.name}</p>
+                                          <span className="row-start-2 whitespace-nowrap text-sm font-medium text-black sm:col-start-2 sm:row-start-1">
+                                            {weightLabel || "Weight unavailable"}
+                                          </span>
+                                          <span className="col-start-2 row-start-2 whitespace-nowrap text-right text-sm font-semibold tabular-nums text-black sm:col-start-3 sm:row-start-1">
+                                            {formatRupees(product.price)}
+                                          </span>
+                                          <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1.5 sm:col-start-4 sm:row-start-1">
                                           <button
                                             type="button"
                                             aria-label={`Remove one ${product.name}`}
                                             onClick={() => setQuantity(product, quantity - 1)}
                                             disabled={quantity === 0}
-                                            className="h-8 w-8 rounded-full border border-[#d5e1db] text-base text-[#315b56] transition-colors hover:bg-[#eff5f1] disabled:opacity-35"
+                                             className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 bg-white text-lg font-semibold leading-none text-black transition-colors hover:bg-slate-100 disabled:opacity-35"
                                           >−</button>
-                                          <span className="w-5 text-center text-sm tabular-nums" aria-live="polite">{quantity}</span>
+                                           <span className="w-6 text-center text-base font-semibold tabular-nums text-black" aria-live="polite">{quantity}</span>
                                           <button
                                             type="button"
                                             aria-label={`Add one ${product.name}`}
                                             onClick={() => setQuantity(product, quantity + 1)}
                                             disabled={quantity >= product.availableQuantity}
-                                            className="h-8 w-8 rounded-full border border-[#b9d4c5] bg-[#edf5ef] text-base text-[#27634f] transition-colors hover:bg-[#dfede3] disabled:opacity-35"
+                                             className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#1B324D] bg-[#1B324D] text-lg font-semibold leading-none text-white transition-colors hover:bg-[#294666] disabled:opacity-40"
                                           >+</button>
                                         </div>
                                       </div>
                                       {quantity > 0 && product.cuttingMethods.length > 0 && (
-                                        <div className="mt-2 border-t border-[#edf1ee] pt-2">
-                                          <p className="mb-1 text-xs font-semibold text-[#526b68]">
+                                         <div className="mt-3 border-t border-[#edf1ee] pt-3">
+                                           <p className="mb-2 text-sm font-semibold text-black">
                                             Cutting method required
                                           </p>
                                           <CuttingMethodSelector
@@ -881,13 +897,13 @@ function QuickOrder() {
                 <div className="space-y-2">
                   {selectedProducts.map((product) => {
                     const quantity = quantities[product.optionKey] ?? 0;
-                    const weightLabel = [product.weight, product.unit].filter(Boolean).join(" ");
+                    const weightLabel = formatProductWeight(product.weight, product.unit);
                     return (
                       <div key={product.optionKey} className="flex justify-between gap-3">
                         <span className="min-w-0">
                           {product.name}
-                          {weightLabel && <span className="text-slate-500"> · {weightLabel}</span>}
-                          {quantity > 1 && <span className="text-slate-500"> × {quantity}</span>}
+                          {weightLabel && <span className="text-black"> · {weightLabel}</span>}
+                          {quantity > 1 && <span className="text-black"> × {quantity}</span>}
                         </span>
                         <span className="shrink-0">{formatRupees(product.price * quantity)}</span>
                       </div>
@@ -984,18 +1000,18 @@ function QuickOrder() {
         )}
       </div>
       {step === "products" && catalog && (
-        <aside className="fixed inset-x-0 bottom-0 z-20 border-t border-[#dce6df] bg-[#fbfcfa]/95 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_28px_rgba(24,59,67,0.08)] backdrop-blur-md">
-          <div className="mx-auto flex w-full max-w-xl items-center gap-4 px-4 sm:px-6">
+        <aside className="fixed inset-x-0 bottom-0 z-20 rounded-t-2xl border-t border-[#dce6df] bg-white/95 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_28px_rgba(24,59,67,0.12)] backdrop-blur-md">
+          <div className="mx-auto flex w-full max-w-5xl items-center gap-4 px-3 sm:px-6">
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#718783]">Cart total</p>
-              <p className="truncate text-lg font-semibold tabular-nums text-[#183b43]">{formatRupees(subtotal)}</p>
-              {catalog.deliveryDate && <p className="truncate text-[11px] text-[#718783]">Delivery {catalog.deliveryDate}</p>}
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-black">Cart total</p>
+              <p className="truncate text-xl font-semibold tabular-nums text-black">{formatRupees(subtotal)}</p>
+              {catalog.deliveryDate && <p className="truncate text-xs text-black">Delivery {catalog.deliveryDate}</p>}
             </div>
             <button
               type="button"
               onClick={() => { setError(""); setStep("details"); }}
               disabled={selectedProducts.length === 0}
-              className="min-h-12 shrink-0 rounded-lg bg-[#1d594d] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#174a41] disabled:cursor-not-allowed disabled:opacity-45"
+              className="min-h-12 shrink-0 rounded-xl bg-[#1B324D] px-5 text-base font-semibold text-white transition-colors hover:bg-[#294666] disabled:cursor-not-allowed disabled:opacity-45"
             >
               Continue
               <span className="ml-2" aria-hidden="true">→</span>
