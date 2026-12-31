@@ -633,7 +633,7 @@ function QuickOrder() {
   const stepSubtitle = step === "products"
     ? "Choose fish weight and cutting method"
     : step === "details"
-      ? "Delivery details"
+      ? ""
       : "Review your order and pay";
 
   if (orderId) {
@@ -721,7 +721,7 @@ function QuickOrder() {
 
   return (
     <main
-      className={`quick-order-page min-h-[100dvh] bg-[#f4f7f4] px-3 pb-12 pt-6 text-black sm:px-6 sm:pt-8 ${step === "products" && catalog ? "pb-44" : ""}`}
+      className={`quick-order-page min-h-[100dvh] bg-[#f4f7f4] px-3 pb-12 pt-6 text-black sm:px-6 sm:pt-8 ${step === "products" && catalog ? "pb-44" : step === "details" ? "pb-36" : ""}`}
       style={{ fontFamily: "'Poppins', sans-serif" }}
     >
       <div className="mx-auto w-full max-w-6xl">
@@ -745,7 +745,9 @@ function QuickOrder() {
           })}
         </nav>
 
-        <h1 className="mx-auto mb-5 max-w-xs text-center text-sm font-medium leading-5 text-black">{stepSubtitle}</h1>
+        {stepSubtitle && (
+          <h1 className="mx-auto mb-5 max-w-xs text-center text-sm font-medium leading-5 text-black">{stepSubtitle}</h1>
+        )}
 
         {step === "products" && (
           <section aria-labelledby="quick-order-products-title">
@@ -866,6 +868,7 @@ function QuickOrder() {
 
         {step === "details" && (
           <form
+            id="quick-order-details-form"
             className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
@@ -937,22 +940,6 @@ function QuickOrder() {
                 {catalog?.deliveryDate && <p className="pt-1 text-slate-500">Delivery date: {catalog.deliveryDate}</p>}
               </div>
             )}
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => { setError(""); setStep("products"); }}
-                className="min-h-12 rounded-lg border border-slate-300 px-3 font-semibold"
-              >
-                Back
-              </button>
-              <button
-                type="submit"
-                disabled={submitting || !selectedArea || missingCuttingProduct != null}
-                className="min-h-12 rounded-lg bg-[#1B324D] px-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {submitting ? "Preparing…" : "Continue to pay"}
-              </button>
-            </div>
           </form>
         )}
 
@@ -1044,6 +1031,27 @@ function QuickOrder() {
             >
               Continue
               <span className="ml-2" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </aside>
+      )}
+      {step === "details" && (
+        <aside className="fixed inset-x-0 bottom-0 z-20 border-t border-[#dce6df] bg-white/95 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_28px_rgba(24,59,67,0.12)] backdrop-blur-md">
+          <div className="mx-auto grid w-full max-w-5xl grid-cols-2 gap-3 px-3 sm:px-6">
+            <button
+              type="button"
+              onClick={() => { setError(""); setStep("products"); }}
+              className="min-h-12 border border-slate-300 px-3 font-semibold"
+            >
+              Back
+            </button>
+            <button
+              type="submit"
+              form="quick-order-details-form"
+              disabled={submitting || !selectedArea || missingCuttingProduct != null}
+              className="min-h-12 bg-[#1B324D] px-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitting ? "Preparing…" : "Continue to pay"}
             </button>
           </div>
         </aside>
