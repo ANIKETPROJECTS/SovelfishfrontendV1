@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "crypto";
 import {
+  buildQuickOrderVariantOrderFields,
   buildQuickOrderOptionKey,
   parseQuickOrderOptionKey,
   quickOrderCheckoutRequestSchema,
@@ -31,6 +32,37 @@ test("quick-order option keys round-trip standard products and variants", () => 
     variantId: "index:2",
   });
   assert.equal(parseQuickOrderOptionKey("not-a-product-id"), null);
+});
+
+test("whole-fish options carry batch weight without the bulk weight field", () => {
+  const fishFields = buildQuickOrderVariantOrderFields({
+    batchId: "65f000000000000000000002",
+    batchNumber: "B-12",
+    weightKg: 1,
+  });
+  assert.deepEqual(fishFields, {
+    pieces: null,
+    serves: null,
+    fishBatchId: "65f000000000000000000002",
+    fishWeightKg: 1,
+    inventoryBatchId: "65f000000000000000000002",
+    batchNumber: "B-12",
+  });
+  assert.equal("weightKgPerUnit" in fishFields, false);
+
+  assert.deepEqual(buildQuickOrderVariantOrderFields({
+    optionId: "portion-1",
+    weightKg: 0.5,
+    minWeightKg: 0.4,
+    maxWeightKg: 0.6,
+  }), {
+    pieces: null,
+    serves: null,
+    weightKgPerUnit: 0.5,
+    weightMinKgPerUnit: 0.4,
+    weightMaxKgPerUnit: 0.6,
+    bulkOptionId: "portion-1",
+  });
 });
 
 test("quick-order checkout schema accepts only trusted selections and detailed address fields", () => {

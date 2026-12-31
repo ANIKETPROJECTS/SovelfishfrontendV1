@@ -58,6 +58,44 @@ export type QuickOrderOptionKey = {
   variantId?: string;
 };
 
+export function buildQuickOrderVariantOrderFields(variant: {
+  batchId?: string | null;
+  batchNumber?: string | null;
+  optionId?: string | null;
+  weightKg: number;
+  minWeightKg?: number | null;
+  maxWeightKg?: number | null;
+  pieces?: string | null;
+  serves?: string | null;
+}): Record<string, unknown> {
+  const fields: Record<string, unknown> = {
+    pieces: variant.pieces == null ? null : String(variant.pieces),
+    serves: variant.serves == null ? null : String(variant.serves),
+  };
+
+  if (variant.batchId) {
+    fields.fishBatchId = String(variant.batchId);
+    fields.fishWeightKg = Number(variant.weightKg);
+    fields.inventoryBatchId = String(variant.batchId);
+    if (variant.batchNumber != null) fields.batchNumber = String(variant.batchNumber);
+    return fields;
+  }
+
+  if (variant.optionId) {
+    fields.weightKgPerUnit = Number(variant.weightKg);
+    if (variant.minWeightKg != null) {
+      fields.weightMinKgPerUnit = Number(variant.minWeightKg);
+    }
+    if (variant.maxWeightKg != null) {
+      fields.weightMaxKgPerUnit = Number(variant.maxWeightKg);
+    }
+    fields.bulkOptionId = String(variant.optionId);
+    return fields;
+  }
+
+  throw new Error("Quick Order variant has no batch or option identifier.");
+}
+
 export function buildQuickOrderOptionKey(
   productId: string,
   kind: QuickOrderOptionKey["kind"],

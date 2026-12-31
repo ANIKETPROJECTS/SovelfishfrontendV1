@@ -97,6 +97,7 @@ import {
 } from "./paymentLifecycle";
 import { cleanupExpiredPaymentRecords } from "./paymentExpiryCleanup";
 import {
+  buildQuickOrderVariantOrderFields,
   buildQuickOrderOptionKey,
   parseQuickOrderOptionKey,
   quickOrderCheckoutRequestSchema,
@@ -1631,20 +1632,7 @@ export async function registerRoutes(
         }
         price = Number(variant.price);
         unit = String(variant.label ?? product.unit ?? "");
-        variantFields = {
-          weightKgPerUnit: Number(variant.weightKg),
-          ...(variant.minWeightKg == null ? {} : { weightMinKgPerUnit: Number(variant.minWeightKg) }),
-          ...(variant.maxWeightKg == null ? {} : { weightMaxKgPerUnit: Number(variant.maxWeightKg) }),
-          ...(variant.batchId ? {
-            fishBatchId: String(variant.batchId),
-            fishWeightKg: Number(variant.weightKg),
-            inventoryBatchId: String(variant.batchId),
-            ...(variant.batchNumber ? { batchNumber: String(variant.batchNumber) } : {}),
-          } : {}),
-          ...(variant.optionId ? { bulkOptionId: String(variant.optionId) } : {}),
-          pieces: variant.pieces == null ? null : String(variant.pieces),
-          serves: variant.serves == null ? null : String(variant.serves),
-        };
+        variantFields = buildQuickOrderVariantOrderFields(variant);
       }
       if (!Number.isFinite(price) || price <= 0) {
         throw Object.assign(new Error(`Could not verify the current price for "${doc.name}".`), { statusCode: 409 });
