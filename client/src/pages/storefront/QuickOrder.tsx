@@ -1027,9 +1027,12 @@ function QuickOrder() {
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-black">Cart total</p>
               <p className="truncate text-xl font-semibold tabular-nums text-black">{formatRupees(subtotal)}</p>
               {catalog.deliveryDate && (
-                <p className="truncate text-xs text-black">
-                  Delivery {catalog.deliveryDate} · {catalog.deliveryWindow === "next_morning" ? "9:00–10:00 AM" : "within 1 hour"}
-                </p>
+                <>
+                  <p className="text-xs leading-tight text-black">Delivery {catalog.deliveryDate}</p>
+                  <p className="text-xs leading-tight text-black">
+                    {catalog.deliveryWindow === "next_morning" ? "9:00–10:00 AM" : "Within 1 hour"}
+                  </p>
+                </>
               )}
             </div>
             <button
