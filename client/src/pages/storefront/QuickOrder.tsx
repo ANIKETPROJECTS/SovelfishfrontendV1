@@ -280,6 +280,23 @@ function QuickOrder() {
           area.name === (savedAddress.cityArea || savedAddress.area),
         )?.name ?? ""
       : "";
+    const savedAddressDraft: Partial<CustomerAddressDraft> = savedAddress
+      ? {
+          name: savedAddress.name,
+          phone: savedAddress.phone,
+          building: savedAddress.building,
+          street: savedAddress.street,
+          area: savedArea,
+          cityArea: savedArea,
+          city: savedArea,
+          pincode: savedAddress.pincode,
+          type: savedAddress.type,
+          label: savedAddress.label,
+          instructions: savedAddress.instructions,
+          latitude: savedAddress.latitude,
+          longitude: savedAddress.longitude,
+        }
+      : {};
 
     setCustomer((current) => {
       const currentForm = current.deliveryAddress;
@@ -288,7 +305,7 @@ function QuickOrder() {
       return {
         deliveryAddress: {
           ...EMPTY_DELIVERY_ADDRESS,
-          ...(savedAddress ?? {}),
+          ...savedAddressDraft,
           ...currentForm,
           name: currentForm.name.trim() || savedAddress?.name || signedInCustomer.name || "",
           phone: currentForm.phone || registeredPhone,
@@ -748,8 +765,23 @@ function QuickOrder() {
               showAddressType={false}
             />
             {selectedArea && (
-              <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm">
-                <div className="flex justify-between gap-3"><span>Items</span><span>{formatRupees(subtotal)}</span></div>
+              <div aria-label="Order summary" className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm">
+                <div className="space-y-2">
+                  {selectedProducts.map((product) => {
+                    const quantity = quantities[product.optionKey] ?? 0;
+                    const weightLabel = [product.weight, product.unit].filter(Boolean).join(" ");
+                    return (
+                      <div key={product.optionKey} className="flex justify-between gap-3">
+                        <span className="min-w-0">
+                          {product.name}
+                          {weightLabel && <span className="text-slate-500"> · {weightLabel}</span>}
+                          {quantity > 1 && <span className="text-slate-500"> × {quantity}</span>}
+                        </span>
+                        <span className="shrink-0">{formatRupees(product.price * quantity)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
                 <div className="flex justify-between gap-3"><span>Delivery</span><span>{formatRupees(deliveryCharge)}</span></div>
                 <div className="flex justify-between gap-3 border-t border-slate-200 pt-2 font-semibold"><span>Estimated total</span><span>{formatRupees(estimatedTotal)}</span></div>
                 {catalog?.deliveryDate && <p className="pt-1 text-slate-500">Delivery date: {catalog.deliveryDate}</p>}
