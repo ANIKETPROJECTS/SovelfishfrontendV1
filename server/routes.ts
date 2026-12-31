@@ -1708,6 +1708,7 @@ export async function registerRoutes(
           deliveryCharge: area.charge,
         })),
         deliveryDate: delivery.deliveryDate,
+        deliveryWindow: delivery.nextDayOrder ? "next_morning" : "within_one_hour",
       });
     } catch (error: any) {
       return res.status(error?.statusCode ?? 503).json({

@@ -32,6 +32,7 @@ type QuickOrderCatalog = {
   products: QuickOrderProduct[];
   areas: QuickOrderArea[];
   deliveryDate: string;
+  deliveryWindow: QuickOrderDeliveryWindow;
 };
 
 type QuickOrderDeliveryWindow = "within_one_hour" | "next_morning";
@@ -221,6 +222,9 @@ function QuickOrder() {
       if (!Array.isArray(payload?.products) || !Array.isArray(payload?.areas)) {
         throw new Error("The guest checkout catalog is not available from this server yet.");
       }
+      if (payload.deliveryWindow !== "within_one_hour" && payload.deliveryWindow !== "next_morning") {
+        throw new Error("Delivery timing is not available from this server yet.");
+      }
       const products = payload.products.filter((product: any) =>
         typeof product?.optionKey === "string" &&
         product.optionKey.length > 0 &&
@@ -250,6 +254,7 @@ function QuickOrder() {
           deliveryCharge: Number(area.deliveryCharge ?? area.charge),
         })),
         deliveryDate: typeof payload.deliveryDate === "string" ? payload.deliveryDate : "",
+        deliveryWindow: payload.deliveryWindow,
       });
       setQuantities((previous) => {
         const next: Record<string, number> = {};
@@ -1021,7 +1026,11 @@ function QuickOrder() {
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-black">Cart total</p>
               <p className="truncate text-xl font-semibold tabular-nums text-black">{formatRupees(subtotal)}</p>
-              {catalog.deliveryDate && <p className="truncate text-xs text-black">Delivery {catalog.deliveryDate}</p>}
+              {catalog.deliveryDate && (
+                <p className="truncate text-xs text-black">
+                  Delivery {catalog.deliveryDate} · {catalog.deliveryWindow === "next_morning" ? "9:00–10:00 AM" : "within 1 hour"}
+                </p>
+              )}
             </div>
             <button
               type="button"
