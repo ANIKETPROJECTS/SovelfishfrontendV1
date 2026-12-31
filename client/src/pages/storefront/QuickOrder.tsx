@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useHub } from "@/context/HubContext";
 import { apiRequest } from "@/lib/queryClient";
 
 type QuickOrderProduct = {
@@ -110,8 +109,6 @@ function isVerificationPending(payload: any): boolean {
 }
 
 function QuickOrder() {
-  const { selectedSubHub, isHubReady, openPicker } = useHub();
-  const subHubId = selectedSubHub?.id ?? "";
   const [catalog, setCatalog] = useState<QuickOrderCatalog | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [customer, setCustomer] = useState<QuickOrderCustomer>({
@@ -134,17 +131,11 @@ function QuickOrder() {
   const paymentCallbackReceived = useRef(false);
   const alive = useRef(true);
 
-  const catalogUrl = useMemo(
-    () => `/api/public/quick-order/${encodeURIComponent(subHubId)}/catalog`,
-    [subHubId],
-  );
-
   const refreshCatalog = useCallback(async () => {
-    if (!subHubId || !isHubReady) return;
     setLoadingCatalog(true);
     setError("");
     try {
-      const response = await apiRequest("GET", catalogUrl);
+      const response = await apiRequest("GET", "/api/public/quick-order/catalog");
       const payload = await readJsonResponse<any>(response);
       if (!Array.isArray(payload?.products) || !Array.isArray(payload?.areas)) {
         throw new Error("The guest checkout catalog is not available from this server yet.");
@@ -192,7 +183,7 @@ function QuickOrder() {
     } finally {
       setLoadingCatalog(false);
     }
-  }, [catalogUrl, isHubReady, subHubId]);
+  }, []);
 
   useEffect(() => {
     alive.current = true;
@@ -275,7 +266,7 @@ function QuickOrder() {
   }, []);
 
   const openPayment = async () => {
-    if (!catalog || !subHubId || !selectedArea || selectedProducts.length === 0) return;
+    if (!catalog || !selectedArea || selectedProducts.length === 0) return;
     setSubmitting(true);
     setError("");
     setNotice("");
@@ -286,7 +277,7 @@ function QuickOrder() {
       }
       const response = await apiRequest(
         "POST",
-        `/api/public/quick-order/${encodeURIComponent(subHubId)}/checkouts`,
+        "/api/public/quick-order/checkouts",
         {
           customer: {
             name: customer.name.trim(),
@@ -400,7 +391,6 @@ function QuickOrder() {
         <header className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#59C39E]">Fresh Stock Xchange</p>
           <h1 className="mt-1 text-2xl font-semibold">Quick order</h1>
-          {selectedSubHub?.name && <p className="mt-1 text-sm text-slate-500">{selectedSubHub.name}</p>}
         </header>
 
         <nav aria-label="Checkout steps" className="mb-6 grid grid-cols-3 gap-2">
@@ -419,20 +409,7 @@ function QuickOrder() {
           })}
         </nav>
 
-        {!isHubReady || !subHubId ? (
-          <section className="rounded-xl border border-slate-200 p-5">
-            <p className="text-sm text-slate-700">Choose your delivery location to see available products.</p>
-            <button
-              type="button"
-              onClick={openPicker}
-              className="mt-4 min-h-11 rounded-lg bg-[#1B324D] px-4 text-sm font-semibold text-white"
-            >
-              Choose location
-            </button>
-          </section>
-        ) : null}
-
-        {isHubReady && subHubId && step === "products" && (
+        {step === "products" && (
           <section aria-labelledby="quick-order-products-title">
             <h2 id="quick-order-products-title" className="sr-only">Choose products</h2>
             {loadingCatalog ? (
@@ -504,7 +481,7 @@ function QuickOrder() {
           </section>
         )}
 
-        {isHubReady && subHubId && step === "details" && (
+        {step === "details" && (
           <form
             className="space-y-4"
             onSubmit={(event) => {
@@ -598,7 +575,7 @@ function QuickOrder() {
           </form>
         )}
 
-        {isHubReady && subHubId && step === "pay" && (
+        {step === "pay" && (
           <section className="rounded-xl border border-slate-200 p-5">
             {pendingVerification ? (
               <>
