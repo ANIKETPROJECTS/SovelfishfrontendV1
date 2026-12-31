@@ -21,6 +21,7 @@ interface SearchableCityAreaSelectProps {
   searchPlaceholder?: string;
   className?: string;
   popoverClassName?: string;
+  popoverSide?: "top" | "bottom";
   testId?: string;
 }
 
@@ -33,6 +34,7 @@ export function SearchableCityAreaSelect({
   searchPlaceholder = "Search area or city...",
   className,
   popoverClassName,
+  popoverSide = "bottom",
   testId,
 }: SearchableCityAreaSelectProps) {
   const [open, setOpen] = useState(false);
@@ -60,7 +62,7 @@ export function SearchableCityAreaSelect({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        side="bottom"
+        side={popoverSide}
         align="start"
         sideOffset={4}
         avoidCollisions={false}

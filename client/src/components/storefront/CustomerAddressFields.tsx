@@ -32,6 +32,8 @@ export function CustomerAddressFields({
   onMapPinChange,
   showPhone = true,
   showAddressType = true,
+  compact = false,
+  areaPopoverSide = "bottom",
 }: {
   form: CustomerAddressDraft;
   onChange: (form: CustomerAddressDraft) => void;
@@ -43,6 +45,8 @@ export function CustomerAddressFields({
   onMapPinChange?: (coordinates: AddressCoordinates | null) => void;
   showPhone?: boolean;
   showAddressType?: boolean;
+  compact?: boolean;
+  areaPopoverSide?: "top" | "bottom";
 }) {
   const updateField = <K extends keyof CustomerAddressDraft>(
     field: K,
@@ -50,7 +54,7 @@ export function CustomerAddressFields({
   ) => onChange({ ...form, [field]: value });
 
   return (
-    <div className="space-y-3">
+    <div className={compact ? "space-y-2" : "space-y-3"}>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(132px,0.8fr)] items-end gap-3">
         <div className="min-w-0 space-y-1">
           <Label htmlFor={`${areaSelectId}-pincode`} className="text-xs text-[#80634e]">
@@ -181,6 +185,7 @@ export function CustomerAddressFields({
             id={areaSelectId}
             value={form.cityArea || form.area || ""}
             options={cityAreas}
+            popoverSide={areaPopoverSide}
             onValueChange={(value) => {
               const option = cityAreas.find((area) => area.name === value);
               onChange({

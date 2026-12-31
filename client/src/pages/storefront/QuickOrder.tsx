@@ -869,7 +869,7 @@ function QuickOrder() {
         {step === "details" && (
           <form
             id="quick-order-details-form"
-            className="space-y-4"
+            className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
               void openPayment();
@@ -916,6 +916,8 @@ function QuickOrder() {
               areaSelectId="quick-order-city-area"
               showPhone={false}
               showAddressType={false}
+              compact
+              areaPopoverSide="top"
             />
             {selectedArea && (
               <div aria-label="Order summary" className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm">
@@ -937,7 +939,11 @@ function QuickOrder() {
                 </div>
                 <div className="flex justify-between gap-3"><span>Delivery</span><span>{formatRupees(deliveryCharge)}</span></div>
                 <div className="flex justify-between gap-3 border-t border-slate-200 pt-2 font-semibold"><span>Estimated total</span><span>{formatRupees(estimatedTotal)}</span></div>
-                {catalog?.deliveryDate && <p className="pt-1 text-slate-500">Delivery date: {catalog.deliveryDate}</p>}
+                {catalog?.deliveryDate && (
+                  <p className="pt-1 text-xs leading-5 text-slate-600">
+                    Delivery date: {catalog.deliveryDate} · Delivery time: {catalog.deliveryWindow === "next_morning" ? "9:00–10:00 AM" : "Within 1 hour"}
+                  </p>
+                )}
               </div>
             )}
           </form>
