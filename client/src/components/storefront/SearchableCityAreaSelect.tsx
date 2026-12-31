@@ -22,6 +22,7 @@ interface SearchableCityAreaSelectProps {
   className?: string;
   popoverClassName?: string;
   popoverSide?: "top" | "bottom";
+  onOpenChange?: (open: boolean) => void;
   testId?: string;
 }
 
@@ -35,13 +36,18 @@ export function SearchableCityAreaSelect({
   className,
   popoverClassName,
   popoverSide = "bottom",
+  onOpenChange,
   testId,
 }: SearchableCityAreaSelectProps) {
   const [open, setOpen] = useState(false);
   const selectedOption = options.find((option) => option.name === value);
+  const setPopoverOpen = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setPopoverOpen}>
       <PopoverTrigger asChild>
         <Button
           id={id}
@@ -80,7 +86,7 @@ export function SearchableCityAreaSelect({
                 value={option.name}
                 onSelect={() => {
                   onValueChange(option.name);
-                  setOpen(false);
+                  setPopoverOpen(false);
                 }}
                 className="min-h-9"
               >

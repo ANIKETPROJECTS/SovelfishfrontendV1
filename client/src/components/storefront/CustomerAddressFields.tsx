@@ -34,6 +34,7 @@ export function CustomerAddressFields({
   showAddressType = true,
   compact = false,
   areaPopoverSide = "bottom",
+  onAreaSelectOpenChange,
 }: {
   form: CustomerAddressDraft;
   onChange: (form: CustomerAddressDraft) => void;
@@ -47,6 +48,7 @@ export function CustomerAddressFields({
   showAddressType?: boolean;
   compact?: boolean;
   areaPopoverSide?: "top" | "bottom";
+  onAreaSelectOpenChange?: (open: boolean) => void;
 }) {
   const updateField = <K extends keyof CustomerAddressDraft>(
     field: K,
@@ -186,6 +188,7 @@ export function CustomerAddressFields({
             value={form.cityArea || form.area || ""}
             options={cityAreas}
             popoverSide={areaPopoverSide}
+            onOpenChange={onAreaSelectOpenChange}
             onValueChange={(value) => {
               const option = cityAreas.find((area) => area.name === value);
               onChange({

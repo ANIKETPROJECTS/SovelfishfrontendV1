@@ -206,6 +206,7 @@ function QuickOrder() {
   const [pendingTotal, setPendingTotal] = useState<number | null>(null);
   const [pendingDeliveryDate, setPendingDeliveryDate] = useState("");
   const [pendingDeliveryWindow, setPendingDeliveryWindow] = useState<QuickOrderDeliveryWindow | null>(null);
+  const [isAreaPickerOpen, setIsAreaPickerOpen] = useState(false);
   const [orderId, setOrderId] = useState("");
   const verificationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const paymentCallbackReceived = useRef(false);
@@ -917,10 +918,11 @@ function QuickOrder() {
               showPhone={false}
               showAddressType={false}
               compact
-              areaPopoverSide="top"
+              areaPopoverSide="bottom"
+              onAreaSelectOpenChange={setIsAreaPickerOpen}
             />
             {selectedArea && (
-              <div aria-label="Order summary" className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm">
+              <div aria-label="Order summary" className="space-y-2 rounded-sm border border-[#dce6df] bg-white p-4 text-sm">
                 <div className="space-y-2">
                   {selectedProducts.map((product) => {
                     const quantity = quantities[product.optionKey] ?? 0;
@@ -1041,7 +1043,7 @@ function QuickOrder() {
           </div>
         </aside>
       )}
-      {step === "details" && (
+      {step === "details" && !isAreaPickerOpen && (
         <aside className="fixed inset-x-0 bottom-0 z-20 border-t border-[#dce6df] bg-white/95 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_28px_rgba(24,59,67,0.12)] backdrop-blur-md">
           <div className="mx-auto grid w-full max-w-5xl grid-cols-2 gap-3 px-3 sm:px-6">
             <button
