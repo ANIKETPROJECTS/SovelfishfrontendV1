@@ -821,9 +821,9 @@ function QuickOrder() {
                                         </div>
                                       {quantity > 0 && product.cuttingMethods.length > 0 && (
                                           <div className="mt-2 border-t border-[#edf1ee] pt-2">
-                                            <p className="mb-1 text-xs font-medium text-[#1B324D]">
-                                             Select cutting method
-                                          </p>
+                                           <p className="mb-1 text-xs font-medium text-[#1B324D]">
+                                              Select cutting method <span aria-hidden="true">*</span>
+                                            </p>
                                           <CuttingMethodSelector
                                             methods={product.cuttingMethods}
                                             selectedMethods={selectedCuttingMethods[product.optionKey] ?? []}
@@ -1034,7 +1034,7 @@ function QuickOrder() {
             <button
               type="button"
               onClick={() => { setError(""); setStep("details"); }}
-              disabled={selectedProducts.length === 0}
+              disabled={selectedProducts.length === 0 || missingCuttingProduct != null}
               className="min-h-12 shrink-0 rounded-xl bg-[#1B324D] px-5 text-base font-semibold text-white transition-colors hover:bg-[#294666] disabled:cursor-not-allowed disabled:opacity-45"
             >
               Continue
