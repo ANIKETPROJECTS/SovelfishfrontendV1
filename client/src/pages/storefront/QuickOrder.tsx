@@ -201,6 +201,7 @@ function QuickOrder() {
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [cuttingMethodError, setCuttingMethodError] = useState("");
   const [notice, setNotice] = useState("");
   const [pendingVerification, setPendingVerification] = useState<VerificationValues | null>(null);
   const [pendingTotal, setPendingTotal] = useState<number | null>(null);
@@ -397,6 +398,20 @@ function QuickOrder() {
   const setQuantity = (product: QuickOrderProduct, nextQuantity: number) => {
     const capped = Math.max(0, Math.min(product.availableQuantity, Math.floor(nextQuantity)));
     setQuantities((current) => ({ ...current, [product.optionKey]: capped }));
+    setCuttingMethodError("");
+  };
+
+  const continueToDetails = () => {
+    if (selectedProducts.length === 0) return;
+    if (missingCuttingProduct) {
+      setCuttingMethodError(
+        `Please select a cutting method for ${missingCuttingProduct.name} before continuing.`,
+      );
+      return;
+    }
+    setCuttingMethodError("");
+    setError("");
+    setStep("details");
   };
 
   const setDeliveryAddress = (deliveryAddress: CustomerAddressDraft) => {
@@ -827,10 +842,13 @@ function QuickOrder() {
                                           <CuttingMethodSelector
                                             methods={product.cuttingMethods}
                                             selectedMethods={selectedCuttingMethods[product.optionKey] ?? []}
-                                            onChange={(methods) => setSelectedCuttingMethods((current) => ({
-                                              ...current,
-                                              [product.optionKey]: methods,
-                                            }))}
+                                            onChange={(methods) => {
+                                              setSelectedCuttingMethods((current) => ({
+                                                ...current,
+                                                [product.optionKey]: methods,
+                                              }));
+                                              setCuttingMethodError("");
+                                            }}
                                             compact
                                              dense
                                             title={`Cutting method for ${product.name}`}
@@ -1018,6 +1036,11 @@ function QuickOrder() {
       </div>
       {step === "products" && catalog && (
         <aside className="fixed inset-x-0 bottom-0 z-20 rounded-t-2xl border-t border-[#dce6df] bg-white/95 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_28px_rgba(24,59,67,0.12)] backdrop-blur-md">
+          {cuttingMethodError && (
+            <p role="alert" className="mx-auto mb-2 w-full max-w-5xl px-3 text-sm font-medium text-rose-700 sm:px-6">
+              {cuttingMethodError}
+            </p>
+          )}
           <div className="mx-auto flex w-full max-w-5xl items-center gap-4 px-3 sm:px-6">
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-black">Cart total</p>
@@ -1033,8 +1056,8 @@ function QuickOrder() {
             </div>
             <button
               type="button"
-              onClick={() => { setError(""); setStep("details"); }}
-              disabled={selectedProducts.length === 0 || missingCuttingProduct != null}
+              onClick={continueToDetails}
+              disabled={selectedProducts.length === 0}
               className="min-h-12 shrink-0 rounded-xl bg-[#1B324D] px-5 text-base font-semibold text-white transition-colors hover:bg-[#294666] disabled:cursor-not-allowed disabled:opacity-45"
             >
               Continue
